@@ -16,4 +16,12 @@ Every sentence a reader of this repository sees was signed off before it went pu
 
 Signed 2026-12-10 at 12:01:15 UTC, with two edits made at signing: the README's Realms row says "It is never counted as harmless.", and the `unknown` reason says "Its control did not read. Treat it as unknown."
 
-Not yet signed: the words added after that sheet was numbered (the README paragraphs on rate limits, `--state` and the evidence pack format, the `--state` help lines, `docs/EVIDENCE_PACK_SCHEMA.md` and the schema's descriptions). They are on a second sheet.
+A second set was signed 2026-12-10 at 12:04:32 UTC:
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3137 to TO-3140 | The README paragraphs on what the tool sends and stores, rate limits and `--state`, and the evidence pack format | `README.md` |
+| TO-3141 to TO-3146 | The `--state` help lines, the `STOPPED` line and the four `--state` errors | `src/cli.ts`, `src/commands/cctp.ts` |
+| TO-3147 | The evidence pack format, as one text | `docs/EVIDENCE_PACK_SCHEMA.md` |
+| TO-3148 | The schema's descriptions | `schema/evidence-pack-v0.1.schema.json` |
+| TO-3149 | This file | `docs/SIGNED_WORDS.md` |
