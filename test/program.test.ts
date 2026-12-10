@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+import { describe, expect, it } from 'vitest';
+import { WORST_CASE_READS, checkPrograms, durationWords, parseGovernanceTimes, reasonOf, signaturesToRead } from '../src/commands/program';
+import { isOnCurve } from '../src/curve';
+import { classifyAuthorityAddress, gradeOf } from '../src/keySafety';
+import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig, v3Authority, v4Vault } from './fixtures/accounts';
+import { accountInfo, fakeRpc, key, sig, txJson } from './helpers';
+
+// A real one-key upgrade authority and a real program derived address, used only for the curve test (no grading of a
+// real protocol happens in this file).
+const ON_CURVE = '21VbD6sGvLyuvkwLZMTXnuYJmPiAWUBDkdeH68q2sPyT';
+const DRIFT_FORK = 'dgov7NC8iaumWw3k8TkmLDybvZBCmd1qwxgLAGAsWxf';
+
+// Made-up members that are on the curve, found by trying labels (a real member is a wallet key).
+const ON_CURVE_KEYS: string[] = [];
+for (let i = 0; ON_CURVE_KEYS.length < 10; i += 1) if (isOnCurve(key(`member-${i}`)) === true) ON_CURVE_KEYS.push(key(`member-${i}`));
+const member = (n: number): [string, number] => [ON_CURVE_KEYS[n]!, 7];
+
+describe('grades', () => {
+  it('reads the zero key as no authority, never as one key', () => {
+    expect(classifyAuthorityAddress(ZERO)).toEqual({ kind: 'immutable' });
+    expect(gradeOf({ kind: 'one_key', address: ZERO }).grade).toBe('immutable');
+  });
+  it('never grades a derived address as a key', () => {
+    expect(gradeOf({ kind: 'one_key', address: v4Vault(key('ms'), 0) }).grade).toBe('pda_other');
+    expect(classifyAuthorityAddress(ON_CURVE)).toEqual({ kind: 'one_key', address: ON_CURVE });
+  });
+  it('grades by keys and window', () => {
+    expect(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 0 }).grade).toBe('few_keys_no_window');
+    expect(gradeOf({ kind: 'multisig', threshold: 5, voters: 10, timeLockSeconds: 86400 }).grade).toBe('council_with_window');
+    expect(gradeOf({ kind: 'multisig', threshold: 1, voters: 3, timeLockSeconds: 3600 }).grade).toBe('one_key');
+    expect(gradeOf({ kind: 'multisig', threshold: 7, voters: 14, timeLockSeconds: 0 }).grade).toBe('council_no_window');
+  });
+  it('takes the weaker path when one key can change the multisig settings', () => {
+    const r = gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600, configAuthority: { kind: 'one_key', address: ON_CURVE } });
+    expect(r).toEqual({ keysToTake: 1, windowSeconds: 0, grade: 'one_key_no_window', unproven: false });
+  });
+  it('marks a multisig unproven when an unproven address can change its settings, and keeps its grade', () => {
+    const r = gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600, configAuthority: { kind: 'pda_other', address: v4Vault(key('x'), 0) } });
+    expect(r).toEqual({ keysToTake: 4, windowSeconds: 3600, grade: 'council_with_window', unproven: true });
+  });
+  it('does not mark a multisig unproven when a proven DAO can change its settings', () => {
+    expect(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 0, configAuthority: { kind: 'dao_pda', address: 'x', holdUpSeconds: 86400 } }).unproven).toBe(false);
+  });
+});
+
+describe('words', () => {
+  it('prints waits in whole units', () => {
+    expect(durationWords(86400)).toBe('1 day');
+    expect(durationWords(3600 * 3)).toBe('3 hours');
+    expect(durationWords(90)).toBe('90 seconds');
+  });
+  it('says unknown is not safe', () => {
+    expect(reasonOf('unknown', null, null, false)).toMatch(/not as safe/);
+    expect(reasonOf('few_keys_no_window', 2, 0, true)).toMatch(/^2 keys can take control, with no waiting time\. Its settings can be changed/);
+  });
+});
+
+describe('signaturesToRead', () => {
+  it('reads the oldest first when the list is complete, then the newest', () => {
+    expect(signaturesToRead([{ signature: 'c', err: null }, { signature: 'b', err: null }, { signature: 'a', err: null }])).toEqual(['a', 'c', 'b']);
+  });
+  it('does not read failed transactions', () => {
+    expect(signaturesToRead([{ signature: 'c', err: {} }, { signature: 'b', err: null }])).toEqual(['b']);
+  });
+});
+
+describe('parseGovernanceTimes', () => {
+  it('reads hold-up and voting time, and refuses other account types', () => {
+    expect(parseGovernanceTimes(governanceAccount(86400, 345600))).toEqual({ holdUpSeconds: 86400, votingSeconds: 345600 });
+    expect(parseGovernanceTimes(Buffer.from([14]))).toBeNull();
+  });
+});
+
+describe('check program', () => {
+  const program = key('program');
+  const programData = key('programdata');
+  const run = async (accounts: Record<string, readonly [string, Buffer, boolean?]>, txs: Record<string, Record<string, unknown>> = {}, sigsBy: Record<string, string[]> = {}) => {
+    const out: string[] = [];
+    const rpc = fakeRpc({
+      getAccountInfo: ([a]) => {
+        const acc = accounts[a as string];
+        return acc ? { context: { slot: 1 }, value: { ...accountInfo(acc[0], acc[1]).value, executable: acc[2] === true } } : { context: { slot: 1 }, value: null };
+      },
+      getSignaturesForAddress: ([a]) => (sigsBy[a as string] ?? []).map((s) => ({ signature: s, err: null })),
+      getTransaction: ([s]) => txs[s as string] ?? null,
+    });
+    const code = await checkPrograms([program], { rpc, say: (l) => out.push(l) });
+    return { code, out, calls: rpc.calls };
+  };
+  const prog = (authority: string | null): Record<string, readonly [string, Buffer, boolean?]> => ({ [program]: [LOADER, programAccount(programData), true], [programData]: [LOADER, programDataAccount(authority)] });
+  const control = (out: string[]): string => out.find((l) => l.startsWith('CONTROL '))!;
+
+  it('grades a program with no upgrade authority as immutable', async () => {
+    const { code, out } = await run(prog(null));
+    expect(code).toBe(0);
+    expect(control(out)).toMatch(/grade=immutable keys-to-take=none window=none unproven=no reason="Nobody can change it/);
+  });
+
+  it('grades one key as one_key_no_window', async () => {
+    const { out } = await run(prog(ON_CURVE));
+    expect(out).toContain(`PATH role=upgrade-authority address=${ON_CURVE} kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no`);
+    expect(control(out)).toMatch(/grade=one_key_no_window .* reason="One key can take control, with no waiting time\."/);
+  });
+
+  it('follows a Squads v4 multisig that holds the authority directly', async () => {
+    const ms = offKey('ms-direct');
+    const { out } = await run({ ...prog(ms), [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 2, timeLock: 0, members: [member(0), member(1), member(2), member(3), member(4)] })] });
+    expect(control(out)).toMatch(/grade=few_keys_no_window keys-to-take=2 window=0s unproven=no/);
+    expect(out.filter((l) => l.startsWith('PATH role=member'))).toHaveLength(5);
+  });
+
+  it('finds the multisig behind a Squads v4 vault by its seeds', async () => {
+    const ms = offKey('ms-behind-vault');
+    const vault = v4Vault(ms, 0);
+    const t = sig('vault-tx');
+    const { out } = await run(
+      { ...prog(vault), [vault]: [ZERO, Buffer.alloc(0)], [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 5, timeLock: 86400, members: Array.from({ length: 10 }, (_, i) => member(i)) })] },
+      { [t]: txJson({ instructions: [{ program: SQUADS_V4, accounts: [ms, vault, key('payer')], data: Buffer.alloc(8) }] }) },
+      { [vault]: [t] },
+    );
+    expect(control(out)).toMatch(/grade=council_with_window keys-to-take=5 window=86400s unproven=no reason="5 keys are needed to take control, after a wait of 1 day\."/);
+  });
+
+  it('proves a DAO treasury on an allow-listed governance program, with its hold-up time', async () => {
+    const governance = key('governance');
+    const treasury = nativeTreasury(governance, GOV);
+    const t = sig('dao-tx');
+    const { out } = await run(
+      { ...prog(treasury), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [GOV, governanceAccount(86400, 345600)] },
+      { [t]: txJson({ instructions: [{ program: GOV, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
+      { [treasury]: [t] },
+    );
+    expect(out).toContain(`PATH role=governance address=${governance} kind=dao_pda keys-to-take=none window=86400s grade=dao_pda unproven=no voting=345600s`);
+    expect(control(out)).toMatch(/grade=dao_pda .* reason="A DAO vote controls it, then a wait of 1 day before the change runs\."/);
+  });
+
+  it('accepts the dgov7 deployment too', async () => {
+    const governance = key('governance-2');
+    const treasury = nativeTreasury(governance, DRIFT_FORK);
+    const t = sig('dao-tx-2');
+    const { out } = await run(
+      { ...prog(treasury), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [DRIFT_FORK, governanceAccount(86400, 345600)] },
+      { [t]: txJson({ instructions: [{ program: DRIFT_FORK, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
+      { [treasury]: [t] },
+    );
+    expect(control(out)).toMatch(/grade=dao_pda/);
+  });
+
+  it('does NOT trust a treasury-shaped address under a program off the allow-list', async () => {
+    const fake = key('one-key-program');
+    const governance = key('governance-3');
+    const treasury = nativeTreasury(governance, fake);
+    const t = sig('fake-dao');
+    const { out } = await run(
+      { ...prog(treasury), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [fake, governanceAccount(0, 1)] },
+      { [t]: txJson({ instructions: [{ program: fake, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
+      { [treasury]: [t] },
+    );
+    expect(control(out)).toMatch(/grade=pda_other .* reason="Another program controls it, and this check could not prove which one\. Treat it as unknown\."/);
+  });
+
+  it('marks a multisig unproven when its config authority cannot be proven, and keeps the threshold', async () => {
+    const ms = offKey('ms-cfg');
+    const cfg = v4Vault(key('unrelated'), 3);
+    const { out } = await run({ ...prog(ms), [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 3600, configAuthority: cfg, members: Array.from({ length: 6 }, (_, i) => member(i)) })], [cfg]: [ZERO, Buffer.alloc(0)] });
+    expect(control(out)).toMatch(/grade=council_with_window keys-to-take=4 window=3600s unproven=yes/);
+    expect(out).toContain(`PATH role=config-authority address=${cfg} kind=pda_other keys-to-take=none window=none grade=pda_other unproven=no`);
+  });
+
+  it('takes the weaker path when one key is the config authority', async () => {
+    const ms = offKey('ms-onekey-cfg');
+    const { out } = await run({ ...prog(ms), [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 3600, configAuthority: ON_CURVE, members: Array.from({ length: 6 }, (_, i) => member(i)) })] });
+    expect(control(out)).toMatch(/grade=one_key_no_window keys-to-take=1 window=0s/);
+  });
+
+  it('reads a Squads v3 authority as a multisig with no time lock', async () => {
+    const ms = offKey('v3-ms');
+    const auth = v3Authority(ms, 1);
+    const t = sig('v3-tx');
+    const { out } = await run(
+      { ...prog(auth), [auth]: [ZERO, Buffer.alloc(0)], [ms]: [SQUADS_V3, squadsV3Ms(2, [ON_CURVE_KEYS[0]!, ON_CURVE_KEYS[1]!, ON_CURVE_KEYS[2]!])] },
+      { [t]: txJson({ instructions: [{ program: SQUADS_V3, accounts: [ms, auth], data: Buffer.alloc(8) }] }) },
+      { [auth]: [t] },
+    );
+    expect(control(out)).toMatch(/grade=few_keys_no_window keys-to-take=2 window=0s/);
+  });
+
+  it('says NOT-CHECKED, exit 2, when the programdata does not read', async () => {
+    const { code, out } = await run({ [program]: [LOADER, programAccount(programData), true] });
+    expect(code).toBe(2);
+    expect(out[0]).toBe(`NOT-CHECKED ${program} the programdata account is missing`);
+  });
+
+  it('stays within the worst-case read count', async () => {
+    const ms = offKey('ms-deep');
+    const cfg = v4Vault(key('unrelated-2'), 1);
+    const sigs = ['a', 'b', 'c', 'd'].map((s) => sig(s));
+    const { calls } = await run(
+      { ...prog(v4Vault(ms, 0)), [v4Vault(ms, 0)]: [ZERO, Buffer.alloc(0)], [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 2, timeLock: 0, configAuthority: cfg, members: [member(0), member(1)] })], [cfg]: [ZERO, Buffer.alloc(0)] },
+      {
+        [sigs[0]!]: txJson({ instructions: [{ program: key('noise'), accounts: [], data: Buffer.alloc(0) }] }),
+        [sigs[3]!]: txJson({ instructions: [{ program: SQUADS_V4, accounts: [ms, v4Vault(ms, 0)], data: Buffer.alloc(0) }] }),
+      },
+      { [v4Vault(ms, 0)]: [sigs[0]!, sigs[1]!, sigs[3]!], [cfg]: [sigs[0]!, sigs[1]!, sigs[2]!] },
+    );
+    expect(calls.length).toBeLessThanOrEqual(WORST_CASE_READS);
+    expect(WORST_CASE_READS).toBe(14);
+  });
+});

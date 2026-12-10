@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { isKey, isSignature } from './base58';
+import { checkMultisigs } from './commands/check';
+import { checkPrograms } from './commands/program';
+import { type CctpArgs, replayCctp } from './commands/cctp';
+import { type DriftCase, replayDrift } from './commands/drift';
+import { type IncidentCase, replayIncident } from './commands/incident';
+import { realmsProposal } from './commands/realms';
+import { type FetchLike, readOnlyRpc, rpcUrl, scrub, utcSeconds } from './rpc';
+
+export const VERSION = '0.1.0';
+
+export const HELP = `solana-fundflow-watch ${VERSION}
+Read-only tools for following funds and control changes on Solana.
+It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
+
+Usage:
+  solana-fundflow-watch replay cctp --rpc <url> --from <utc> --to <utc> [--min-usdc <n>] [--max-tx <n>] [--iris <n>]
+  solana-fundflow-watch replay cctp --rpc <url> --sigs <sig>,<sig>      [--iris <n>]
+  solana-fundflow-watch replay cctp --rpc <url> --recent [--limit <n>]  [--iris <n>]
+  solana-fundflow-watch replay incident <name|all> --rpc <url>
+  solana-fundflow-watch realms proposal <address> --rpc <url>
+  solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
+  solana-fundflow-watch check program <address> [<address>...] --rpc <url>
+
+Commands:
+  replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
+                     from the burn. Totals per burner and per recipient. --iris <n> compares the first n burns
+                     with Circle's public attestation service.
+  replay incident    Runs this repository's rules over a past incident's real transactions.
+                     Names: drift, bonkdao-bip76, wormhole, raydium, loopscale, mango, or all.
+                     The rules were written after these incidents.
+  realms proposal    A Realms (SPL Governance) proposal and every instruction it stores, with the money or
+                     control each one moves, and "not read" for instructions this tool does not decode.
+  check multisig     Squads v4 multisig settings, flagged when there is no time lock and fewer than half of
+                     the voters (or one) can act, or when one real key can change the settings alone.
+                     Exit code 1 when one is flagged, 2 when one could not be read.
+  check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
+                     or a DAO on an allow-listed governance program. Prints each step of that path, then a
+                     grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
+                     could not be checked.
+
+Options:
+  --rpc <url>        An https URL of a Solana JSON-RPC node. Required; there is no default.
+                     "--rpc -" reads the URL from the first line of standard input, so a URL that carries
+                     a key stays out of your shell history. The URL is never printed.
+  --from, --to       Whole UTC seconds, like 2026-04-01T16:00:00Z.
+  --min-usdc <n>     Print burns of at least n USDC (default 1000000).
+  --max-tx <n>       Read at most n transactions (default 12000).
+  --help             This text.
+  --version          The version.
+`;
+
+export class UsageError extends Error {}
+
+export interface Parsed {
+  readonly words: string[];
+  readonly opts: Map<string, string | true>;
+}
+
+export function parseArgs(argv: readonly string[]): Parsed {
+  const words: string[] = [];
+  const opts = new Map<string, string | true>();
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]!;
+    if (!a.startsWith('--')) {
+      words.push(a);
+      continue;
+    }
+    const eq = a.indexOf('=');
+    if (eq > 0) opts.set(a.slice(2, eq), a.slice(eq + 1));
+    else if (i + 1 < argv.length && (!argv[i + 1]!.startsWith('--') || argv[i + 1] === '-')) opts.set(a.slice(2), argv[++i]!);
+    else opts.set(a.slice(2), true);
+  }
+  return { words, opts };
+}
+
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'help', 'version']);
+
+function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
+  const v = opts.get(key);
+  if (v === undefined) return fallback;
+  if (typeof v !== 'string' || !/^\d+$/.test(v) || Number(v) > max) throw new UsageError(`--${key} takes a whole number up to ${max}`);
+  return Number(v);
+}
+
+export function cctpArgs(opts: Parsed['opts']): CctpArgs {
+  const sigsRaw = opts.get('sigs');
+  const sigs = typeof sigsRaw === 'string' ? sigsRaw.split(',').filter((s) => s !== '') : [];
+  for (const s of sigs) {
+    const shown = JSON.stringify(s.slice(0, 20));
+    if (!isSignature(s)) throw new UsageError(`--sigs holds a value that is not a signature: ${shown}`);
+  }
+  const mode = sigs.length > 0 ? 'sigs' : opts.get('recent') === true ? 'recent' : 'window';
+  if (mode === 'sigs' && sigs.length > 10) throw new UsageError('--sigs takes 1 to 10 signatures');
+  const from = String(opts.get('from') ?? '');
+  const to = String(opts.get('to') ?? '');
+  if (mode === 'window') {
+    if (utcSeconds(to, '--to') <= utcSeconds(from, '--from')) throw new UsageError('--to must be after --from');
+  }
+  return { mode, from, to, minUsdc: num(opts, 'min-usdc', 1000000, 1000000000), maxTx: num(opts, 'max-tx', 12000, 50000), limit: num(opts, 'limit', 100, 1000), iris: num(opts, 'iris', 0, 10), sigs };
+}
+
+export type Incident = IncidentCase | DriftCase;
+
+export function loadIncidents(file = path.join(__dirname, '..', 'cases', 'incidents.json')): { maxTx: number; incidents: Incident[] } {
+  return JSON.parse(readFileSync(file, 'utf8')) as { maxTx: number; incidents: Incident[] };
+}
+
+export interface CliIo {
+  readonly say: (line: string) => void;
+  readonly fetch: FetchLike;
+  readonly stdinLine: () => Promise<string>;
+  readonly makeRpc?: typeof readOnlyRpc;
+}
+
+/** The whole CLI. Returns the exit code; never throws. */
+export async function run(argv: readonly string[], io: CliIo): Promise<number> {
+  const say = (l: string): void => io.say(scrub(l));
+  try {
+    const { words, opts } = parseArgs(argv);
+    for (const k of opts.keys()) if (!KNOWN.has(k)) throw new UsageError(`unknown option --${k}`);
+    if (opts.has('version')) {
+      say(VERSION);
+      return 0;
+    }
+    if (opts.has('help') || words.length === 0 || words[0] === 'help') {
+      io.say(HELP);
+      return 0;
+    }
+    const cmd = words.slice(0, 2).join(' ');
+    if (!['replay cctp', 'replay incident', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
+    const raw = opts.get('rpc');
+    if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
+    const url = rpcUrl(raw === '-' ? (await io.stdinLine()).trim() : raw);
+    const rpc = (io.makeRpc ?? readOnlyRpc)(url, io.fetch);
+    const rest = words.slice(2);
+    if (cmd === 'replay cctp') {
+      if (rest.length > 0) throw new UsageError('replay cctp takes no address');
+      const a = cctpArgs(opts);
+      say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
+      await replayCctp(a, { rpc, fetch: io.fetch, say });
+      return 0;
+    }
+    if (cmd === 'replay incident') {
+      const name = rest[0];
+      const file = loadIncidents();
+      const list = name === 'all' ? file.incidents : file.incidents.filter((i) => i.slug === name);
+      if (rest.length !== 1 || list.length === 0) throw new UsageError(`replay incident takes one of: ${file.incidents.map((i) => i.slug).join(', ')}, all`);
+      let ok = 0;
+      for (const inc of list) {
+        if (inc.kind === 'program-control') {
+          say(`INCIDENT ${inc.id} ${inc.name}`);
+          try {
+            await replayDrift(inc, { rpc, say });
+            say(`INCIDENT ${inc.id} done`);
+            ok += 1;
+          } catch (e) {
+            say(`INCIDENT ${inc.id} stopped: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        } else if (await replayIncident(inc, { rpc, say, maxTx: file.maxTx })) ok += 1;
+      }
+      say(`RULES-REPLAY incidents: ${ok} of ${list.length} read`);
+      return ok === list.length ? 0 : 1;
+    }
+    if (cmd === 'realms proposal') {
+      if (rest.length !== 1 || !isKey(rest[0])) throw new UsageError('realms proposal takes one proposal address');
+      return (await realmsProposal(rest[0]!, { rpc, say })) ? 0 : 1;
+    }
+    if (cmd === 'check program') {
+      if (rest.length === 0 || rest.length > 20 || !rest.every(isKey)) throw new UsageError('check program takes 1 to 20 addresses');
+      return await checkPrograms(rest, { rpc, say });
+    }
+    if (rest.length === 0 || rest.length > 50 || !rest.every(isKey)) throw new UsageError('check multisig takes 1 to 50 multisig addresses');
+    return await checkMultisigs(rest, { rpc, say });
+  } catch (e) {
+    if (e instanceof UsageError || (e instanceof Error && e.name === 'RpcError')) {
+      say(`error: ${e.message}`);
+      say('Run with --help for usage.');
+      return 2;
+    }
+    say(`stopped: ${e instanceof Error ? e.message : String(e)}`);
+    return 2;
+  }
+}
+
+async function readStdinLine(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const c of process.stdin) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
+  return Buffer.concat(chunks).toString('utf8').split(/\r?\n/)[0] ?? '';
+}
+
+if (require.main === module) {
+  run(process.argv.slice(2), { say: (l) => console.log(l), fetch: globalThis.fetch as unknown as FetchLike, stdinLine: readStdinLine }).then((code) => {
+    process.exitCode = code;
+  });
+}

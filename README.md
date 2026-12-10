@@ -1,0 +1,96 @@
+# solana-fundflow-watch
+
+Read-only tools for following funds and control changes on Solana, from SixStar Lab.
+
+It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
+
+## What it does
+
+| Command | What it prints |
+|---|---|
+| `replay cctp` | Every CCTP burn on Solana in a time window: who burned, how much USDC, which chain it was sent to, and the recipient there. All of this is read from the burn itself. Then totals per burner and per recipient. |
+| `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as safe. |
+| `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. |
+| `check multisig` | A Squads v4 multisig's settings, flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. |
+| `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. |
+
+There is also a GitHub Action that runs the two checks on a schedule or on push.
+
+## What it never does
+
+* It never signs, sends or simulates a transaction. Every request goes through one function that allows read methods only (`src/rpc.ts`, `READ_METHODS`). Anything else is refused before a request leaves.
+* It has no default node and no API key. You pass `--rpc <url>`. With `--rpc -` it reads the URL from standard input, so a URL that carries a key stays out of your shell history. The URL is never printed.
+* It stores nothing and sends nothing anywhere except to the node you chose. `replay cctp --iris <n>` also asks Circle's public attestation service about the first n burns.
+
+## Install
+
+Node 20 or later.
+
+```
+git clone https://github.com/sixstarlab/solana-fundflow-watch
+cd solana-fundflow-watch
+npm ci
+npm run build
+npm test
+```
+
+The tests run offline. Any network use inside a test fails it.
+
+## Use
+
+```
+node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
+node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <signature> --iris 1
+node dist/cli.js realms proposal <proposal address> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js replay incident all --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check multisig <multisig address> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check program <program id> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js --help
+```
+
+Every line starts with a word that says what it is (`BURN`, `TOTAL`, `PTX`, `MOVE`, `ALERT`, `MULTISIG`, `PATH`, `CONTROL` and so on), so the output is easy to filter.
+
+Public nodes limit what they answer. Some refuse `getProgramAccounts`, and some do not keep old history. The tool says so instead of guessing:
+
+* A time window prints `complete`, `ENDED` (history ran out first), `EMPTY` or `PARTIAL` (stopped at a cap). Only `complete` means every transaction in the window was read.
+* `realms proposal` prints `PTX-SOURCE derived` when it had to work out each stored transaction's address instead of listing them.
+* A check that could not read prints `NOT-READ` or `NOT-CHECKED` and exits with code 2. It is never reported as healthy.
+
+## GitHub Action
+
+```yaml
+name: solana-control-check
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: sixstarlab/solana-fundflow-watch@main
+        with:
+          rpc-url: ${{ secrets.SOLANA_RPC_URL }}
+          multisigs: <your Squads v4 multisig address>
+          programs: <your program id>
+```
+
+The job fails when a multisig is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
+
+## Limits
+
+Read these before you rely on a result.
+
+* **CCTP.** The tool reads the burn on Solana. It does not yet match the matching mint on the destination chain. `finality-asked` is what the burn requested. It is not how the transfer settled: Circle can settle a burn that asked for fast finality at full finality. With `--iris`, `finality-executed` shows what Circle's attestation says.
+* **Realms.** It decodes System transfers, SPL Token and Token-2022 transfers, approvals and account closes, and changes of upgrade, mint and stake authority. Every other instruction is printed as "not read".
+* **Incident replays.** Every rule in this repository was written after these incidents. A replay shows what the rules would see today. It does not show what anyone could have known at the time.
+* **check program.** It reads at most 14 accounts and transactions per address. A path deeper than that is marked `unproven=yes`. A DAO counts only on the governance programs listed in `src/commands/program.ts`. A grade describes who can take control. It is not a security audit.
+* **check multisig.** It reads the settings as they are now, not their history.
+
+## Where it comes from
+
+This code was cut from the watch that SixStar Lab runs, then reduced to the read-only parts. The account layouts follow the public program sources (Squads v4, SPL Governance, the CCTP programs and the upgradeable loader). The source files say which.
+
+## License
+
+Apache-2.0. See `LICENSE` and `NOTICE`.

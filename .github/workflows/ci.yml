@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SixStar Lab
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - run: node scripts/sweep.mjs
+      - name: The action script refuses an empty input
+        run: |
+          set +e
+          RPC_URL=https://node.invalid MULTISIGS= PROGRAMS= CLI=dist/cli.js bash scripts/action-check.sh
+          test "$?" -eq 2

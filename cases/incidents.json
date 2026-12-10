@@ -1,0 +1,211 @@
+{
+  "comment": "Six past Solana incidents. Addresses and signatures are public chain data named in published post-mortems and research write-ups. Every rule in this repository was written after all six incidents.",
+  "maxTx": 1500,
+  "incidents": [
+    {
+      "id": "D",
+      "slug": "drift",
+      "name": "Drift (2026-04-01)",
+      "kind": "program-control",
+      "program": "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH",
+      "from": "2026-03-20T00:00:00Z",
+      "to": "2026-04-03T00:00:00Z",
+      "maxPagesPerAddress": 20,
+      "adminAccounts": [
+        {
+          "label": "drift-state",
+          "address": "5zpq7DvB6UdFFvpmBPspGPNfUGoBRRCE2HHg5u3gxcsN",
+          "account": "State",
+          "pubkeyOffset": 8
+        }
+      ],
+      "extraAddresses": [],
+      "multisigs": [],
+      "councilKeys": [],
+      "mints": []
+    },
+    {
+      "id": "R1",
+      "slug": "bonkdao-bip76",
+      "name": "BonkDAO BIP-76 (2026-07-06)",
+      "kind": "rules",
+      "attack": "treasury-transfer",
+      "signatures": [
+        {
+          "label": "treasury-transfer",
+          "sig": "5tPU1srcRcnmibB7KJi2WQ7cK4zuq5iKTMrSCLjq7hvGjuK4KUTmaHfwicixkJa5jZJmp3y98T7r2qecKV5mWw8P"
+        }
+      ],
+      "watch": {
+        "wallets": [
+          "AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn"
+        ],
+        "programs": [],
+        "mints": [],
+        "multisigs": [],
+        "councilKeys": []
+      },
+      "windows": [
+        {
+          "address": "AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn",
+          "from": "2026-06-29T00:00:00Z",
+          "to": "2026-07-07T00:00:00Z"
+        }
+      ],
+      "realmsProposal": "6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj",
+      "note": "The DAO side is read by realms proposal; the DAO line above gives the time the proposal was drafted."
+    },
+    {
+      "id": "R2",
+      "slug": "wormhole",
+      "name": "Wormhole Solana mint (2022-02-02)",
+      "kind": "rules",
+      "attack": "verify-signatures",
+      "signatures": [
+        {
+          "label": "verify-signatures",
+          "sig": "25Zu1L2Q9uk998d5GMnX43t9u9eVBKvbVtgHndkc2GmUFed8Pu73LGW6hiDsmGXHykKUTLkvUdh4yXPdL3Jo4wVS"
+        },
+        {
+          "label": "post-vaa",
+          "sig": "2SohoVoPDSdzgsGCgKQPByKQkLAXHrYmvtE7EEqwKi3qUBTGDDJ7DcfYS7YJC2f8xwKVVa6SFUpH5MZ5xcyn1BCK"
+        },
+        {
+          "label": "complete-wrapped-mint",
+          "sig": "2zCz2GgSoSS68eNJENWrYB48dMM1zmH8SZkgYneVDv2G4gRsVfwu5rNXtK5BKFxn7fSqX9BvrBc1rdPAeBEcD6Es"
+        }
+      ],
+      "watch": {
+        "wallets": [],
+        "programs": [
+          "worm2ZoG2kUd4vFXhvjh93UUH596ayRfgQ2MgjNMTth",
+          "wormDTUJ6AWPNvk59vGQbDvGJmqbDTdgWgAqcLBCgUb"
+        ],
+        "mints": [
+          "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs"
+        ],
+        "multisigs": [],
+        "councilKeys": []
+      },
+      "windows": []
+    },
+    {
+      "id": "R3",
+      "slug": "raydium",
+      "name": "Raydium pool owner key (2022-12-16)",
+      "kind": "rules",
+      "attack": "example-attack",
+      "signatures": [
+        {
+          "label": "example-attack",
+          "sig": "3iyVofF2PSaVFMzXaUbAwp3J19s43mRg8MuZHwFJs3bHhMCVciuSx5MWnztoXeJfjdTDu2JqWZa7p55LyEiqd8sw"
+        }
+      ],
+      "watch": {
+        "wallets": [
+          "HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv"
+        ],
+        "programs": [
+          "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8"
+        ],
+        "mints": [],
+        "multisigs": [],
+        "councilKeys": []
+      },
+      "windows": [
+        {
+          "address": "HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv",
+          "from": "2022-12-15T00:00:00Z",
+          "to": "2022-12-16T15:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "slug": "loopscale",
+      "name": "Loopscale (2025-04-26)",
+      "kind": "rules",
+      "attack": "attack-1",
+      "signatures": [
+        {
+          "label": "attack-1",
+          "sig": "2Cti6x4wMw2CCvDwQYa4JvnHZAeQaSu6krAtMnBjx9mxHpr3LTmbRDwZs21fjRiwU2Z5dV4BTJbkjaD7E2mxrRrq"
+        },
+        {
+          "label": "attack-2",
+          "sig": "55dmSjy4Whjfqbfp8LwRduzTwz1fDeLu6aj8STqDXeiezZneNJwr2XiX3Qy7yWb2G2DL3d991ACD6sejNkQ7eH5Q"
+        },
+        {
+          "label": "attack-3",
+          "sig": "XxksDRzx1KFVJpUzVCFDjRCXJcUzwbdTRYPmHQzZwmzYS6DptV8qAJxU2CGAXhxyPvWLPitFCAuPA6ASBG5beub"
+        },
+        {
+          "label": "attack-4",
+          "sig": "2SkCkmX2Q8R7W7RDzgfc6ZFCmYgehmENw72sgTQLfNLHGupNdPDeNkW6S7qCNgYtintFcxhkBCsyf81XA9NSF2RJ"
+        },
+        {
+          "label": "usdc-to-sol",
+          "sig": "bR4YweLndnAAUX3DxwSfSqQNZcTgjdhnamLg35hF7tKzMnTPEzHvyAyQJtsAooKwgXY68tBuZzptc2R4aCqLz7H"
+        },
+        {
+          "label": "sol-to-second-wallet",
+          "sig": "4uG4fVWmxXuZXNxw2BLWfTFVFbU4aYoqJ6PTntcD2dvRG9wL8csJraZ1MXYK8HjLWp5Wc6k3bwSfgcK861KTigN7"
+        },
+        {
+          "label": "wormhole-out-5000",
+          "sig": "4KHQphm8CSS9YxgDiKgAfsLmTceFLYD8f9JEiaoZZRi7RQxfL3kPY4MD9GXuazeG6eyebChuupkQBA93ufh41QU2"
+        },
+        {
+          "label": "wormhole-out-10000",
+          "sig": "FcafMbKHC4e1bArfsWJTDDgYtqktWTLeptmBnpGpSKZTdkSFYUJqtffwmvV1PQTX7Vfxp1EjHdjWMFcw1VWahTH"
+        },
+        {
+          "label": "wormhole-out-20000",
+          "sig": "5XzyPcvEL8JRD4B8rZcQxKCAi3FtxFYmGBjaWw5rSAu3ET3Z59RHuJafSJebeazZ3xDZDj9Qum8EubRchzN1Gm1e"
+        }
+      ],
+      "watch": {
+        "wallets": [
+          "3uxNepDbmkDNq6JhRja5Z8QwbTrfmkKP8AKZV5chYDGG"
+        ],
+        "programs": [
+          "1oopBoJG58DgkUVKkEzKgyG9dvRmpgeEm1AVjoHkF78"
+        ],
+        "mints": [],
+        "multisigs": [],
+        "councilKeys": []
+      },
+      "windows": [
+        {
+          "address": "3uxNepDbmkDNq6JhRja5Z8QwbTrfmkKP8AKZV5chYDGG",
+          "from": "2025-04-26T00:00:00Z",
+          "to": "2025-04-26T16:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "R5",
+      "slug": "mango",
+      "name": "Mango Markets (2022-10-11)",
+      "kind": "rules",
+      "attack": "first-funding",
+      "signatures": [
+        {
+          "label": "first-funding",
+          "sig": "66AFLig3vs5XkksTZRh5BPo2iiiPV7jHL3hhjwMe3mRyqC9FG8ELgx3HPCWs8QQy1iSi9BAzm6Wx24fHcTtC1xyC"
+        }
+      ],
+      "watch": {
+        "wallets": [],
+        "programs": [
+          "mv3ekLzLbnVPNxjSKvqBpU3ZeZXPQdEC3bp5MDEBG68"
+        ],
+        "mints": [],
+        "multisigs": [],
+        "councilKeys": []
+      },
+      "windows": [],
+      "note": "The listed transaction is the attacker's first funding, not the drain itself, so no Mango wallet is watched here."
+    }
+  ]
+}

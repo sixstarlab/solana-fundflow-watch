@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+
+/**
+ * THE ONLY WAY THIS TOOL TALKS TO A NODE. Every call goes through `readOnlyRpc`, which refuses any method outside
+ * READ_METHODS before anything leaves the process. There is no method here that sends, signs or simulates a transaction.
+ */
+export const READ_METHODS: readonly string[] = [
+  'getAccountInfo',
+  'getMultipleAccounts',
+  'getSignaturesForAddress',
+  'getTransaction',
+  'getProgramAccounts',
+  'getFirstAvailableBlock',
+  'getSlot',
+  'getBlockTime',
+  'getBlock',
+];
+
+export type Rpc = (method: string, params: readonly unknown[]) => Promise<unknown>;
+export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
+
+export class RpcError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RpcError';
+  }
+}
+
+/** Every URL in a line replaced with [url], so a node address (which may carry a key) is never printed. */
+export const scrub = (line: string): string => String(line).replace(/https?:\/\/\S+/g, '[url]');
+
+/** An https URL, or an error. Plain http is refused. */
+export function rpcUrl(v: unknown): string {
+  if (typeof v !== 'string' || !/^https:\/\/[^\s/]+\S*$/.test(v)) throw new RpcError('--rpc takes an https:// URL of a Solana node you choose');
+  return v;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** One JSON-RPC POST. Errors carry the method and the node's code, never the URL. */
+export async function post(url: string, fetchImpl: FetchLike, method: string, params: readonly unknown[]): Promise<unknown> {
+  if (!READ_METHODS.includes(method)) throw new RpcError(`refused: ${method} is not a read method`);
+  let res;
+  try {
+    res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  } catch (e) {
+    throw new RpcError(scrub(`${method} did not answer: ${e instanceof Error ? e.message : 'the request threw'}`));
+  }
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new RpcError(`${method} answered no JSON (HTTP ${res.status})`);
+  }
+  if (isRecord(body) && isRecord(body.error)) throw new RpcError(scrub(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+  if (!res.ok) throw new RpcError(`${method} did not answer (HTTP ${res.status})`);
+  if (!isRecord(body) || !('result' in body)) throw new RpcError(`${method} answered no result`);
+  return body.result;
+}
+
+/**
+ * A read-only RPC with patience for a public node: a pause before each call, and up to `tries` attempts with a growing
+ * wait. A refused method is never retried.
+ */
+export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tries = 5, wait: (ms: number) => Promise<void> = sleep): Rpc {
+  return async (method, params) => {
+    if (!READ_METHODS.includes(method)) throw new RpcError(`refused: ${method} is not a read method`);
+    let last: unknown;
+    for (let i = 0; i < tries; i += 1) {
+      try {
+        await wait(pauseMs * (i + 1));
+        return await post(url, fetchImpl, method, params);
+      } catch (e) {
+        last = e;
+        if (i < tries - 1) await wait(1000 * 2 ** i);
+      }
+    }
+    throw last;
+  };
+}
+
+/** A whole UTC second, YYYY-MM-DDTHH:MM:SSZ, as seconds; anything else throws. */
+export function utcSeconds(v: string, name: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v) || !Number.isFinite(Date.parse(v))) throw new RpcError(`${name} takes a UTC time like 2026-04-01T16:00:00Z, not ${JSON.stringify(v)}`);
+  return Date.parse(v) / 1000;
+}
+
+export const iso = (s: number | null | undefined): string => (typeof s === 'number' && Number.isFinite(s) ? new Date(s * 1000).toISOString().replace('.000Z', 'Z') : 'none');
+
+export interface SigRow {
+  readonly signature: string;
+  readonly slot: number;
+  readonly blockTime: number | null;
+  readonly failed: boolean;
+}
+
+/**
+ * Signatures of `address` with block time in [fromS, toS], NEWEST first, paged back from `before`. `status`: complete
+ * (the listing reached a signature older than the window), ENDED (it ran out first), EMPTY (no signature at all), or
+ * PARTIAL (stopped at `maxPages`). An ENDED or EMPTY window is never read as a clean one.
+ */
+export async function windowOf(rpc: Rpc, address: string, fromS: number, toS: number, maxPages: number, before?: string): Promise<{ rows: SigRow[]; pages: number; status: 'complete' | 'ENDED' | 'EMPTY' | 'PARTIAL'; oldestSeen: number | null }> {
+  const rows: SigRow[] = [];
+  let cursor = before;
+  let oldestSeen: number | null = null;
+  for (let page = 1; page <= maxPages; page += 1) {
+    const got = await rpc('getSignaturesForAddress', [address, { limit: 1000, commitment: 'confirmed', ...(cursor ? { before: cursor } : {}) }]);
+    if (!Array.isArray(got) || got.length === 0) return { rows, pages: page, status: page === 1 ? 'EMPTY' : 'ENDED', oldestSeen };
+    for (const g of got) {
+      if (!isRecord(g) || typeof g.signature !== 'string') continue;
+      const t = typeof g.blockTime === 'number' ? g.blockTime : null;
+      if (t !== null && t >= fromS && t <= toS) rows.push({ signature: g.signature, slot: Number(g.slot), blockTime: t, failed: g.err !== null && g.err !== undefined });
+    }
+    const oldest = got[got.length - 1] as Record<string, unknown>;
+    if (typeof oldest.blockTime === 'number') oldestSeen = oldest.blockTime;
+    if (typeof oldest.blockTime === 'number' && oldest.blockTime < fromS) return { rows, pages: page, status: 'complete', oldestSeen };
+    if (got.length < 1000) return { rows, pages: page, status: 'ENDED', oldestSeen };
+    cursor = String(oldest.signature);
+  }
+  return { rows, pages: maxPages, status: 'PARTIAL', oldestSeen };
+}
+
+/** An account's owner and bytes (base64 encoding), or null when it does not exist. */
+export async function accountBytes(rpc: Rpc, address: string): Promise<{ owner: string; bytes: Buffer } | null> {
+  const r = await rpc('getAccountInfo', [address, { encoding: 'base64', commitment: 'confirmed' }]);
+  const v = isRecord(r) ? r.value : null;
+  if (!isRecord(v) || !Array.isArray(v.data) || typeof v.data[0] !== 'string' || typeof v.owner !== 'string') return null;
+  return { owner: v.owner, bytes: Buffer.from(v.data[0], 'base64') };
+}

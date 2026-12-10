@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+import { base58Decode } from './base58';
+import type { RawInstruction } from './decode';
+
+/** One SPL token balance of `meta.preTokenBalances` or `meta.postTokenBalances`, in base units. */
+export interface SolTokenBalance {
+  readonly accountIndex: number;
+  readonly mint: string;
+  readonly owner: string | null;
+  readonly amount: bigint;
+  readonly decimals: number;
+}
+
+export interface SolBalances {
+  /** Every account of the transaction in `meta`'s order: message keys, then loaded writable, then loaded readonly. */
+  readonly keys: readonly string[];
+  /** The fee in lamports, paid by keys[0]. */
+  readonly fee: bigint;
+  readonly pre: readonly bigint[];
+  readonly post: readonly bigint[];
+  readonly preTokens: readonly SolTokenBalance[];
+  readonly postTokens: readonly SolTokenBalance[];
+}
+
+export interface SolTransaction {
+  readonly signature: string;
+  readonly slot: number;
+  readonly success: boolean;
+  /** Top level instructions, each followed by its inner instructions, in order. */
+  readonly instructions: readonly RawInstruction[];
+  readonly balances?: SolBalances;
+  readonly blockTime?: number;
+}
+
+export class TxReadError extends Error {
+  constructor(what: string) {
+    super(`a transaction did not read: ${what}`);
+    this.name = 'TxReadError';
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isAmount = (v: unknown): v is string => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
+const isLamports = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** A `getTransaction` answer in the "json" encoding: keys resolved (lookup tables included), inner instructions flattened. */
+export function readTransaction(signature: string, r: unknown): SolTransaction {
+  const bad = (what: string): never => {
+    throw new TxReadError(what);
+  };
+  if (!isRecord(r) || !isRecord(r.transaction) || !isRecord(r.transaction.message) || !isRecord(r.meta) || !Number.isSafeInteger(r.slot)) return bad('shape');
+  const message = r.transaction.message;
+  if (!Array.isArray(message.accountKeys) || !message.accountKeys.every((k) => typeof k === 'string')) return bad('account keys');
+  const keys: string[] = [...(message.accountKeys as string[])];
+  const loaded = isRecord(r.meta.loadedAddresses) ? r.meta.loadedAddresses : {};
+  for (const part of [loaded.writable, loaded.readonly]) {
+    if (part === undefined) continue;
+    if (!Array.isArray(part) || !part.every((k) => typeof k === 'string')) return bad('loaded addresses');
+    keys.push(...(part as string[]));
+  }
+  const ix = (raw: unknown): RawInstruction => {
+    if (!isRecord(raw) || !Number.isSafeInteger(raw.programIdIndex) || !Array.isArray(raw.accounts) || typeof raw.data !== 'string') return bad('instruction');
+    const programId = keys[raw.programIdIndex as number];
+    const data = base58Decode(raw.data);
+    const accounts = (raw.accounts as unknown[]).map((i) => (Number.isSafeInteger(i) ? keys[i as number] : undefined));
+    if (programId === undefined || data === undefined || accounts.some((a) => a === undefined)) return bad('instruction index');
+    return { programId, accounts: accounts as string[], data };
+  };
+  if (!Array.isArray(message.instructions)) return bad('instructions');
+  const inner = Array.isArray(r.meta.innerInstructions) ? r.meta.innerInstructions : [];
+  const flat: RawInstruction[] = [];
+  message.instructions.forEach((t: unknown, i: number) => {
+    flat.push(ix(t));
+    for (const group of inner) if (isRecord(group) && group.index === i && Array.isArray(group.instructions)) for (const g of group.instructions) flat.push(ix(g));
+  });
+  const balances = readBalances(keys, r.meta);
+  const blockTime = Number.isSafeInteger(r.blockTime) && (r.blockTime as number) > 0 ? (r.blockTime as number) : undefined;
+  return { signature, slot: r.slot as number, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, ...(balances ? { balances } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
+}
+
+function tokenBalances(raw: unknown, keyCount: number): SolTokenBalance[] | undefined {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) return undefined;
+  const out: SolTokenBalance[] = [];
+  for (const t of raw) {
+    if (!isRecord(t) || !Number.isSafeInteger(t.accountIndex) || (t.accountIndex as number) < 0 || (t.accountIndex as number) >= keyCount) return undefined;
+    if (typeof t.mint !== 'string' || !isRecord(t.uiTokenAmount) || !isAmount(t.uiTokenAmount.amount) || !Number.isSafeInteger(t.uiTokenAmount.decimals)) return undefined;
+    out.push({ accountIndex: t.accountIndex as number, mint: t.mint, owner: typeof t.owner === 'string' ? t.owner : null, amount: BigInt(t.uiTokenAmount.amount), decimals: t.uiTokenAmount.decimals as number });
+  }
+  return out;
+}
+
+/** The balances `meta` carries, or undefined when any part is not in the shape (nothing is then read from them). */
+function readBalances(keys: readonly string[], meta: Record<string, unknown>): SolBalances | undefined {
+  const { fee, preBalances, postBalances } = meta;
+  if (!isLamports(fee) || !Array.isArray(preBalances) || !Array.isArray(postBalances)) return undefined;
+  if (preBalances.length !== keys.length || postBalances.length !== keys.length || !preBalances.every(isLamports) || !postBalances.every(isLamports)) return undefined;
+  const preTokens = tokenBalances(meta.preTokenBalances, keys.length);
+  const postTokens = tokenBalances(meta.postTokenBalances, keys.length);
+  if (!preTokens || !postTokens) return undefined;
+  return { keys: [...keys], fee: BigInt(fee), pre: preBalances.map((b) => BigInt(b)), post: postBalances.map((b) => BigInt(b)), preTokens, postTokens };
+}

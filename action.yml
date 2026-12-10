@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SixStar Lab
+name: Solana multisig and program control check
+description: Read-only check of Squads multisig settings and who controls a program on Solana. It never signs or sends a transaction.
+author: SixStar Lab
+branding:
+  icon: shield
+  color: gray-dark
+inputs:
+  rpc-url:
+    description: An https URL of a Solana JSON-RPC node you choose. Keep it in a repository secret if it carries a key.
+    required: true
+  multisigs:
+    description: Squads v4 multisig addresses to check, separated by spaces or new lines.
+    required: false
+    default: ''
+  programs:
+    description: Program (or multisig or wallet) addresses whose control path to print, separated by spaces or new lines.
+    required: false
+    default: ''
+  fail-on-weak:
+    description: '"true" fails the job when a multisig is flagged weak. A check that could not read always fails the job.'
+    required: false
+    default: 'true'
+outputs:
+  weak:
+    description: '"true" when at least one multisig was flagged weak.'
+    value: ${{ steps.check.outputs.weak }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - name: Build the checker
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund && npm run build
+    - name: Check
+      id: check
+      shell: bash
+      env:
+        RPC_URL: ${{ inputs.rpc-url }}
+        MULTISIGS: ${{ inputs.multisigs }}
+        PROGRAMS: ${{ inputs.programs }}
+        FAIL_ON_WEAK: ${{ inputs.fail-on-weak }}
+        CLI: ${{ github.action_path }}/dist/cli.js
+      run: bash "${{ github.action_path }}/scripts/action-check.sh"
