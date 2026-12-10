@@ -20,7 +20,8 @@ There is also a GitHub Action that runs the two checks on a schedule or on push.
 
 * It never signs, sends or simulates a transaction. Every request goes through one function that allows read methods only (`src/rpc.ts`, `READ_METHODS`). Anything else is refused before a request leaves.
 * It has no default node and no API key. You pass `--rpc <url>`. With `--rpc -` it reads the URL from standard input, so a URL that carries a key stays out of your shell history. The URL is never printed.
-* It stores nothing and sends nothing anywhere except to the node you chose. `replay cctp --iris <n>` also asks Circle's public attestation service about the first n burns.
+* It sends nothing anywhere except to the node you chose. `replay cctp --iris <n>` also asks Circle's public attestation service about the first n burns.
+* It stores nothing, except the progress file you name with `replay cctp --state <file>`.
 
 ## Install
 
@@ -40,6 +41,7 @@ The tests run offline. Any network use inside a test fails it.
 
 ```
 node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
+node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --from 2026-04-01T16:00:00Z --to 2026-04-02T14:00:00Z --state drift-window.json
 node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <signature> --iris 1
 node dist/cli.js realms proposal <proposal address> --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident all --rpc https://api.mainnet-beta.solana.com
@@ -55,6 +57,8 @@ Public nodes limit what they answer. Some refuse `getProgramAccounts`, and some 
 * A time window prints `complete`, `ENDED` (history ran out first), `EMPTY` or `PARTIAL` (stopped at a cap). Only `complete` means every transaction in the window was read.
 * `realms proposal` prints `PTX-SOURCE derived` when it had to work out each stored transaction's address instead of listing them.
 * A check that could not read prints `NOT-READ` or `NOT-CHECKED` and exits with code 2. It is never reported as healthy.
+
+When a node says it is busy (HTTP 429), the tool waits as long as the node asks, or up to a minute, and tries again, up to 8 times. For a long window, add `--state <file>`. If the run stops anyway, run the same command again with the same file: it goes on from where it stopped, and the totals still cover the whole window.
 
 ## GitHub Action
 
@@ -76,6 +80,10 @@ jobs:
 ```
 
 The job fails when a multisig is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
+
+## Evidence pack format
+
+`docs/EVIDENCE_PACK_SCHEMA.md` and `schema/evidence-pack-v0.1.schema.json` describe a format for handing over what happened to funds that left Solana through CCTP: node answers saved byte for byte, the burn, Circle's attestation, the arrival and the first hop, a SHA-256 manifest, an Ed25519 chain of custody signature by the operator's own key, and a block the affected team fills in. It is a format only. This version does not write packs.
 
 ## Limits
 

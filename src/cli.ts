@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isKey, isSignature } from './base58';
 import { checkMultisigs } from './commands/check';
 import { checkPrograms } from './commands/program';
-import { type CctpArgs, replayCctp } from './commands/cctp';
+import { type CctpArgs, type StateStore, replayCctp } from './commands/cctp';
 import { type DriftCase, replayDrift } from './commands/drift';
 import { type IncidentCase, replayIncident } from './commands/incident';
 import { realmsProposal } from './commands/realms';
@@ -51,6 +51,8 @@ Options:
   --from, --to       Whole UTC seconds, like 2026-04-01T16:00:00Z.
   --min-usdc <n>     Print burns of at least n USDC (default 1000000).
   --max-tx <n>       Read at most n transactions (default 12000).
+  --state <file>     replay cctp over a window only: keeps progress in this file. If the run stops (for example a
+                     node that keeps refusing), the same command with the same file goes on from where it stopped.
   --help             This text.
   --version          The version.
 `;
@@ -79,7 +81,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'help', 'version']);
 
 function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
   const v = opts.get(key);
@@ -111,7 +113,19 @@ export function loadIncidents(file = path.join(__dirname, '..', 'cases', 'incide
   return JSON.parse(readFileSync(file, 'utf8')) as { maxTx: number; incidents: Incident[] };
 }
 
+/** A progress file, written whole to a temporary name and then renamed, so a stop mid-write never leaves half a file. */
+export function fileState(file: string): StateStore {
+  return {
+    load: () => (existsSync(file) ? readFileSync(file, 'utf8') : null),
+    save: (text) => {
+      writeFileSync(`${file}.tmp`, text);
+      renameSync(`${file}.tmp`, file);
+    },
+  };
+}
+
 export interface CliIo {
+  readonly stateStore?: (file: string) => StateStore;
   readonly say: (line: string) => void;
   readonly fetch: FetchLike;
   readonly stdinLine: () => Promise<string>;
@@ -143,7 +157,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       if (rest.length > 0) throw new UsageError('replay cctp takes no address');
       const a = cctpArgs(opts);
       say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
-      await replayCctp(a, { rpc, fetch: io.fetch, say });
+      const statePath = opts.get('state');
+      if (statePath !== undefined && (typeof statePath !== 'string' || a.mode !== 'window')) throw new UsageError('--state <file> works with --from and --to only');
+      await replayCctp(a, { rpc, fetch: io.fetch, say, ...(typeof statePath === 'string' ? { state: io.stateStore ? io.stateStore(statePath) : fileState(statePath) } : {}) });
       return 0;
     }
     if (cmd === 'replay incident') {

@@ -73,3 +73,34 @@ describe('windowOf', () => {
     expect((await windowOf(rpc, 'x', 100, 250, 2)).status).toBe('PARTIAL');
   });
 });
+
+describe('rate limits', () => {
+  const answer = (status: number, body: unknown, retryAfter: string | null = null) => ({ ok: status === 200, status, json: async () => body, text: async () => JSON.stringify(body), headers: { get: (n: string) => (n === 'retry-after' ? retryAfter : null) } });
+  it('waits the Retry-After a node sends, then reads', async () => {
+    const waits: number[] = [];
+    let n = 0;
+    const f: FetchLike = async () => (++n < 3 ? answer(429, { error: { code: 429, message: 'Too many requests' } }, '7') : answer(200, { result: 42 }));
+    expect(await readOnlyRpc('https://n.invalid', f, 0, 5, async (ms) => void waits.push(ms))('getSlot', [])).toBe(42);
+    expect(waits.filter((w) => w > 0)).toEqual([7000, 7000]);
+  });
+  it('gives a rate-limited read 8 attempts, with waits capped at a minute', async () => {
+    const waits: number[] = [];
+    let n = 0;
+    const f: FetchLike = async () => {
+      n += 1;
+      return answer(429, 'not json');
+    };
+    await expect(readOnlyRpc('https://n.invalid', f, 0, 2, async (ms) => void waits.push(ms))('getSlot', [])).rejects.toThrow(/HTTP 429/);
+    expect(n).toBe(8);
+    expect(waits.filter((w) => w > 0)).toEqual([2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+  });
+  it('does not stretch the attempts for an ordinary error', async () => {
+    let n = 0;
+    const f: FetchLike = async () => {
+      n += 1;
+      return answer(500, { error: { code: -32000, message: 'boom' } });
+    };
+    await expect(readOnlyRpc('https://n.invalid', f, 0, 3, async () => {})('getSlot', [])).rejects.toThrow(/-32000/);
+    expect(n).toBe(3);
+  });
+});

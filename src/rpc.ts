@@ -18,14 +18,29 @@ export const READ_METHODS: readonly string[] = [
 ];
 
 export type Rpc = (method: string, params: readonly unknown[]) => Promise<unknown>;
-export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
+export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string>; headers?: { get(name: string): string | null } }>;
 
 export class RpcError extends Error {
+  /** True when the node said it is rate limiting (HTTP 429, or JSON-RPC code 429 / -32429). */
+  rateLimited = false;
+  /** The node's Retry-After, in milliseconds, when it sent one. */
+  retryAfterMs: number | null = null;
   constructor(message: string) {
     super(message);
     this.name = 'RpcError';
   }
 }
+
+/** The longest single wait on a rate-limited node, and how many attempts such a read gets in all. */
+export const RATE_LIMIT_MAX_WAIT_MS = 60000;
+export const RATE_LIMIT_TRIES = 8;
+
+const limited = (e: RpcError, retryAfter: string | null | undefined): RpcError => {
+  e.rateLimited = true;
+  const n = retryAfter ? Number(retryAfter) : NaN;
+  e.retryAfterMs = Number.isFinite(n) && n >= 0 ? Math.min(n * 1000, RATE_LIMIT_MAX_WAIT_MS) : null;
+  return e;
+};
 
 /** Every URL in a line replaced with [url], so a node address (which may carry a key) is never printed. */
 export const scrub = (line: string): string => String(line).replace(/https?:\/\/\S+/g, '[url]');
@@ -48,13 +63,19 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
   } catch (e) {
     throw new RpcError(scrub(`${method} did not answer: ${e instanceof Error ? e.message : 'the request threw'}`));
   }
+  const retryAfter = res.headers?.get('retry-after');
   let body: unknown;
   try {
     body = await res.json();
   } catch {
-    throw new RpcError(`${method} answered no JSON (HTTP ${res.status})`);
+    const e = new RpcError(`${method} answered no JSON (HTTP ${res.status})`);
+    throw res.status === 429 ? limited(e, retryAfter) : e;
   }
-  if (isRecord(body) && isRecord(body.error)) throw new RpcError(scrub(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+  if (isRecord(body) && isRecord(body.error)) {
+    const e = new RpcError(scrub(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+    throw res.status === 429 || body.error.code === 429 || body.error.code === -32429 ? limited(e, retryAfter) : e;
+  }
+  if (res.status === 429) throw limited(new RpcError(`${method} was rate limited (HTTP 429)`), retryAfter);
   if (!res.ok) throw new RpcError(`${method} did not answer (HTTP ${res.status})`);
   if (!isRecord(body) || !('result' in body)) throw new RpcError(`${method} answered no result`);
   return body.result;
@@ -62,19 +83,22 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
 
 /**
  * A read-only RPC with patience for a public node: a pause before each call, and up to `tries` attempts with a growing
- * wait. A refused method is never retried.
+ * wait (1, 2, 4, 8 s). A node that says it is rate limiting gets up to RATE_LIMIT_TRIES attempts with longer waits
+ * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried.
  */
 export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tries = 5, wait: (ms: number) => Promise<void> = sleep): Rpc {
   return async (method, params) => {
     if (!READ_METHODS.includes(method)) throw new RpcError(`refused: ${method} is not a read method`);
     let last: unknown;
-    for (let i = 0; i < tries; i += 1) {
+    for (let i = 0; ; i += 1) {
       try {
         await wait(pauseMs * (i + 1));
         return await post(url, fetchImpl, method, params);
       } catch (e) {
         last = e;
-        if (i < tries - 1) await wait(1000 * 2 ** i);
+        const rl = e instanceof RpcError && e.rateLimited;
+        if (i + 1 >= (rl ? Math.max(tries, RATE_LIMIT_TRIES) : tries)) break;
+        await wait(rl ? ((e as RpcError).retryAfterMs ?? Math.min(2000 * 2 ** i, RATE_LIMIT_MAX_WAIT_MS)) : 1000 * 2 ** i);
       }
     }
     throw last;

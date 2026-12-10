@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sixstarlab/solana-fundflow-watch/schema/evidence-pack-v0.1.schema.json",
+  "title": "Evidence pack v0.1",
+  "description": "One evidence pack for funds that left Solana through CCTP. SPDX-License-Identifier: Apache-2.0. Copyright 2026 SixStar Lab. Schema only: this version of the tool does not write packs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pack", "rpcSnapshots", "transfers", "manifest", "custody", "incident"],
+  "$defs": {
+    "utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "A whole UTC second." },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of a file, lowercase hex." },
+    "solanaAddress": { "type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$" },
+    "solanaSignature": { "type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{64,88}$" },
+    "evmAddress": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "evmTx": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" },
+    "fileRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "description": "Path inside the pack, relative to the pack folder." },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "readStatus": { "enum": ["read", "not_read", "not_found"], "description": "not_read: the reader did not answer or was not run. Never read as clean." }
+  },
+  "properties": {
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "version", "createdUtc", "tool"],
+      "properties": {
+        "schema": { "const": "solana-fundflow-watch/evidence-pack" },
+        "version": { "const": "0.1" },
+        "createdUtc": { "$ref": "#/$defs/utc" },
+        "tool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" }
+          }
+        }
+      }
+    },
+    "rpcSnapshots": {
+      "type": "array",
+      "description": "Every node answer the pack relies on, saved byte for byte.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "chain", "method", "params", "readUtc"],
+        "properties": {
+          "file": { "$ref": "#/$defs/fileRef" },
+          "chain": { "type": "string", "description": "solana, or the destination chain's name." },
+          "method": { "type": "string", "description": "The JSON-RPC method, for example getTransaction." },
+          "params": { "type": "array" },
+          "nodeLabel": { "type": "string", "description": "A name for the node, never its URL (a URL can carry a key)." },
+          "readUtc": { "$ref": "#/$defs/utc" }
+        }
+      }
+    },
+    "transfers": {
+      "type": "array",
+      "description": "One entry per CCTP burn followed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["burn", "attestation", "arrival", "link"],
+        "properties": {
+          "burn": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tx", "utc", "burner", "amountBaseUnits", "sourceDomain", "destinationDomain", "mintRecipient", "cctpVersion"],
+            "properties": {
+              "tx": { "$ref": "#/$defs/solanaSignature" },
+              "utc": { "$ref": "#/$defs/utc" },
+              "burner": { "$ref": "#/$defs/solanaAddress" },
+              "amountBaseUnits": { "type": "string", "pattern": "^[0-9]{1,40}$" },
+              "sourceDomain": { "const": 5 },
+              "destinationDomain": { "type": "integer", "minimum": 0 },
+              "mintRecipient": { "type": "string", "description": "As read from the burn: a 0x address for an EVM chain, else base58." },
+              "cctpVersion": { "enum": ["v1", "v2"] },
+              "finalityAsked": { "enum": ["fast", "full", "n/a"], "description": "What the burn requested. Not how it settled." }
+            }
+          },
+          "attestation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "properties": {
+              "status": { "$ref": "#/$defs/readStatus" },
+              "messageHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$", "description": "The CCTP message hash, as Circle's attestation service gives it." },
+              "rawResponse": { "$ref": "#/$defs/fileRef", "description": "Circle's attestation service answer, saved byte for byte." },
+              "finalityExecuted": { "type": "integer", "description": "How the transfer settled, per the attestation." }
+            }
+          },
+          "arrival": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "description": "The mint on the destination chain (the MessageReceived event).",
+            "properties": {
+              "status": { "$ref": "#/$defs/readStatus" },
+              "chain": { "type": "string" },
+              "tx": { "$ref": "#/$defs/evmTx" },
+              "utc": { "$ref": "#/$defs/utc" },
+              "recipient": { "$ref": "#/$defs/evmAddress" }
+            }
+          },
+          "link": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "description": "Whether the burn and the arrival are the same transfer.",
+            "properties": {
+              "status": { "enum": ["matched", "differs", "not_checked"] },
+              "matchedOn": { "type": "array", "items": { "enum": ["messageHash", "amount", "recipient", "destinationDomain"] } }
+            }
+          },
+          "firstHop": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "description": "Where the funds went next after arriving.",
+            "properties": {
+              "status": { "$ref": "#/$defs/readStatus" },
+              "tx": { "$ref": "#/$defs/evmTx" },
+              "utc": { "$ref": "#/$defs/utc" },
+              "from": { "$ref": "#/$defs/evmAddress" },
+              "to": { "$ref": "#/$defs/evmAddress" },
+              "asset": { "type": "string" },
+              "amountBaseUnits": { "type": "string", "pattern": "^[0-9]{1,78}$" }
+            }
+          }
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "file", "files"],
+      "description": "Every file in the pack with its SHA-256. The manifest itself is the file that is signed.",
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "file": { "type": "string", "const": "MANIFEST.sha256" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "sha256", "bytes"],
+            "properties": {
+              "path": { "type": "string" },
+              "sha256": { "$ref": "#/$defs/sha256" },
+              "bytes": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "custody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["meaning", "signatureAlgorithm", "publicKey", "signature", "signedUtc"],
+      "description": "Chain of custody: the operator signs the manifest with their own local key. This is not notarisation.",
+      "properties": {
+        "meaning": { "const": "chain-of-custody" },
+        "signatureAlgorithm": { "const": "ed25519" },
+        "publicKey": { "type": "string", "description": "The operator's Ed25519 public key, base58 or base64." },
+        "signature": { "type": "string", "description": "Ed25519 signature over the bytes of MANIFEST.sha256, base64." },
+        "signedUtc": { "$ref": "#/$defs/utc" },
+        "operator": { "type": "string", "description": "Who signed, as the operator wants to be named." }
+      }
+    },
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filledBy", "stillMoving"],
+      "description": "Filled in by the team that lost the funds, not by the tool.",
+      "properties": {
+        "filledBy": { "type": "string" },
+        "filledUtc": { "$ref": "#/$defs/utc" },
+        "stillMoving": { "enum": ["yes", "no", "unknown"] },
+        "safeHarborStatus": { "enum": ["adopted", "not_adopted", "unknown"], "description": "Whether the protocol has adopted a whitehat safe harbor agreement." },
+        "warRoomContact": { "type": "string", "description": "How responders reach the team's incident room." },
+        "caseReference": { "type": "string", "description": "A police, exchange or other case number." }
+      }
+    }
+  }
+}

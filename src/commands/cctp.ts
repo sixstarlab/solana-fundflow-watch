@@ -28,9 +28,54 @@ export interface CctpIo {
   readonly fetch: FetchLike;
   readonly say: (line: string) => void;
   readonly wait?: (ms: number) => Promise<void>;
+  /** Where `--state` keeps progress, so a window run that stopped can go on from where it stopped. */
+  readonly state?: StateStore;
 }
 
-type Printed = Burn & { readonly sig: string };
+export interface StateStore {
+  load(): string | null;
+  save(text: string): void;
+}
+
+type Printed = Burn & { readonly sig: string; readonly line?: string };
+
+/** A window run's progress: the window it is for, every signature already read, and the burns printed so far. */
+interface CctpState {
+  readonly kind: 'solana-fundflow-watch/cctp-state';
+  readonly version: 1;
+  readonly from: string;
+  readonly to: string;
+  readonly minUsdc: number;
+  readonly before: string;
+  readonly done: string[];
+  readonly all: number;
+  readonly bad: number;
+  readonly printed: { sig: string; line: string; burn: Record<string, string | number | boolean | null> }[];
+}
+
+const STATE_EVERY = 50;
+
+function burnToJson(b: Printed): Record<string, string | number | boolean | null> {
+  return { version: b.version, withHook: b.withHook, burner: b.burner, mint: b.mint, amount: b.amount.toString(), domain: b.domain, recipient: b.recipient, minFinality: b.minFinality, anyoneMayRelay: b.anyoneMayRelay };
+}
+
+function burnFromJson(sig: string, line: string, j: Record<string, string | number | boolean | null>): Printed {
+  return { sig, line, version: j.version === 'v1' ? 'v1' : 'v2', withHook: j.withHook === true, burner: String(j.burner), mint: j.mint === null ? null : String(j.mint), amount: BigInt(String(j.amount)), domain: Number(j.domain), recipient: String(j.recipient), minFinality: j.minFinality === null ? null : Number(j.minFinality), anyoneMayRelay: j.anyoneMayRelay === null ? null : j.anyoneMayRelay === true };
+}
+
+/** The saved state when it is for this same window and floor, else null (a state for another window is never mixed in). */
+export function loadState(text: string | null, a: CctpArgs): CctpState | null {
+  if (text === null) return null;
+  let s: CctpState;
+  try {
+    s = JSON.parse(text) as CctpState;
+  } catch {
+    throw new Error('the --state file is not JSON; move it away to start the window again');
+  }
+  if (s.kind !== 'solana-fundflow-watch/cctp-state' || s.version !== 1 || !Array.isArray(s.done) || !Array.isArray(s.printed)) throw new Error('the --state file is not a replay cctp state');
+  if (s.from !== a.from || s.to !== a.to || s.minUsdc !== a.minUsdc) throw new Error(`the --state file is for ${s.from} to ${s.to} min-usdc=${s.minUsdc}, not this window`);
+  return s;
+}
 
 /** Sums by key, largest first. */
 export function totals(rows: readonly Printed[], keyOf: (b: Printed) => string): [string, { n: number; amount: bigint }][] {
@@ -136,6 +181,7 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
   const { rpc, say } = io;
   const printed: Printed[] = [];
   let badCount = 0;
+  const done = new Set<string>();
   const take = async (sig: string, floor: bigint): Promise<number> => {
     let got;
     try {
@@ -155,8 +201,9 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     for (const m of bad) say(`MALFORMED sig=${sig} ${m}`);
     for (const b of burns) {
       if (b.amount < floor) continue;
-      say(burnLine(iso(got.blockTime), sig, b));
-      printed.push({ ...b, sig });
+      const line = burnLine(iso(got.blockTime), sig, b);
+      say(line);
+      printed.push({ ...b, sig, line });
     }
     return burns.length;
   };
@@ -175,19 +222,45 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     const fromS = Date.parse(a.from) / 1000;
     const toS = Date.parse(a.to) / 1000;
     const floor = BigInt(a.minUsdc) * 1000000n;
-    const before = await signatureAt(rpc, toS, say);
+    const saved = loadState(io.state?.load() ?? null, a);
     let read = 0;
     let all = 0;
-    for (const program of [TMM_V1, TMM_V2]) {
-      const w = await windowOf(rpc, program, fromS, toS, 100000, before);
-      const ok = w.rows.filter((r) => !r.failed);
-      say(`COVERAGE ${program === TMM_V1 ? 'v1' : 'v2'} ${program} pages=${w.pages} in-window=${ok.length} ${w.status}`);
-      for (const r of [...ok].reverse()) {
-        if (read >= a.maxTx) break;
-        read += 1;
-        all += await take(r.signature, floor);
+    let before: string;
+    if (saved) {
+      before = saved.before;
+      for (const d of saved.done) done.add(d);
+      all = saved.all;
+      read = saved.done.length;
+      badCount = saved.bad;
+      for (const p of saved.printed) printed.push(burnFromJson(p.sig, p.line, p.burn));
+      say(`RESUME state read=${read} burns-at-or-above-${a.minUsdc}-USDC=${printed.length} before=${before}`);
+      for (const p of printed) say(p.line!);
+    } else before = await signatureAt(rpc, toS, say);
+    const save = (): void => {
+      if (!io.state) return;
+      const st: CctpState = { kind: 'solana-fundflow-watch/cctp-state', version: 1, from: a.from, to: a.to, minUsdc: a.minUsdc, before, done: [...done], all, bad: badCount, printed: printed.map((p) => ({ sig: p.sig, line: p.line ?? '', burn: burnToJson(p) })) };
+      io.state.save(JSON.stringify(st));
+    };
+    try {
+      for (const program of [TMM_V1, TMM_V2]) {
+        const w = await windowOf(rpc, program, fromS, toS, 100000, before);
+        const ok = w.rows.filter((r) => !r.failed);
+        say(`COVERAGE ${program === TMM_V1 ? 'v1' : 'v2'} ${program} pages=${w.pages} in-window=${ok.length} ${w.status}`);
+        for (const r of [...ok].reverse()) {
+          if (done.has(r.signature)) continue;
+          if (read >= a.maxTx) break;
+          all += await take(r.signature, floor);
+          done.add(r.signature);
+          read += 1;
+          if (read % STATE_EVERY === 0) save();
+        }
       }
+    } catch (e) {
+      save();
+      if (io.state) say(`STOPPED after ${read} transactions; the progress is saved, run the same command again to go on`);
+      throw e;
     }
+    save();
     say(`READ transactions=${read} of cap ${a.maxTx}${read >= a.maxTx ? ' CAP REACHED, window NOT complete' : ''} burns-all=${all} burns-at-or-above-${a.minUsdc}-USDC=${printed.length}`);
     for (const [k, v] of totals(printed, (b) => b.burner)) say(`TOTAL burner=${k} burns=${v.n} amount=${usdc(v.amount)}`);
     for (const [k, v] of totals(printed, (b) => `${b.domain}:${b.recipient}`)) say(`TOTAL recipient=${k} burns=${v.n} amount=${usdc(v.amount)}`);

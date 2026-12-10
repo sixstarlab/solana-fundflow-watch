@@ -75,6 +75,44 @@ describe('replay cctp through the CLI', () => {
   });
 });
 
+describe('replay cctp resume', () => {
+  const args = ['replay', 'cctp', '--rpc', 'https://node.invalid', '--from', '2026-04-01T16:00:00Z', '--to', '2026-04-01T17:00:00Z', '--state', 'progress.json'];
+  it('saves progress when a read keeps failing, then goes on with the same totals and no read twice', async () => {
+    const files = new Map<string, string>();
+    const stateStore = (f: string) => ({ load: () => files.get(f) ?? null, save: (t: string) => void files.set(f, t) });
+    const chain = cctpChain();
+    const failing: Rpc = async (m, p) => {
+      if (m === 'getTransaction' && p[0] === sig('b2')) throw new Error('getTransaction refused (HTTP 429)');
+      return chain(m, p);
+    };
+    const first: string[] = [];
+    expect(await run(args, { say: (l) => first.push(l), fetch: noFetch, stdinLine: async () => '', makeRpc: () => failing, stateStore })).toBe(2);
+    expect(first).toContain('STOPPED after 1 transactions; the progress is saved, run the same command again to go on');
+    const read: string[] = [];
+    const counting: Rpc = async (m, p) => {
+      if (m === 'getTransaction') read.push(p[0] as string);
+      return chain(m, p);
+    };
+    const second: string[] = [];
+    expect(await run(args, { say: (l) => second.push(l), fetch: noFetch, stdinLine: async () => '', makeRpc: () => counting, stateStore })).toBe(0);
+    expect(read).toEqual([sig('b2'), sig('b3')]);
+    expect(second.some((l) => l.startsWith('RESUME state read=1 burns-at-or-above-1000000-USDC=1 '))).toBe(true);
+    expect(second.filter((l) => l.startsWith('BURN '))).toHaveLength(2);
+    expect(second).toContain(`TOTAL recipient=0:${EVM_A} burns=2 amount=5000000`);
+    expect(second).toContain('READ transactions=3 of cap 12000 burns-all=3 burns-at-or-above-1000000-USDC=2');
+  });
+  it('refuses a state file made for another window', async () => {
+    const files = new Map([['progress.json', JSON.stringify({ kind: 'solana-fundflow-watch/cctp-state', version: 1, from: 'x', to: 'y', minUsdc: 1, before: 's', done: [], all: 0, bad: 0, printed: [] })]]);
+    const out: string[] = [];
+    const code = await run(args, { say: (l) => out.push(l), fetch: noFetch, stdinLine: async () => '', makeRpc: () => cctpChain(), stateStore: (f) => ({ load: () => files.get(f) ?? null, save: () => {} }) });
+    expect(code).toBe(2);
+    expect(out.join(' ')).toMatch(/not this window/);
+  });
+  it('takes --state with a window only', async () => {
+    expect(await run(['replay', 'cctp', '--rpc', 'https://n.invalid', '--recent', '--state', 'p.json'], { say: () => {}, fetch: noFetch, stdinLine: async () => '', makeRpc: () => cctpChain() })).toBe(2);
+  });
+});
+
 describe('CLI arguments', () => {
   const io = { say: () => {}, fetch: noFetch, stdinLine: async () => '' };
   it('requires --rpc, with no default node', async () => {
