@@ -321,7 +321,7 @@ export function reasonOf(grade: Grade, keys: number | null, windowSeconds: numbe
     council_with_window: `${k} keys are needed to take control, ${wait}.`,
     dao_pda: windowSeconds === null ? 'A DAO vote controls it. The wait after the vote did not read.' : `A DAO vote controls it, then a wait of ${durationWords(windowSeconds)} before the change runs.`,
     pda_other: 'Another program controls it, and this check could not prove which one. Treat it as unknown.',
-    unknown: 'Its control did not read. Treat it as unknown, not as safe.',
+    unknown: 'Its control did not read. Treat it as unknown.',
   };
   return unproven ? `${base[grade]} Its settings can be changed by an address this check could not prove, so it may take fewer keys.` : base[grade];
 }

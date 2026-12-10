@@ -51,8 +51,8 @@ describe('words', () => {
     expect(durationWords(3600 * 3)).toBe('3 hours');
     expect(durationWords(90)).toBe('90 seconds');
   });
-  it('says unknown is not safe', () => {
-    expect(reasonOf('unknown', null, null, false)).toMatch(/not as safe/);
+  it('says unknown plainly, as signed (TO-3122)', () => {
+    expect(reasonOf('unknown', null, null, false)).toBe('Its control did not read. Treat it as unknown.');
     expect(reasonOf('few_keys_no_window', 2, 0, true)).toMatch(/^2 keys can take control, with no waiting time\. Its settings can be changed/);
   });
 });
