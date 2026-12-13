@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isKey, isSignature } from './base58';
 import { checkMultisigs } from './commands/check';
@@ -10,6 +10,7 @@ import { type CctpArgs, type StateStore, replayCctp } from './commands/cctp';
 import { type DriftCase, replayDrift } from './commands/drift';
 import { type IncidentCase, replayIncident } from './commands/incident';
 import { realmsProposal } from './commands/realms';
+import { PackError, type Snapshot, loadPublicKey, loadSigningKey, recordingFetch, verifyPack, writePack } from './pack';
 import { type FetchLike, readOnlyRpc, rpcUrl, scrub, utcSeconds } from './rpc';
 
 export const VERSION = '0.1.0';
@@ -23,6 +24,8 @@ Usage:
   solana-fundflow-watch replay cctp --rpc <url> --sigs <sig>,<sig>      [--iris <n>]
   solana-fundflow-watch replay cctp --rpc <url> --recent [--limit <n>]  [--iris <n>]
   solana-fundflow-watch replay incident <name|all> --rpc <url>
+  solana-fundflow-watch replay incident <name> --rpc <url> --pack <folder> --key <file> [--node-label <name>]
+  solana-fundflow-watch pack verify <folder> [--public-key <file>]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
   solana-fundflow-watch check program <address> [<address>...] --rpc <url>
@@ -34,6 +37,12 @@ Commands:
   replay incident    Runs this repository's rules over a past incident's real transactions.
                      Names: drift, bonkdao-bip76, wormhole, raydium, loopscale, mango, or all.
                      The rules were written after these incidents.
+                     With --pack, one incident's run is also written as an evidence pack: every node answer it
+                     relied on, byte for byte, the lines it printed, a SHA-256 manifest and an Ed25519 signature
+                     over the manifest made with your own key file (--key, an Ed25519 private key in PEM).
+  pack verify        Re-hashes every file in an evidence pack against its manifest and checks the signature.
+                     Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad
+                     signature. Pass the operator's public key with --public-key to check it was their key.
   realms proposal    A Realms (SPL Governance) proposal and every instruction it stores, with the money or
                      control each one moves, and "not read" for instructions this tool does not decode.
   check multisig     Squads v4 multisig settings, flagged when there is no time lock and fewer than half of
@@ -53,6 +62,10 @@ Options:
   --max-tx <n>       Read at most n transactions (default 12000).
   --state <file>     replay cctp over a window only: keeps progress in this file. If the run stops (for example a
                      node that keeps refusing), the same command with the same file goes on from where it stopped.
+  --pack <folder>    replay incident, one incident only: write an evidence pack into a new or empty folder.
+  --key <file>       With --pack: the Ed25519 private key file (PEM) that signs the manifest. Never printed.
+  --node-label <n>   With --pack: the name the pack gives the node (default "node"). The URL is never written.
+  --public-key <f>   pack verify: the operator's Ed25519 public key (PEM, or the 32 bytes as base64).
   --help             This text.
   --version          The version.
 `;
@@ -81,7 +94,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'help', 'version']);
 
 function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
   const v = opts.get(key);
@@ -130,6 +143,7 @@ export interface CliIo {
   readonly fetch: FetchLike;
   readonly stdinLine: () => Promise<string>;
   readonly makeRpc?: typeof readOnlyRpc;
+  readonly now?: () => Date;
 }
 
 /** The whole CLI. Returns the exit code; never throws. */
@@ -147,12 +161,33 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return 0;
     }
     const cmd = words.slice(0, 2).join(' ');
+    if (cmd === 'pack verify') {
+      const dir = words[2];
+      if (words.length !== 3 || !dir) throw new UsageError('pack verify takes one folder');
+      const pk = opts.get('public-key');
+      if (pk === true) throw new UsageError('--public-key takes a file');
+      const r = verifyPack(dir, typeof pk === 'string' ? loadPublicKey(pk) : null);
+      for (const l of r.lines) say(l);
+      return r.ok ? 0 : 1;
+    }
     if (!['replay cctp', 'replay incident', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
     const raw = opts.get('rpc');
     if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
     const url = rpcUrl(raw === '-' ? (await io.stdinLine()).trim() : raw);
-    const rpc = (io.makeRpc ?? readOnlyRpc)(url, io.fetch);
     const rest = words.slice(2);
+    const packDir = opts.get('pack');
+    if ((packDir !== undefined || opts.has('key') || opts.has('node-label')) && (cmd !== 'replay incident' || rest[0] === 'all' || typeof packDir !== 'string')) throw new UsageError('--pack <folder> works with replay incident and one incident name');
+    const keyFile = opts.get('key');
+    const label = opts.get('node-label') ?? 'node';
+    if (typeof packDir === 'string' && typeof keyFile !== 'string') throw new UsageError('--pack needs --key <file>, the Ed25519 private key that signs the manifest');
+    if (typeof label !== 'string' || !/^[A-Za-z0-9._-]{1,40}$/.test(label)) throw new UsageError('--node-label takes a short name of letters, digits, dot, dash or underscore');
+    const signingKey = typeof keyFile === 'string' ? loadSigningKey(keyFile) : null;
+    if (typeof packDir === 'string' && existsSync(packDir) && readdirSync(packDir).length > 0) throw new UsageError('--pack must name a new or empty folder');
+    const now = io.now ?? (() => new Date());
+    const rec = typeof packDir === 'string' ? recordingFetch(io.fetch, now) : null;
+    const rpc = (io.makeRpc ?? readOnlyRpc)(url, rec ? rec.fetch : io.fetch);
+    const printed: string[] = [];
+    const sayRun = rec ? (l: string): void => { const c = scrub(l); printed.push(c); io.say(c); } : say;
     if (cmd === 'replay cctp') {
       if (rest.length > 0) throw new UsageError('replay cctp takes no address');
       const a = cctpArgs(opts);
@@ -170,17 +205,22 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       let ok = 0;
       for (const inc of list) {
         if (inc.kind === 'program-control') {
-          say(`INCIDENT ${inc.id} ${inc.name}`);
+          sayRun(`INCIDENT ${inc.id} ${inc.name}`);
           try {
-            await replayDrift(inc, { rpc, say });
-            say(`INCIDENT ${inc.id} done`);
+            await replayDrift(inc, { rpc, say: sayRun });
+            sayRun(`INCIDENT ${inc.id} done`);
             ok += 1;
           } catch (e) {
-            say(`INCIDENT ${inc.id} stopped: ${e instanceof Error ? e.message : String(e)}`);
+            sayRun(`INCIDENT ${inc.id} stopped: ${e instanceof Error ? e.message : String(e)}`);
           }
-        } else if (await replayIncident(inc, { rpc, say, maxTx: file.maxTx })) ok += 1;
+        } else if (await replayIncident(inc, { rpc, say: sayRun, maxTx: file.maxTx })) ok += 1;
       }
-      say(`RULES-REPLAY incidents: ${ok} of ${list.length} read`);
+      sayRun(`RULES-REPLAY incidents: ${ok} of ${list.length} read`);
+      if (rec && signingKey && typeof packDir === 'string') {
+        const w = writePack({ dir: packDir, snapshots: rec.snapshots as Snapshot[], lines: printed, key: signingKey, nodeLabel: label, toolVersion: VERSION, now });
+        say(`PACK written files=${w.files} node-answers=${rec.snapshots.length} manifest-sha256=${w.manifestSha256}`);
+        say('PACK check it with: solana-fundflow-watch pack verify <folder>');
+      }
       return ok === list.length ? 0 : 1;
     }
     if (cmd === 'realms proposal') {
@@ -194,7 +234,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (rest.length === 0 || rest.length > 50 || !rest.every(isKey)) throw new UsageError('check multisig takes 1 to 50 multisig addresses');
     return await checkMultisigs(rest, { rpc, say });
   } catch (e) {
-    if (e instanceof UsageError || (e instanceof Error && e.name === 'RpcError')) {
+    if (e instanceof UsageError || e instanceof PackError || (e instanceof Error && e.name === 'RpcError')) {
       say(`error: ${e.message}`);
       say('Run with --help for usage.');
       return 2;
