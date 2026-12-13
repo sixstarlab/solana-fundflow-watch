@@ -123,4 +123,32 @@ describe('irisAgreeLine', () => {
   it('says missing when Iris gives nothing to compare', () => {
     expect(irisAgreeLine('s', burn, null)).toMatch(/domain=missing recipient=missing amount=missing .*verdict=DIFFER$/);
   });
+  // A 50-burn sample on the box (2026-12-11) printed recipient=no on 4 burns that were right: Iris drops the leading zero of
+  // a non-EVM mintRecipient (CCTP domain 25) and gives null for CCTP domain 27. The recipient is a 32-byte number, so it is
+  // compared as one; a recipient Iris does not give is unknown, never yes and never no.
+  describe('recipient as a 32-byte number', () => {
+    const nonEvm = 'PjeSTWouVYJimvB2GqF6FxPTB6jjFeStsvLdsKAw95k';
+    const dropped = '0x' + '5d2ff49b7b92f2adf6f4' + '4f1e864beec7ca6e1837' + 'bc0001d03dbd2c40387e0f3';
+    const far = (domain: number) => ({ ...burn, domain, recipient: nonEvm });
+    const msg = (domain: number, mintRecipient: unknown) => ({ status: 'complete', decodedMessage: { destinationDomain: String(domain), finalityThresholdExecuted: '2000', decodedMessageBody: { mintRecipient, amount: '1234' } } });
+    it('agrees when Iris drops the leading zero (domain 25)', () => {
+      expect(dropped.length - 2).toBe(63);
+      expect(irisAgreeLine('s', far(25), msg(25, dropped))).toMatch(/domain=yes recipient=yes amount=yes .*verdict=AGREE$/);
+    });
+    it('still says no for a different number or a value that does not read', () => {
+      expect(irisAgreeLine('s', far(25), msg(25, `0x${'0'.repeat(64)}`))).toMatch(/recipient=no .*verdict=DIFFER$/);
+      expect(irisAgreeLine('s', far(27), msg(27, 'not a key'))).toMatch(/recipient=no .*verdict=DIFFER$/);
+    });
+    it('says unknown, and the verdict PARTIAL, when Iris gives no recipient (domain 27)', () => {
+      expect(irisAgreeLine('s', far(27), msg(27, null))).toMatch(/domain=yes recipient=unknown amount=yes .*verdict=PARTIAL$/);
+      expect(irisAgreeLine('s', far(27), msg(27, undefined))).toMatch(/recipient=unknown .*verdict=PARTIAL$/);
+      expect(irisAgreeLine('s', far(27), { ...msg(27, null), decodedMessage: { destinationDomain: '6', decodedMessageBody: { mintRecipient: null, amount: '1234' } } })).toMatch(/domain=no recipient=unknown .*verdict=DIFFER$/);
+    });
+    it('an EVM recipient padded or bare agrees either way', () => {
+      expect(burn.recipient).toBe(`0x${EVM}`);
+      expect(irisAgreeLine('s', burn, message({ recipient: `0x${'0'.repeat(24)}${EVM}` }))).toMatch(/recipient=yes/);
+      expect(irisAgreeLine('s', burn, message({ recipient: `0x${EVM}` }))).toMatch(/recipient=yes/);
+      expect(irisAgreeLine('s', burn, message({ recipient: `0x01${'0'.repeat(22)}${EVM}` }))).toMatch(/recipient=no/);
+    });
+  });
 });

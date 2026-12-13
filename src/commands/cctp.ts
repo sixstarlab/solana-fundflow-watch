@@ -137,20 +137,32 @@ export function irisAgreeLine(sig: string, burn: Burn, m: Record<string, unknown
   const body = dm && typeof dm.decodedMessageBody === 'object' && dm.decodedMessageBody ? (dm.decodedMessageBody as Record<string, unknown>) : null;
   const yes = (v: boolean): string => (v ? 'yes' : 'no');
   const domain = dm && 'destinationDomain' in dm ? yes(String(dm.destinationDomain) === String(burn.domain)) : 'missing';
+  // The recipient is a 32-byte number: Iris can drop its leading zeros (CCTP domain 25) or give none (domain 27). Compared
+  // as a number; a recipient Iris does not give is unknown, never yes and never no; a value that does not read is no.
   let recipient = 'missing';
-  if (body && typeof body.mintRecipient === 'string') {
-    const r = body.mintRecipient.toLowerCase();
-    if (/^0x[0-9a-f]{40}$/.test(burn.recipient)) recipient = yes(r.startsWith('0x') && r.endsWith(burn.recipient.slice(2)));
+  if (body) {
+    const r = body.mintRecipient;
+    if (r === null || r === undefined) recipient = 'unknown';
     else {
-      const bytes = base58Decode(burn.recipient);
-      recipient = yes(bytes !== undefined && r === `0x${Buffer.from(bytes).toString('hex')}`);
+      const theirs = recipientNumber(r);
+      const ours = recipientNumber(burn.recipient);
+      recipient = yes(theirs !== null && ours !== null && theirs === ours);
     }
   }
   const amount = body && 'amount' in body ? yes(String(body.amount) === String(burn.amount)) : 'missing';
   const all = domain === 'yes' && recipient === 'yes' && amount === 'yes';
+  const partial = domain === 'yes' && recipient === 'unknown' && amount === 'yes';
   // How the transfer settled, which can differ from what the burn asked for: Iris's finalityThresholdExecuted.
   const executed = dm && 'finalityThresholdExecuted' in dm ? String(dm.finalityThresholdExecuted) : m && 'finalityThresholdExecuted' in m ? String(m.finalityThresholdExecuted) : 'missing';
-  return `IRIS-AGREE sig=${sig} ${burn.version} domain=${domain} recipient=${recipient} amount=${amount} status=${JSON.stringify(m?.status ?? null)} finality-executed=${executed} verdict=${all ? 'AGREE' : 'DIFFER'}`;
+  return `IRIS-AGREE sig=${sig} ${burn.version} domain=${domain} recipient=${recipient} amount=${amount} status=${JSON.stringify(m?.status ?? null)} finality-executed=${executed} verdict=${all ? 'AGREE' : partial ? 'PARTIAL' : 'DIFFER'}`;
+}
+
+/** A recipient as a number: 0x and 1 to 64 hex digits, or a base58 key of exactly 32 bytes. Null when it does not read. */
+export function recipientNumber(v: unknown): bigint | null {
+  if (typeof v !== 'string') return null;
+  if (/^0x[0-9a-fA-F]{1,64}$/.test(v)) return BigInt(v);
+  const bytes = base58Decode(v);
+  return bytes === undefined || bytes.length !== 32 ? null : BigInt(`0x${Buffer.from(bytes).toString('hex')}`);
 }
 
 export const IRIS_HOST = 'https://iris-api.circle.com';
