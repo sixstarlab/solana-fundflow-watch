@@ -40,15 +40,19 @@ The tests run offline. Any network use inside a test fails it.
 ## Use
 
 ```
-node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
-node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --from 2026-04-01T16:00:00Z --to 2026-04-02T14:00:00Z --state drift-window.json
+node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --recent --limit 5
+node dist/cli.js replay cctp --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
+node dist/cli.js replay cctp --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-02T14:00:00Z --state drift-window.json
 node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <signature> --iris 1
-node dist/cli.js realms proposal <proposal address> --rpc https://api.mainnet-beta.solana.com
-node dist/cli.js replay incident all --rpc https://api.mainnet-beta.solana.com
-node dist/cli.js check multisig <multisig address> --rpc https://api.mainnet-beta.solana.com
-node dist/cli.js check program <program id> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js realms proposal 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js replay incident wormhole --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js replay incident all --rpc <your-rpc-url>
+node dist/cli.js check multisig 7qipzLR9j1JcvdxE1XJEFgvoyFmgBpgw5hMdHBMPcJtM --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
 ```
+
+Single checks (`--recent`, `realms proposal`, `check multisig`, `check program`, and small incidents like `wormhole`) work on the free public Solana node. Historical `--from`/`--to` windows and `replay incident all` make many calls and hit rate limits on the public node, so pass your own RPC URL and add `--state <file>` for long windows.
 
 Every line starts with a word that says what it is (`BURN`, `TOTAL`, `PTX`, `MOVE`, `ALERT`, `MULTISIG`, `PATH`, `CONTROL` and so on), so the output is easy to filter.
 

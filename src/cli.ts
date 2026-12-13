@@ -20,7 +20,7 @@ Read-only tools for following funds and control changes on Solana.
 It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
 
 Usage:
-  solana-fundflow-watch replay cctp --rpc <url> --from <utc> --to <utc> [--min-usdc <n>] [--max-tx <n>] [--iris <n>]
+  solana-fundflow-watch replay cctp --rpc <url> --from <utc> --to <utc> [--min-usdc <n>] [--max-tx <n>] [--iris <n>] [--state <file>]
   solana-fundflow-watch replay cctp --rpc <url> --sigs <sig>,<sig>      [--iris <n>]
   solana-fundflow-watch replay cctp --rpc <url> --recent [--limit <n>]  [--iris <n>]
   solana-fundflow-watch replay incident <name|all> --rpc <url>
