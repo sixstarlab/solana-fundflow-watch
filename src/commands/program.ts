@@ -143,11 +143,6 @@ export function parseGovernanceTimes(b: Uint8Array): { readonly holdUpSeconds: n
   return { holdUpSeconds: buf.readUInt32LE(at), votingSeconds: buf.readUInt32LE(at + 4) };
 }
 
-/** The config authority of a Squads v4 multisig, null for none (the zero key). */
-function configAuthorityOf(owner: string, bytes: Buffer): string | null {
-  return squadsMultisigConfig(owner, Uint8Array.from(bytes))?.configAuthority ?? null;
-}
-
 export interface PathRow {
   readonly role: 'upgrade-authority' | 'multisig' | 'config-authority' | 'member' | 'wallet' | 'governance';
   readonly address: string | null;
@@ -229,7 +224,8 @@ async function resolvePda(rpc: Rpc, target: string, rows: PathRow[], followConfi
 async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, rows: PathRow[], followConfig: boolean): Promise<ControlPath> {
   const ms = parseMultisig(acct.bytes);
   if (!ms) return { kind: 'pda_other', address };
-  const cfg = configAuthorityOf(acct.owner, acct.bytes);
+  const msCfg = squadsMultisigConfig(acct.owner, Uint8Array.from(acct.bytes));
+  const cfg = msCfg?.configAuthority ?? null;
   let cfgPath: ControlPath | null = null;
   if (cfg !== null) {
     const plain = classifyAuthorityAddress(cfg);
@@ -238,13 +234,14 @@ async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, row
       const inner = await readAccount(rpc, cfg);
       const innerMs = inner && inner.owner === PROGRAMS.squadsV4 ? parseMultisig(inner.bytes) : null;
       if (inner && innerMs) {
-        const innerCfg = configAuthorityOf(inner.owner, inner.bytes);
-        cfgPath = { kind: 'multisig', threshold: innerMs.threshold, voters: innerMs.members.length, timeLockSeconds: innerMs.timeLock, configAuthority: innerCfg === null ? null : classifyAuthorityAddress(innerCfg) };
+        const innerMsCfg = squadsMultisigConfig(inner.owner, Uint8Array.from(inner.bytes));
+        const innerCfg = innerMsCfg?.configAuthority ?? null;
+        cfgPath = { kind: 'multisig', threshold: innerMs.threshold, voters: innerMsCfg?.voters ?? innerMs.members.length, timeLockSeconds: innerMs.timeLock, configAuthority: innerCfg === null ? null : classifyAuthorityAddress(innerCfg) };
       } else cfgPath = await resolvePda(rpc, cfg, rows, false);
     }
     rows.push({ role: 'config-authority', address: cfg, path: cfgPath });
   }
-  const path: ControlPath = { kind: 'multisig', threshold: ms.threshold, voters: ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath };
+  const path: ControlPath = { kind: 'multisig', threshold: ms.threshold, voters: msCfg?.voters ?? ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath };
   rows.push({ role: 'multisig', address, path });
   for (const m of ms.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m) });
   return path;

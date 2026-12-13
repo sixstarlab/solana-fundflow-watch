@@ -111,6 +111,13 @@ describe('check program', () => {
     expect(out.filter((l) => l.startsWith('PATH role=member'))).toHaveLength(5);
   });
 
+  it('counts only voting members in Squads v4 multisigs, matching check multisig', async () => {
+    const ms = offKey('ms-nonvoter');
+    const nonVoter: [string, number] = [ON_CURVE_KEYS[5]!, 1];
+    const { out } = await run({ ...prog(ms), [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 3600, members: [member(0), member(1), member(2), member(3), member(4), nonVoter] })] });
+    expect(out).toContain(`PATH role=multisig address=${ms} kind=multisig keys-to-take=4 window=3600s grade=council_with_window unproven=no threshold=4 voters=5 time-lock=3600s`);
+  });
+
   it('finds the multisig behind a Squads v4 vault by its seeds', async () => {
     const ms = offKey('ms-behind-vault');
     const vault = v4Vault(ms, 0);
