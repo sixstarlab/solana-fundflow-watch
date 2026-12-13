@@ -25,6 +25,7 @@ Usage:
   solana-fundflow-watch replay cctp --rpc <url> --recent [--limit <n>]  [--iris <n>]
   solana-fundflow-watch replay incident <name|all> --rpc <url>
   solana-fundflow-watch replay incident <name> --rpc <url> --pack <folder> --key <file> [--node-label <name>]
+  solana-fundflow-watch replay window --program <address> --rpc <url> --from <utc> --to <utc> [--also <address>,<address>] [--max-pages <n>]
   solana-fundflow-watch pack verify <folder> [--public-key <file>]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
@@ -40,6 +41,11 @@ Commands:
                      With --pack, one incident's run is also written as an evidence pack: every node answer it
                      relied on, byte for byte, the lines it printed, a SHA-256 manifest and an Ed25519 signature
                      over the manifest made with your own key file (--key, an Ed25519 private key in PEM).
+  replay window      The control replay that replay incident drift runs, for any upgradeable program and time
+                     window. It finds who controls the program on the chain (its upgrade authority, the Squads
+                     multisigs named in their transactions and those multisigs' members), reads their transactions
+                     in the window, and runs the control rules twice: "off" with the base rules only, "on" with
+                     the Squads proposal, durable nonce and nonce scan rules added.
   pack verify        Re-hashes every file in an evidence pack against its manifest and checks the signature.
                      Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad
                      signature. Pass the operator's public key with --public-key to check it was their key.
@@ -66,6 +72,10 @@ Options:
   --key <file>       With --pack: the Ed25519 private key file (PEM) that signs the manifest. Never printed.
   --node-label <n>   With --pack: the name the pack gives the node (default "node"). The URL is never written.
   --public-key <f>   pack verify: the operator's Ed25519 public key (PEM, or the 32 bytes as base64).
+  --program <a>      replay window: the upgradeable program to replay.
+  --also <a>,<a>     replay window: up to 20 more addresses whose transactions in the window are read too, such as
+                     a protocol's admin key.
+  --max-pages <n>    replay window: pages of 1000 signatures read per address (default 20, at most 200).
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
   --help             This text.
   --version          The version.
@@ -95,7 +105,23 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'help', 'version']);
+
+const WINDOW_ONLY = ['program', 'also', 'max-pages'] as const;
+
+/** `replay window`'s case: the Drift replay's shape with no admin accounts and no named multisigs or council keys. */
+export function windowCase(opts: Parsed['opts']): DriftCase {
+  const program = opts.get('program');
+  if (typeof program !== 'string' || !isKey(program)) throw new UsageError('replay window needs --program <address>');
+  const from = String(opts.get('from') ?? '');
+  const to = String(opts.get('to') ?? '');
+  if (utcSeconds(to, '--to') <= utcSeconds(from, '--from')) throw new UsageError('--to must be after --from');
+  const alsoRaw = opts.get('also');
+  if (alsoRaw === true) throw new UsageError('--also takes addresses');
+  const also = typeof alsoRaw === 'string' ? alsoRaw.split(',').filter((s) => s !== '') : [];
+  if (also.length > 20 || !also.every(isKey)) throw new UsageError('--also takes 1 to 20 addresses, comma separated');
+  return { id: 'W', slug: 'window', name: `window ${program}`, kind: 'program-control', program, from, to, maxPagesPerAddress: Math.max(1, num(opts, 'max-pages', 20, 200)), adminAccounts: [], extraAddresses: also, multisigs: [], councilKeys: [], mints: [] };
+}
 
 function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
   const v = opts.get(key);
@@ -171,7 +197,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       for (const l of r.lines) say(l);
       return r.ok ? 0 : 1;
     }
-    if (!['replay cctp', 'replay incident', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
+    if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
+    for (const k of WINDOW_ONLY) if (opts.has(k) && cmd !== 'replay window') throw new UsageError(`--${k} works with replay window only`);
     const raw = opts.get('rpc');
     if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
     const url = rpcUrl(raw === '-' ? (await io.stdinLine()).trim() : raw);
@@ -225,6 +252,14 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         say('PACK check it with: solana-fundflow-watch pack verify <folder>');
       }
       return ok === list.length ? 0 : 1;
+    }
+    if (cmd === 'replay window') {
+      if (rest.length > 0) throw new UsageError('replay window takes no address; give the program with --program');
+      const w = windowCase(opts);
+      say(`RUN replay window program=${w.program}`);
+      await replayDrift(w, { rpc, say });
+      say('RUN replay window done');
+      return 0;
     }
     if (cmd === 'realms proposal') {
       if (rest.length !== 1 || !isKey(rest[0])) throw new UsageError('realms proposal takes one proposal address');

@@ -310,6 +310,6 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     for (const m of out.malformed) say(`MALFORMED ${mode} sig=${m.signature} program=${m.programId} ${m.detail}`);
     result[mode] = out.events.length;
   }
-  say(`REPLAY drift: transactions=${ordered.length} failed=${failed.size} multisigs=${multisigs.length} council-keys=${council.size} alerts-off=${result.off} alerts-on=${result.on}${scanTxs.size > 0 ? ` nonce-scan-transactions=${scanTxs.size}` : ''}`);
+  say(`REPLAY ${cfg.slug}: transactions=${ordered.length} failed=${failed.size} multisigs=${multisigs.length} council-keys=${council.size} alerts-off=${result.off} alerts-on=${result.on}${scanTxs.size > 0 ? ` nonce-scan-transactions=${scanTxs.size}` : ''}`);
   return result;
 }

@@ -11,6 +11,7 @@ It reads public chain data from a Solana node you choose. It never signs or send
 | `replay cctp` | Every CCTP burn on Solana in a time window: who burned, how much USDC, which chain it was sent to, and the recipient there. All of this is read from the burn itself. Then totals per burner and per recipient. |
 | `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as harmless. |
 | `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. |
+| `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |
 | `check multisig` | A Squads v4 multisig's settings, flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. |
 | `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. |
 
@@ -47,6 +48,7 @@ node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <s
 node dist/cli.js realms proposal 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident wormhole --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident all --rpc <your-rpc-url>
+node dist/cli.js replay window --program <program id> --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
 node dist/cli.js check multisig <multisig address> --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js check program <program id> --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
