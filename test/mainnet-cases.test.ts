@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { burnsIn } from '../src/cctp';
+import { irisAgreeLine } from '../src/commands/cctp';
+import { loadPublicKey, verifyPack } from '../src/pack';
 import { RULES_AS_BUILT, type SolWatched, evaluateSolana } from '../src/rules';
 import { readTransaction } from '../src/tx';
 import { key } from './helpers';
@@ -59,5 +61,26 @@ describe('a Drift-incident CCTP V2 burn', () => {
     const { burns, bad } = burnsIn(t);
     expect(bad).toEqual([]);
     expect(burns.map((b) => [b.version, b.domain, b.recipient, b.amount])).toEqual([['v2', 0, '0xfcc47866bd2bd3066696662dbd1c89c882105643', 3374037257897n]]);
+  });
+});
+
+describe('Circle\'s real Iris answer for that burn (test/fixtures/mainnet/drift-cctp-v2-burn-iris.json)', () => {
+  it('agrees with the burn on domain, recipient and amount', () => {
+    const t = tx('drift-cctp-v2-burn.json');
+    const iris = JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'mainnet', 'drift-cctp-v2-burn-iris.json'), 'utf8')) as { messages: Record<string, unknown>[] };
+    expect(iris.messages).toHaveLength(1);
+    expect(irisAgreeLine(t.signature, burnsIn(t).burns[0]!, iris.messages[0]!)).toMatch(/ v2 domain=yes recipient=yes amount=yes status="complete" finality-executed=\S+ verdict=AGREE$/);
+  });
+});
+
+describe('the shipped example evidence pack (examples/drift-pack)', () => {
+  const root = path.join(__dirname, '..', 'examples', 'drift-pack');
+  it('verifies with its public key, and its printed lines hold both takeover nonce transactions', () => {
+    const r = verifyPack(path.join(root, 'pack'), loadPublicKey(path.join(root, 'operator-public-key.pem')));
+    expect(r.ok).toBe(true);
+    expect(r.lines.at(-1)).toBe('VERIFY ok files=257');
+    const out = readFileSync(path.join(root, 'pack', 'output.txt'), 'utf8');
+    expect(out).toMatch(/^NONCE-FIRST 2026-04-01T16:05:18Z sig=2HvMSgDE\S* .*watched=2LW6PSEj/m);
+    expect(out).toMatch(/^NONCE-FIRST 2026-04-01T16:05:19Z sig=4BKBmAJn\S* .*watched=2LW6PSEj/m);
   });
 });

@@ -1,0 +1,2 @@
+# The example evidence pack is checked byte for byte: never change its line endings.
+examples/drift-pack/pack/** -text
