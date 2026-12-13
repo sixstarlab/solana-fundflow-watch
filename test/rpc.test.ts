@@ -94,6 +94,16 @@ describe('rate limits', () => {
     expect(n).toBe(8);
     expect(waits.filter((w) => w > 0)).toEqual([2000, 4000, 8000, 16000, 32000, 60000, 60000]);
   });
+  it('says each wait on a busy node instead of waiting silently, and says nothing for an ordinary error', async () => {
+    const lines: string[] = [];
+    let n = 0;
+    const f: FetchLike = async () => (++n < 3 ? answer(429, { error: { code: 429, message: 'Too many requests' } }, '7') : answer(200, { result: 42 }));
+    expect(await readOnlyRpc('https://n.invalid', f, 0, 5, async () => {}, (l) => lines.push(l))('getBlockTime', [1])).toBe(42);
+    expect(lines).toEqual(['WAIT the node is busy (HTTP 429) on getBlockTime, trying again in 7 s (try 2 of 8)', 'WAIT the node is busy (HTTP 429) on getBlockTime, trying again in 7 s (try 3 of 8)']);
+    const quiet: string[] = [];
+    await expect(readOnlyRpc('https://n.invalid', async () => answer(500, { error: { code: -32000, message: 'boom' } }), 0, 2, async () => {}, (l) => quiet.push(l))('getSlot', [])).rejects.toThrow(/-32000/);
+    expect(quiet).toEqual([]);
+  });
   it('does not stretch the attempts for an ordinary error', async () => {
     let n = 0;
     const f: FetchLike = async () => {

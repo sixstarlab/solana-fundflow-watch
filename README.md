@@ -47,8 +47,8 @@ node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <s
 node dist/cli.js realms proposal 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident wormhole --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident all --rpc <your-rpc-url>
-node dist/cli.js check multisig 7qipzLR9j1JcvdxE1XJEFgvoyFmgBpgw5hMdHBMPcJtM --rpc https://api.mainnet-beta.solana.com
-node dist/cli.js check program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check multisig <multisig address> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check program <program id> --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
 ```
 

@@ -187,7 +187,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (typeof packDir === 'string' && existsSync(packDir) && readdirSync(packDir).length > 0) throw new UsageError('--pack must name a new or empty folder');
     const now = io.now ?? (() => new Date());
     const rec = typeof packDir === 'string' ? recordingFetch(io.fetch, now) : null;
-    const rpc = (io.makeRpc ?? readOnlyRpc)(url, rec ? rec.fetch : io.fetch);
+    const f = rec ? rec.fetch : io.fetch;
+    const rpc = io.makeRpc ? io.makeRpc(url, f) : readOnlyRpc(url, f, undefined, undefined, undefined, say);
     const printed: string[] = [];
     const sayRun = rec ? (l: string): void => { const c = scrub(l); printed.push(c); io.say(c); } : say;
     if (cmd === 'replay cctp') {

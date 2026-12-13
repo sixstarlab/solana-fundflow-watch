@@ -86,7 +86,7 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
  * wait (1, 2, 4, 8 s). A node that says it is rate limiting gets up to RATE_LIMIT_TRIES attempts with longer waits
  * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried.
  */
-export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tries = 5, wait: (ms: number) => Promise<void> = sleep): Rpc {
+export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tries = 5, wait: (ms: number) => Promise<void> = sleep, onBusy?: (line: string) => void): Rpc {
   return async (method, params) => {
     if (!READ_METHODS.includes(method)) throw new RpcError(`refused: ${method} is not a read method`);
     let last: unknown;
@@ -97,8 +97,11 @@ export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tr
       } catch (e) {
         last = e;
         const rl = e instanceof RpcError && e.rateLimited;
-        if (i + 1 >= (rl ? Math.max(tries, RATE_LIMIT_TRIES) : tries)) break;
-        await wait(rl ? ((e as RpcError).retryAfterMs ?? Math.min(2000 * 2 ** i, RATE_LIMIT_MAX_WAIT_MS)) : 1000 * 2 ** i);
+        const most = rl ? Math.max(tries, RATE_LIMIT_TRIES) : tries;
+        if (i + 1 >= most) break;
+        const ms = rl ? ((e as RpcError).retryAfterMs ?? Math.min(2000 * 2 ** i, RATE_LIMIT_MAX_WAIT_MS)) : 1000 * 2 ** i;
+        if (rl && onBusy) onBusy(`WAIT the node is busy (HTTP 429) on ${method}, trying again in ${Math.ceil(ms / 1000)} s (try ${i + 2} of ${most})`);
+        await wait(ms);
       }
     }
     throw last;
