@@ -19,12 +19,12 @@ inputs:
     required: false
     default: ''
   fail-on-weak:
-    description: '"true" fails the job when a multisig is flagged weak. A check that could not read always fails the job.'
+    description: '"true" fails the job when a multisig or program is flagged weak. A check that could not read always fails the job.'
     required: false
     default: 'true'
 outputs:
   weak:
-    description: '"true" when at least one multisig was flagged weak.'
+    description: '"true" when at least one multisig or program was flagged weak.'
     value: ${{ steps.check.outputs.weak }}
 runs:
   using: composite

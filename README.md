@@ -79,7 +79,7 @@ jobs:
           programs: <your program id>
 ```
 
-The job fails when a multisig is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
+The job fails when a multisig or program is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
 
 ## Evidence pack format
 

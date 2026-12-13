@@ -28,7 +28,7 @@ Usage:
   solana-fundflow-watch pack verify <folder> [--public-key <file>]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
-  solana-fundflow-watch check program <address> [<address>...] --rpc <url>
+  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak]
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
@@ -66,6 +66,7 @@ Options:
   --key <file>       With --pack: the Ed25519 private key file (PEM) that signs the manifest. Never printed.
   --node-label <n>   With --pack: the name the pack gives the node (default "node"). The URL is never written.
   --public-key <f>   pack verify: the operator's Ed25519 public key (PEM, or the 32 bytes as base64).
+  --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
   --help             This text.
   --version          The version.
 `;
@@ -94,7 +95,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'help', 'version']);
 
 function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
   const v = opts.get(key);
@@ -175,6 +176,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
     const url = rpcUrl(raw === '-' ? (await io.stdinLine()).trim() : raw);
     const rest = words.slice(2);
+    if (opts.has('fail-on-weak') && (cmd !== 'check program' || opts.get('fail-on-weak') !== true)) throw new UsageError('--fail-on-weak works with check program only');
     const packDir = opts.get('pack');
     if ((packDir !== undefined || opts.has('key') || opts.has('node-label')) && (cmd !== 'replay incident' || rest[0] === 'all' || typeof packDir !== 'string')) throw new UsageError('--pack <folder> works with replay incident and one incident name');
     const keyFile = opts.get('key');
@@ -229,7 +231,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     }
     if (cmd === 'check program') {
       if (rest.length === 0 || rest.length > 20 || !rest.every(isKey)) throw new UsageError('check program takes 1 to 20 addresses');
-      return await checkPrograms(rest, { rpc, say });
+      return await checkPrograms(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}) });
     }
     if (rest.length === 0 || rest.length > 50 || !rest.every(isKey)) throw new UsageError('check multisig takes 1 to 50 multisig addresses');
     return await checkMultisigs(rest, { rpc, say });

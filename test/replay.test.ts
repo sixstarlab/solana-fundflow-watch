@@ -136,6 +136,7 @@ describe('CLI arguments', () => {
     expect(await run(['replay', 'cctp', '--rpc', 'https://n.invalid', '--bogus'], io)).toBe(2);
     expect(await run(['send', 'tx', '--rpc', 'https://n.invalid'], io)).toBe(2);
     expect(await run(['check', 'multisig', key('x'), '--rpc', 'http://n.invalid'], io)).toBe(2);
+    expect(await run(['check', 'multisig', key('x'), '--rpc', 'https://n.invalid', '--fail-on-weak'], io)).toBe(2);
   });
   it('checks --sigs and the window', () => {
     expect(() => cctpArgs(parseArgs(['--sigs', 'nope']).opts)).toThrow(/not a signature/);

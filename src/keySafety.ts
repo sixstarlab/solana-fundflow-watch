@@ -123,3 +123,10 @@ function evalPath(path: ControlPath, depth: number): GradeResult {
 export function gradeOf(path: ControlPath): GradeResult {
   return evalPath(path, 0);
 }
+
+const WEAK_GRADES: ReadonlySet<Grade> = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window', 'pda_other', 'unknown']);
+
+/** True when control is weak (one key, few keys with no wait, unproven controller, or unknown). */
+export function isWeakControl(g: GradeResult): boolean {
+  return g.unproven || WEAK_GRADES.has(g.grade);
+}

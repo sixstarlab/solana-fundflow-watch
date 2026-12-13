@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORST_CASE_READS, checkPrograms, durationWords, parseGovernanceTimes, reasonOf, signaturesToRead } from '../src/commands/program';
 import { isOnCurve } from '../src/curve';
-import { classifyAuthorityAddress, gradeOf } from '../src/keySafety';
+import { classifyAuthorityAddress, gradeOf, isWeakControl } from '../src/keySafety';
 import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig, v3Authority, v4Vault } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key, sig, txJson } from './helpers';
 
@@ -43,6 +43,18 @@ describe('grades', () => {
   it('does not mark a multisig unproven when a proven DAO can change its settings', () => {
     expect(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 0, configAuthority: { kind: 'dao_pda', address: 'x', holdUpSeconds: 86400 } }).unproven).toBe(false);
   });
+  it('flags weak grades and unproven paths in isWeakControl', () => {
+    expect(isWeakControl(gradeOf({ kind: 'immutable' }))).toBe(false);
+    expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: 'x', holdUpSeconds: 86400 }))).toBe(false);
+    expect(isWeakControl(gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600 }))).toBe(false);
+    expect(isWeakControl(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 86400 }))).toBe(false);
+    expect(isWeakControl(gradeOf({ kind: 'one_key', address: ON_CURVE }))).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'multisig', threshold: 1, voters: 3, timeLockSeconds: 3600 }))).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 0 }))).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'pda_other', address: v4Vault(key('x'), 0) }))).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'unknown' }))).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600, configAuthority: { kind: 'pda_other', address: v4Vault(key('x'), 0) } }))).toBe(true);
+  });
 });
 
 describe('words', () => {
@@ -76,7 +88,7 @@ describe('parseGovernanceTimes', () => {
 describe('check program', () => {
   const program = key('program');
   const programData = key('programdata');
-  const run = async (accounts: Record<string, readonly [string, Buffer, boolean?]>, txs: Record<string, Record<string, unknown>> = {}, sigsBy: Record<string, string[]> = {}) => {
+  const run = async (accounts: Record<string, readonly [string, Buffer, boolean?]>, txs: Record<string, Record<string, unknown>> = {}, sigsBy: Record<string, string[]> = {}, failOnWeak = false) => {
     const out: string[] = [];
     const rpc = fakeRpc({
       getAccountInfo: ([a]) => {
@@ -86,7 +98,7 @@ describe('check program', () => {
       getSignaturesForAddress: ([a]) => (sigsBy[a as string] ?? []).map((s) => ({ signature: s, err: null })),
       getTransaction: ([s]) => txs[s as string] ?? null,
     });
-    const code = await checkPrograms([program], { rpc, say: (l) => out.push(l) });
+    const code = await checkPrograms([program], { rpc, say: (l) => out.push(l), ...(failOnWeak ? { failOnWeak: true } : {}) });
     return { code, out, calls: rpc.calls };
   };
   const prog = (authority: string | null): Record<string, readonly [string, Buffer, boolean?]> => ({ [program]: [LOADER, programAccount(programData), true], [programData]: [LOADER, programDataAccount(authority)] });
@@ -198,6 +210,19 @@ describe('check program', () => {
     const { code, out } = await run({ [program]: [LOADER, programAccount(programData), true] });
     expect(code).toBe(2);
     expect(out[0]).toBe(`NOT-CHECKED ${program} the programdata account is missing`);
+  });
+
+  it('exits 1 when --fail-on-weak is set and control is weak, and 0 when control is immutable or council with window', async () => {
+    const weak = await run(prog(ON_CURVE), {}, {}, true);
+    expect(weak.code).toBe(1);
+    expect(weak.out.at(-1)).toBe('CHECK program: 1 asked, 1 checked, 1 weak, 0 not checked');
+
+    const imm = await run(prog(null), {}, {}, true);
+    expect(imm.code).toBe(0);
+    expect(imm.out.at(-1)).toBe('CHECK program: 1 asked, 1 checked, 0 weak, 0 not checked');
+
+    const unread = await run({ [program]: [LOADER, programAccount(programData), true] }, {}, {}, true);
+    expect(unread.code).toBe(2);
   });
 
   it('stays within the worst-case read count', async () => {

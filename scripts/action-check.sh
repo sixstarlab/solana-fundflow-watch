@@ -45,9 +45,14 @@ fi
 mapfile -t ps < <(addresses "${PROGRAMS:-}")
 if [ "${#ps[@]}" -gt 0 ]; then
   valid "${ps[@]}" || exit 2
-  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc -
+  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc - --fail-on-weak
   code=$?
-  if [ "$code" -ne 0 ]; then failed=1; fi
+  if [ "$code" -eq 1 ]; then
+    weak=true
+    if [ "${FAIL_ON_WEAK:-true}" = "true" ]; then failed=1; fi
+  elif [ "$code" -ne 0 ]; then
+    failed=1
+  fi
 fi
 
 if [ "${#ms[@]}" -eq 0 ] && [ "${#ps[@]}" -eq 0 ]; then

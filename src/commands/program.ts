@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { base58Decode, base58Encode } from '../base58';
 import { isOnCurve } from '../curve';
 import { PROGRAMS, squadsMultisigConfig } from '../decode';
-import { type ControlPath, type Grade, ZERO_KEY, classifyAuthorityAddress, gradeOf } from '../keySafety';
+import { type ControlPath, type Grade, ZERO_KEY, classifyAuthorityAddress, gradeOf, isWeakControl } from '../keySafety';
 import type { Rpc } from '../rpc';
 import { TxReadError, readTransaction } from '../tx';
 import { parseMultisig, parseProgramData } from './drift';
@@ -335,9 +335,10 @@ function rowLine(r: PathRow): string {
   return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}`;
 }
 
-/** `check program <address...>`: exit 0 when every address was checked, 2 when one did not read or does not exist. */
-export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void }): Promise<0 | 2> {
+/** `check program <address...>`: exit 0 when every address was checked, 1 when --fail-on-weak flags a weak control, 2 when one did not read or does not exist. */
+export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void; failOnWeak?: boolean }): Promise<0 | 1 | 2> {
   let unread = 0;
+  let weak = 0;
   for (const a of addresses) {
     try {
       const r = await readControl(io.rpc, a);
@@ -349,12 +350,13 @@ export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc
       io.say(`PROGRAM ${a} kind=${r.inputKind} programdata=${r.programData ?? 'none'} upgrade-authority=${r.upgradeAuthority ?? 'none'}`);
       for (const row of r.rows) io.say(rowLine(row));
       const g = gradeOf(r.root);
+      if (isWeakControl(g)) weak += 1;
       io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven))}`);
     } catch (e) {
       unread += 1;
       io.say(`NOT-CHECKED ${a} ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  io.say(`CHECK program: ${addresses.length} asked, ${addresses.length - unread} checked, ${unread} not checked`);
-  return unread > 0 ? 2 : 0;
+  io.say(io.failOnWeak ? `CHECK program: ${addresses.length} asked, ${addresses.length - unread} checked, ${weak} weak, ${unread} not checked` : `CHECK program: ${addresses.length} asked, ${addresses.length - unread} checked, ${unread} not checked`);
+  return unread > 0 ? 2 : io.failOnWeak && weak > 0 ? 1 : 0;
 }
