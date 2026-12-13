@@ -25,3 +25,14 @@ A second set was signed 2026-12-10 at 12:04:32 UTC:
 | TO-3147 | The evidence pack format, as one text | `docs/EVIDENCE_PACK_SCHEMA.md` |
 | TO-3148 | The schema's descriptions | `schema/evidence-pack-v0.1.schema.json` |
 | TO-3149 | This file | `docs/SIGNED_WORDS.md` |
+
+A third set was signed 2026-12-13 at 11:54:49 UTC, for the evidence pack writer. TO-3243 replaces TO-3140, TO-3244 replaces TO-3147 and TO-3245 replaces TO-3148; the ids it replaces stay listed above and are never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3227 | The help lines for `--pack`, `--key`, `--node-label`, `--public-key` and `pack verify` | `src/cli.ts` (`HELP`) |
+| TO-3228 to TO-3238 | The eleven error lines of the pack writer and `pack verify` | `src/cli.ts`, `src/pack.ts` |
+| TO-3239 to TO-3242 | The `PACK` lines, the `pack verify` result lines and the two texts for where the key came from | `src/cli.ts`, `src/pack.ts` |
+| TO-3243 | The README paragraph on writing and checking a pack | `README.md` |
+| TO-3244 | The evidence pack document's opening and "What the writer fills in today" | `docs/EVIDENCE_PACK_SCHEMA.md` |
+| TO-3245 | The schema's top description | `schema/evidence-pack-v0.1.schema.json` |
