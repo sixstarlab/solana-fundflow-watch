@@ -36,3 +36,15 @@ A third set was signed 2026-12-13 at 11:54:49 UTC, for the evidence pack writer.
 | TO-3243 | The README paragraph on writing and checking a pack | `README.md` |
 | TO-3244 | The evidence pack document's opening and "What the writer fills in today" | `docs/EVIDENCE_PACK_SCHEMA.md` |
 | TO-3245 | The schema's top description | `schema/evidence-pack-v0.1.schema.json` |
+
+A fourth set was signed 2026-12-13 at 12:05:12 UTC, for `--fail-on-weak`, the busy-node line and the README examples. Each replaces only the matching lines of TO-3111, TO-3112, TO-3125 and TO-3141; those ids stay listed above and are never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3246 | The help lines for `--state` in the usage, `--fail-on-weak` in the usage and the `--fail-on-weak` option | `src/cli.ts` (`HELP`) |
+| TO-3247 | The `--fail-on-weak` error line | `src/cli.ts` |
+| TO-3248 | The `CHECK program` line with the weak count | `src/commands/program.ts` |
+| TO-3249 | The `WAIT` line on a busy node | `src/rpc.ts` |
+| TO-3250 | The README's Use examples and the paragraph under them | `README.md` |
+| TO-3251 | The README's GitHub Action paragraph | `README.md` |
+| TO-3252 to TO-3253 | The action's `fail-on-weak` input and `weak` output descriptions | `action.yml` |
