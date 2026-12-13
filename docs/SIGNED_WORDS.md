@@ -48,3 +48,16 @@ A fourth set was signed 2026-12-13 at 12:05:12 UTC, for `--fail-on-weak`, the bu
 | TO-3250 | The README's Use examples and the paragraph under them | `README.md` |
 | TO-3251 | The README's GitHub Action paragraph | `README.md` |
 | TO-3252 to TO-3253 | The action's `fail-on-weak` input and `weak` output descriptions | `action.yml` |
+
+A fifth set was signed 2026-12-13 at 13:13:22 UTC, for `replay window`, the recorded-results and example slots, and the Iris recipient words. All new; nothing above is replaced.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3254 | The help lines for `replay window`, `--program`, `--also` and `--max-pages` | `src/cli.ts` (`HELP`) |
+| TO-3255 to TO-3259 | The five `replay window` error lines | `src/cli.ts` |
+| TO-3260 to TO-3262 | The two `RUN replay window` lines and the `REPLAY window:` summary prefix | `src/cli.ts`, `src/commands/drift.ts` |
+| TO-3263 to TO-3264 | The README's `replay window` row and Use line | `README.md` |
+| TO-3265 | The recorded results page | `docs/results/README.md` |
+| TO-3266 | The Drift example pack page | `examples/drift-pack/README.md` |
+| TO-3267 | The mainnet fixtures page | `test/fixtures/mainnet/README.md` |
+| TO-3268 | `recipient=unknown` and `verdict=PARTIAL` on the `IRIS-AGREE` line | `src/commands/cctp.ts` |
