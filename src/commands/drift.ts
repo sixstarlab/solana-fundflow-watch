@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { base58Encode } from '../base58';
 import { PROGRAMS, type SquadsMultisigConfig, lookupTableAddresses, squadsLookupTables, squadsMultisigConfig } from '../decode';
-import { type Rpc, accountBytes, iso, windowOf } from '../rpc';
+import { MAX_TX_VERSION, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, RULES_BASE, type SolEvent, evaluateSolana, weakCouncilReasons } from '../rules';
 import { type SolTransaction, TxReadError, readTransaction } from '../tx';
 import { fieldWords } from './incident';
@@ -153,7 +153,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
         into.set(row.signature, { signature: row.signature, slot: row.slot, success: false, instructions: [] });
         continue;
       }
-      const raw = await rpc('getTransaction', [row.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }]);
+      const raw = await rpc('getTransaction', [row.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: MAX_TX_VERSION }]);
       if (raw === null) {
         say(`MISSING ${row.signature} (the node holds no copy; not judged)`);
         continue;

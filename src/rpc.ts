@@ -35,6 +35,12 @@ export class RpcError extends Error {
 export const RATE_LIMIT_MAX_WAIT_MS = 60000;
 export const RATE_LIMIT_TRIES = 8;
 
+/**
+ * The newest transaction version every read asks for. A node refuses (-32015) a transaction newer than this, so a lower
+ * number skips real transactions; every getTransaction and getBlock passes this one value.
+ */
+export const MAX_TX_VERSION = 1;
+
 const limited = (e: RpcError, retryAfter: string | null | undefined): RpcError => {
   e.rateLimited = true;
   const n = retryAfter ? Number(retryAfter) : NaN;

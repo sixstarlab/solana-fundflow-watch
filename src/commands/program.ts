@@ -5,7 +5,7 @@ import { base58Decode, base58Encode } from '../base58';
 import { isOnCurve } from '../curve';
 import { PROGRAMS, squadsMultisigConfig } from '../decode';
 import { type ControlPath, type Grade, ZERO_KEY, classifyAuthorityAddress, gradeOf, isWeakControl } from '../keySafety';
-import type { Rpc } from '../rpc';
+import { MAX_TX_VERSION, type Rpc } from '../rpc';
 import { TxReadError, readTransaction } from '../tx';
 import { parseMultisig, parseProgramData } from './drift';
 
@@ -181,7 +181,7 @@ export function controllerIn(ixs: readonly { readonly programId: string; readonl
 async function discoverController(rpc: Rpc, target: string): Promise<Controller | null> {
   const sigs = signaturesToRead(await rpc('getSignaturesForAddress', [target, { limit: LIMITS.signatures, commitment: 'confirmed' }]));
   for (const sig of sigs) {
-    const raw = await rpc('getTransaction', [sig, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]);
+    const raw = await rpc('getTransaction', [sig, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: MAX_TX_VERSION }]);
     if (raw === null) continue;
     let tx;
     try {

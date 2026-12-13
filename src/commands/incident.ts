@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 import { burnLine } from '../cctp';
-import { type Rpc, accountBytes, iso, windowOf } from '../rpc';
+import { MAX_TX_VERSION, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, type SolWatched, evaluateSolana } from '../rules';
 import { decodeProposal } from '../realms/layout';
 import { base58Encode } from '../base58';
@@ -115,7 +115,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
     const alerts: Alert[] = [];
     let attackS: number | null = null;
     for (const [sig, label] of sigs) {
-      const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]);
+      const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }]);
       if (!raw) {
         say(`SKIP ${inc.id} sig=${sig} not found`);
         continue;

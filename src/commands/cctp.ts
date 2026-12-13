@@ -2,7 +2,7 @@
 // Copyright 2026 SixStar Lab
 import { base58Decode } from '../base58';
 import { type Burn, SOLANA_DOMAIN, TMM_V1, TMM_V2, burnLine, burnsIn, usdc } from '../cctp';
-import { type FetchLike, type Rpc, iso, windowOf } from '../rpc';
+import { type FetchLike, MAX_TX_VERSION, type Rpc, iso, windowOf } from '../rpc';
 import { TxReadError, readTransaction } from '../tx';
 
 /**
@@ -89,7 +89,7 @@ export function totals(rows: readonly Printed[], keyOf: (b: Printed) => string):
 }
 
 async function getTx(rpc: Rpc, sig: string) {
-  const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]);
+  const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }]);
   if (!raw) return null;
   return { tx: readTransaction(sig, raw), blockTime: (raw as { blockTime?: number }).blockTime ?? null };
 }
@@ -116,7 +116,7 @@ export async function signatureAt(rpc: Rpc, toS: number, say: (l: string) => voi
     else hi = mid;
   }
   const { slot } = await timeAt(hi);
-  const block = (await rpc('getBlock', [slot, { transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: 0, commitment: 'confirmed' }])) as { signatures?: unknown[]; blockTime?: number } | null;
+  const block = (await rpc('getBlock', [slot, { transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }])) as { signatures?: unknown[]; blockTime?: number } | null;
   const sig = block && Array.isArray(block.signatures) ? block.signatures[0] : undefined;
   if (typeof sig !== 'string') throw new Error(`block ${slot} gave no signature`);
   say(`BEFORE slot=${slot} time=${iso(block?.blockTime)} sig=${sig}`);
