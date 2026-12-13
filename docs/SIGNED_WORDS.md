@@ -61,3 +61,11 @@ A fifth set was signed 2026-12-13 at 13:13:22 UTC, for `replay window`, the reco
 | TO-3266 | The Drift example pack page | `examples/drift-pack/README.md` |
 | TO-3267 | The mainnet fixtures page | `test/fixtures/mainnet/README.md` |
 | TO-3268 | `recipient=unknown` and `verdict=PARTIAL` on the `IRIS-AGREE` line | `src/commands/cctp.ts` |
+
+A sixth set was signed 2026-12-13 at 19:46:23 and 19:47:37 UTC, once the box's fixtures, results and example pack were in. Each replaces a page signed in the fifth set; those ids stay listed above and are never used again. TO-3282 was retired before signing and is never used.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3281 | The recorded results page, replacing TO-3265 | `docs/results/README.md` |
+| TO-3283 | The Drift example pack page, replacing TO-3266 | `examples/drift-pack/README.md` |
+| TO-3284 | The mainnet fixtures page, replacing TO-3267 | `test/fixtures/mainnet/README.md` |
