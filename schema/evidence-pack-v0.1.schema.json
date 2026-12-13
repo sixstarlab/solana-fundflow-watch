@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/sixstarlab/solana-fundflow-watch/schema/evidence-pack-v0.1.schema.json",
   "title": "Evidence pack v0.1",
-  "description": "One evidence pack for funds that left Solana through CCTP. SPDX-License-Identifier: Apache-2.0. Copyright 2026 SixStar Lab. Schema only: this version of the tool does not write packs.",
+  "description": "One evidence pack for funds that left Solana through CCTP. SPDX-License-Identifier: Apache-2.0. Copyright 2026 SixStar Lab. The tool writes a minimal pack for one incident run (replay incident --pack).",
   "type": "object",
   "additionalProperties": false,
   "required": ["pack", "rpcSnapshots", "transfers", "manifest", "custody", "incident"],

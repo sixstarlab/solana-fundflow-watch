@@ -83,7 +83,9 @@ The job fails when a multisig is flagged weak (set `fail-on-weak: 'false'` to on
 
 ## Evidence pack format
 
-`docs/EVIDENCE_PACK_SCHEMA.md` and `schema/evidence-pack-v0.1.schema.json` describe a format for handing over what happened to funds that left Solana through CCTP: node answers saved byte for byte, the burn, Circle's attestation, the arrival and the first hop, a SHA-256 manifest, an Ed25519 chain of custody signature by the operator's own key, and a block the affected team fills in. It is a format only. This version does not write packs.
+`docs/EVIDENCE_PACK_SCHEMA.md` and `schema/evidence-pack-v0.1.schema.json` describe a format for handing over what happened to funds that left Solana through CCTP: node answers saved byte for byte, the burn, Circle's attestation, the arrival and the first hop, a SHA-256 manifest, an Ed25519 chain of custody signature by the operator's own key, and a block the affected team fills in.
+
+This version writes a pack for one incident run: `replay incident <name> --rpc <url> --pack <folder> --key <file>`. The pack holds every node answer the run relied on, the lines it printed, the manifest and the signature, made with your own Ed25519 key file. It does not fill in the burn, attestation, arrival or first hop parts yet, so `transfers` is empty. `pack verify <folder> --public-key <file>` hashes every file again and checks the signature. It exits with 1 when any file was changed, removed or added.
 
 ## Limits
 
