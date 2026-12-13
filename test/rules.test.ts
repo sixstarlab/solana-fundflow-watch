@@ -70,6 +70,13 @@ describe('program and nonce rules', () => {
       const ev = run(w, txJson({ instructions: [advance(key('council-member')), call] }));
       expect(ev.filter((e) => e.alertId === 'SA-596').map((e) => e.fields.target)).toEqual([ms]);
     });
+    it('names the multisig even when the watched program comes first in the transaction', () => {
+      const ms = key('watched-multisig');
+      const swap = { program, accounts: [key('trader'), key('pool')], data: Buffer.from([7]) };
+      const touch = { program: key('some-program'), accounts: [ms], data: Buffer.from([1]) };
+      const ev = run(w, txJson({ instructions: [advance(key('bot')), swap, touch] }));
+      expect(ev.map((e) => [e.alertId, e.fields.target])).toEqual([['SA-596', ms]]);
+    });
   });
   it('a failed transaction raises nothing', () => {
     const ix = { program: LOADER, accounts: [programData, program, key('b'), key('s'), key('r'), key('c'), key('a')], data: u32(3) };
