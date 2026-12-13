@@ -69,3 +69,9 @@ A sixth set was signed 2026-12-13 at 19:46:23 and 19:47:37 UTC, once the box's f
 | TO-3281 | The recorded results page, replacing TO-3265 | `docs/results/README.md` |
 | TO-3283 | The Drift example pack page, replacing TO-3266 | `examples/drift-pack/README.md` |
 | TO-3284 | The mainnet fixtures page, replacing TO-3267 | `test/fixtures/mainnet/README.md` |
+
+A seventh set was signed 2026-12-13 at 19:55:17 UTC, when the B2 and B3 box results were added. It replaces the results page TO-3281, which stays listed above and is never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3285 | The recorded results page with the CCTP sample and the replay window runs, replacing TO-3281 | `docs/results/README.md` |
