@@ -52,6 +52,25 @@ describe('program and nonce rules', () => {
     const ev = run(watched({ councilKeys: [council] }), txJson({ instructions: [ix, ix] }), RULES_BASE);
     expect(ev.map((e) => [e.alertId, e.fields.nonceAccount, e.fields.authority])).toEqual([['SA-205', nonce, council]]);
   });
+  describe('SA-596 scope: a program counts only when the nonce transaction changes it', () => {
+    const advance = (authority: string) => ({ program: SYSTEM, accounts: [key('third-party-nonce'), key('recent-blockhashes'), authority], data: u32(4) });
+    const w = watched({ programs: [{ program, programData }], multisigs: [key('watched-multisig')] });
+    it('Jupiter shape: a third party advances its own nonce in a swap that only calls the watched program, and nothing fires', () => {
+      const swap = { program, accounts: [key('trader'), programData, key('pool')], data: Buffer.from([7, 7]) };
+      expect(run(w, txJson({ instructions: [advance(key('bot')), swap] }))).toEqual([]);
+    });
+    it('fires when the same transaction upgrades the watched program', () => {
+      const upgrade = { program: LOADER, accounts: [programData, program, key('buffer'), key('spill'), key('rent'), key('clock'), key('auth')], data: u32(3) };
+      const ev = run(w, txJson({ instructions: [advance(key('bot')), upgrade] }));
+      expect(ev.map((e) => [e.alertId, e.fields.target ?? e.fields.program])).toEqual([['SA-202', program], ['SA-596', programData]]);
+    });
+    it('a watched multisig named anywhere in a nonce transaction still fires (the Drift takeover shape)', () => {
+      const ms = key('watched-multisig');
+      const call = { program: SQUADS_V4, accounts: [ms, key('member')], data: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]) };
+      const ev = run(w, txJson({ instructions: [advance(key('council-member')), call] }));
+      expect(ev.filter((e) => e.alertId === 'SA-596').map((e) => e.fields.target)).toEqual([ms]);
+    });
+  });
   it('a failed transaction raises nothing', () => {
     const ix = { program: LOADER, accounts: [programData, program, key('b'), key('s'), key('r'), key('c'), key('a')], data: u32(3) };
     expect(run(watched({ programs: [{ program, programData }] }), txJson({ err: { InstructionError: [0, 'x'] }, instructions: [ix] }))).toEqual([]);

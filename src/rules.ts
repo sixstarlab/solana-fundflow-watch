@@ -18,7 +18,8 @@ import type { SolTransaction } from './tx';
  *   SOL_SQUADS_FLAGGED_APPROVED  an approval of a proposal flagged above, unless `onePerProposal`.
  * With `nonceAdvance`:
  *   SA-596 SOL_NONCE_TX_ON_WATCHED a transaction whose FIRST instruction advances a durable nonce and that names a watched
- *                                  multisig, program or programdata. Once per signature.
+ *                                  multisig anywhere, or a watched program or programdata in an upgradeable-loader
+ *                                  instruction of the same transaction. Once per signature.
  *
  * Only successful transactions count. A signature in `seen` is skipped. A malformed instruction of a known program is
  * returned in `malformed`, never dropped and never an event.
@@ -260,6 +261,21 @@ export function evaluateSolana(input: SolRulesInput): SolRulesOutput {
       if (target !== undefined) break;
     }
     if (target === undefined) return;
+    if (!multisigs.has(target)) {
+      // A watched multisig named anywhere counts. A program or programdata counts only when an upgradeable-loader
+      // instruction of this same transaction names it: a third party's nonce transaction that only CALLS a watched
+      // program (a swap through it, say) is ordinary use, not a change to the program.
+      const multisig = tx.instructions.flatMap((ix) => [ix.programId, ...ix.accounts]).find((k) => nonceTargets.has(k) && multisigs.has(k));
+      if (multisig !== undefined) target = multisig;
+      else {
+        const changed = tx.instructions
+          .filter((ix) => ix.programId === PROGRAMS.loaderV3)
+          .flatMap((ix) => ix.accounts)
+          .find((k) => nonceTargets.has(k) && (programs.has(k) || programByData.has(k)));
+        if (changed === undefined) return;
+        target = changed;
+      }
+    }
     push(tx, 0, 'SOL_NONCE_TX_ON_WATCHED', 'SA-596', { nonceAccount: d.nonceAccount, authority: d.authority, target }, `sol|SOL_NONCE_TX_ON_WATCHED|${tx.signature}`);
   };
 
