@@ -75,3 +75,9 @@ A seventh set was signed 2026-12-13 at 19:55:17 UTC, when the B2 and B3 box resu
 | Ids | What | Where |
 |---|---|---|
 | TO-3285 | The recorded results page with the CCTP sample and the replay window runs, replacing TO-3281 | `docs/results/README.md` |
+
+An eighth set was signed 2026-12-14 at 07:57:31 UTC, when the Drift CCTP window and BonkDAO BIP-76 results were added. It replaces the results page TO-3285, which stays listed above and is never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3286 | The recorded results page with the Drift CCTP window and BonkDAO BIP-76 runs, replacing TO-3285 | `docs/results/README.md` |
