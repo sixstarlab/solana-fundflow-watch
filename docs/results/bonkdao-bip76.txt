@@ -1,0 +1,40 @@
+PROPOSAL 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj owner=GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw name="BIP # 76 - Sowellian BonkDAO" state=done drafted=2026-06-30T08:25:24Z voting-completed=2026-07-06T08:25:39Z executing=2026-07-06T08:26:17Z
+PTX-SOURCE listed accounts=4
+PTX option=0 tx=0 executed=2026-07-06T08:26:17Z status=success instructions=1
+IX tx=0 ix=0 program=metaThtkusoWYDvHBFXfvc93Z3d8iBeDZ4DVyq8SYVR data-bytes=73 data-head=1e237586c48b2c1968fbfdcd824b1818 moves-read=0 unread=1
+MOVE tx=0 ix=0 not read
+ACCT tx=0 ix=0 0 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=yes
+ACCT tx=0 ix=0 1 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=no
+ACCT tx=0 ix=0 2 5MPSbn2eKtTYa9N151mepiuaNiGZRqFCqAhqa624gM8o signer=no writable=yes
+ACCT tx=0 ix=0 3 HsEeBFqFfo2uNrYTR1aAhQLdjCiNBCBjnacJtADEUM1L signer=no writable=no
+ACCT tx=0 ix=0 4 11111111111111111111111111111111 signer=no writable=no
+PTX option=0 tx=1 executed=2026-07-06T08:26:22Z status=success instructions=1
+IX tx=1 ix=0 program=metaThtkusoWYDvHBFXfvc93Z3d8iBeDZ4DVyq8SYVR data-bytes=147 data-head=a883b309e8623dfa0400000011000000 moves-read=0 unread=1
+MOVE tx=1 ix=0 not read
+ACCT tx=1 ix=0 0 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=yes
+ACCT tx=1 ix=0 1 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=no
+ACCT tx=1 ix=0 2 5MPSbn2eKtTYa9N151mepiuaNiGZRqFCqAhqa624gM8o signer=no writable=yes
+ACCT tx=1 ix=0 3 HsEeBFqFfo2uNrYTR1aAhQLdjCiNBCBjnacJtADEUM1L signer=no writable=no
+ACCT tx=1 ix=0 4 HsEeBFqFfo2uNrYTR1aAhQLdjCiNBCBjnacJtADEUM1L signer=no writable=no
+ACCT tx=1 ix=0 5 11111111111111111111111111111111 signer=no writable=no
+ACCT tx=1 ix=0 6 6kQWcJ2XxNLvJrgTPBMQxYTbYGRzfAbeusYHdrmGMwFi signer=no writable=no
+ACCT tx=1 ix=0 7 CFHQhv3yQALrqniWtSLPFuejUi1KneLcJRneZn3G8dZq signer=no writable=no
+ACCT tx=1 ix=0 8 2jpYjxSDdxNUZrddaNEsfpKzarPc2YtYUvKX7G5s5k5n signer=no writable=no
+ACCT tx=1 ix=0 9 bAmtrggHmECTeDvbw3XQ7rYCb1SXPg4qm7cbHeBCPm7 signer=no writable=no
+PTX option=0 tx=2 executed=2026-07-06T08:26:24Z status=success instructions=1
+IX tx=2 ix=0 program=ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL data-bytes=1 data-head=01 moves-read=0 unread=1
+MOVE tx=2 ix=0 not read
+ACCT tx=2 ix=0 0 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=yes
+ACCT tx=2 ix=0 1 28AymsqjJ6p312raqaNUNn8DADT4kyRAwT2nJ87scmPy signer=no writable=yes
+ACCT tx=2 ix=0 2 9bxWkNf3BtJ6iehq9KbX9uCWMjem4TFiPZ19T2sYJHvQ signer=no writable=no
+ACCT tx=2 ix=0 3 DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 signer=no writable=no
+ACCT tx=2 ix=0 4 11111111111111111111111111111111 signer=no writable=no
+ACCT tx=2 ix=0 5 TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA signer=no writable=no
+PTX option=0 tx=3 executed=2026-07-06T08:26:28Z status=success instructions=1
+IX tx=3 ix=0 program=TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA data-bytes=10 data-head=0cf81fedcdda77240605 moves-read=1 unread=0
+MOVE tx=3 ix=0 move=token program=spl-token source=F8FqZuUKfoy58aHLW6bfeEhfW9sTtJyqFTqnxVmGZ6dU to=28AymsqjJ6p312raqaNUNn8DADT4kyRAwT2nJ87scmPy amount=442610445030596600 decimals=5
+ACCT tx=3 ix=0 0 F8FqZuUKfoy58aHLW6bfeEhfW9sTtJyqFTqnxVmGZ6dU signer=no writable=yes
+ACCT tx=3 ix=0 1 DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 signer=no writable=no
+ACCT tx=3 ix=0 2 28AymsqjJ6p312raqaNUNn8DADT4kyRAwT2nJ87scmPy signer=no writable=yes
+ACCT tx=3 ix=0 3 AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn signer=yes writable=no
+REALMS proposal=6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj transactions=4 instructions=4 moves-read=1 not-read=3
