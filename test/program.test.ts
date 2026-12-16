@@ -70,8 +70,10 @@ describe('words', () => {
 });
 
 describe('signaturesToRead', () => {
-  it('reads the oldest first when the list is complete, then the newest', () => {
-    expect(signaturesToRead([{ signature: 'c', err: null }, { signature: 'b', err: null }, { signature: 'a', err: null }])).toEqual(['a', 'c', 'b']);
+  it('reads the two oldest first, then the newest', () => {
+    expect(signaturesToRead([{ signature: 'c', err: null }, { signature: 'b', err: null }, { signature: 'a', err: null }])).toEqual(['a', 'b', 'c']);
+    const ten = 'jihgfedcba'.split('').map((signature) => ({ signature, err: null }));
+    expect(signaturesToRead(ten)).toEqual(['a', 'b', 'j', 'i', 'h', 'g']);
   });
   it('does not read failed transactions', () => {
     expect(signaturesToRead([{ signature: 'c', err: {} }, { signature: 'b', err: null }])).toEqual(['b']);
@@ -244,7 +246,7 @@ describe('check program', () => {
       { [v4Vault(ms, 0)]: [sigs[0]!, sigs[1]!, sigs[3]!], [cfg]: [sigs[0]!, sigs[1]!, sigs[2]!] },
     );
     expect(calls.length).toBeLessThanOrEqual(WORST_CASE_READS);
-    expect(WORST_CASE_READS).toBe(14);
+    expect(WORST_CASE_READS).toBe(38);
   });
 });
 

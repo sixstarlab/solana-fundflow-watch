@@ -11,12 +11,12 @@ import { parseMultisig, parseProgramData } from './drift';
 
 /**
  * `check program <address>`: who can take control of a program (or of a multisig or wallet given directly), and how
- * hard that is. Read only, at most 14 reads per address:
- *   3  the address, its programdata, and the upgrade authority
- *   5  finding who controls an authority that is a program derived address: its signature list (20) + up to 3
- *      transactions + the controller's account
- *   6  the same once more for a Squads v4 multisig's config authority
- * Nothing deeper is read; a path that would need more says `unproven=yes`.
+ * hard that is. Read only, at most WORST_CASE_READS (38) reads per address:
+ *   3   the address, its programdata, and the upgrade authority
+ *   17  finding who controls an authority that is a program derived address: its signature list (up to 10 pages of
+ *       1,000, back to its first use) + up to 6 transactions (the 2 oldest, then the 4 newest) + the controller's account
+ *   18  the same once more for a Squads v4 multisig's config authority
+ * Nothing deeper is read; a path that would need more says `unproven=yes`, and a SEARCH line says how far it went.
  *
  * A CONTROLLER IS PROVEN BY SEED DERIVATION ONLY, never by a name list:
  *   Squads v4 vault       ["multisig", multisig, "vault", index u8] under SQDS4ep65...
@@ -25,8 +25,8 @@ import { parseMultisig, parseProgramData } from './drift';
  *                         program must be one of GOVERNANCE_PROGRAMS. Seeds alone prove nothing: any program can sign
  *                         for addresses it derives, so a one-key program could otherwise pass as a DAO.
  * WHICH TRANSACTIONS ARE READ: a DAO treasury is named beside its governance account in the transaction that created
- * it, and a treasury's newest transactions are often unsolicited token drops. So when the signature list is complete,
- * the OLDEST is read first, then the newest two.
+ * it, and a busy account's newest transactions are often unsolicited token drops. So the list is paged back to the
+ * account's first use, and the TWO OLDEST are read first, then the newest four.
  *
  * Lines: PROGRAM, PATH (one per hop), CONTROL (the grade and a reason), or NOT-CHECKED when a read failed (exit 2).
  */
@@ -41,8 +41,8 @@ export const SQUADS_V3_PROGRAM = 'SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu';
  */
 export const GOVERNANCE_PROGRAMS: readonly string[] = ['GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw', 'dgov7NC8iaumWw3k8TkmLDybvZBCmd1qwxgLAGAsWxf'];
 
-export const LIMITS = { signatures: 20, transactions: 3 } as const;
-const DISCOVERY_READS = 1 + LIMITS.transactions + 1;
+export const LIMITS = { signaturePages: 10, pageSize: 1000, oldest: 2, newest: 4 } as const;
+const DISCOVERY_READS = LIMITS.signaturePages + LIMITS.oldest + LIMITS.newest + 1;
 export const WORST_CASE_READS = 3 + DISCOVERY_READS + (1 + DISCOVERY_READS);
 
 const LOADER = PROGRAMS.loaderV3;
@@ -155,19 +155,43 @@ export interface PathRow {
 
 type Controller = { readonly kind: 'squadsV4'; readonly multisig: string } | { readonly kind: 'squadsV3'; readonly multisig: string } | { readonly kind: 'governance'; readonly governance: string; readonly program: string };
 
-/** Which successful signatures to read: the oldest first when the list is complete, then the newest. */
+type SigRow = { readonly signature: string; readonly err?: unknown };
+
+/** Which successful signatures to read, from a list newest first: the two oldest, then the four newest. */
 export function signaturesToRead(raw: unknown): string[] {
   if (!Array.isArray(raw)) throw new ReadFailed('the signature list did not read');
-  const all = raw.filter((s): s is { signature: string; err?: unknown } => isRecord(s) && typeof s.signature === 'string');
+  const all = raw.filter((s): s is SigRow => isRecord(s) && typeof s.signature === 'string');
   const ok = all.filter((s) => s.err === null || s.err === undefined).map((s) => s.signature);
   const picked: string[] = [];
-  const oldest = all[all.length - 1];
-  if (all.length < LIMITS.signatures && oldest && (oldest.err === null || oldest.err === undefined)) picked.push(oldest.signature);
+  for (const s of [...ok].reverse().slice(0, LIMITS.oldest)) picked.push(s);
   for (const s of ok) {
-    if (picked.length >= LIMITS.transactions) break;
+    if (picked.length >= LIMITS.oldest + LIMITS.newest) break;
     if (!picked.includes(s)) picked.push(s);
   }
   return picked;
+}
+
+/** The signature list, newest first, paged back to the first use or LIMITS.signaturePages pages. */
+async function signatureList(rpc: Rpc, target: string): Promise<{ readonly rows: SigRow[]; readonly complete: boolean }> {
+  const rows: SigRow[] = [];
+  let before: string | undefined;
+  for (let page = 0; page < LIMITS.signaturePages; page += 1) {
+    const raw = await rpc('getSignaturesForAddress', [target, { limit: LIMITS.pageSize, commitment: 'confirmed', ...(before === undefined ? {} : { before }) }]);
+    if (!Array.isArray(raw)) throw new ReadFailed('the signature list did not read');
+    const got = raw.filter((s): s is SigRow => isRecord(s) && typeof s.signature === 'string');
+    rows.push(...got);
+    if (got.length < LIMITS.pageSize) return { rows, complete: true };
+    before = got[got.length - 1]!.signature;
+  }
+  return { rows, complete: false };
+}
+
+/** How far one search went, printed as a SEARCH line when it proved nothing. */
+export interface SearchNote {
+  readonly address: string;
+  readonly signatures: number;
+  readonly complete: boolean;
+  readonly transactions: number;
 }
 
 export function controllerIn(ixs: readonly { readonly programId: string; readonly accounts: readonly string[] }[], target: string): Controller | null {
@@ -182,10 +206,13 @@ export function controllerIn(ixs: readonly { readonly programId: string; readonl
   return null;
 }
 
-async function discoverController(rpc: Rpc, target: string): Promise<Controller | null> {
-  const sigs = signaturesToRead(await rpc('getSignaturesForAddress', [target, { limit: LIMITS.signatures, commitment: 'confirmed' }]));
+async function discoverController(rpc: Rpc, target: string, searches: SearchNote[]): Promise<Controller | null> {
+  const list = await signatureList(rpc, target);
+  const sigs = signaturesToRead(list.rows);
+  let read = 0;
   for (const sig of sigs) {
     const raw = await rpc('getTransaction', [sig, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: MAX_TX_VERSION }]);
+    read += 1;
     if (raw === null) continue;
     let tx;
     try {
@@ -198,11 +225,12 @@ async function discoverController(rpc: Rpc, target: string): Promise<Controller 
     const found = controllerIn(tx.instructions, target);
     if (found) return found;
   }
+  searches.push({ address: target, signatures: list.rows.length, complete: list.complete, transactions: read });
   return null;
 }
 
-async function resolvePda(rpc: Rpc, target: string, rows: PathRow[], followConfig: boolean): Promise<ControlPath> {
-  const found = await discoverController(rpc, target);
+async function resolvePda(rpc: Rpc, target: string, rows: PathRow[], followConfig: boolean, searches: SearchNote[]): Promise<ControlPath> {
+  const found = await discoverController(rpc, target, searches);
   if (found === null) return { kind: 'pda_other', address: target };
   if (found.kind === 'governance') {
     const g = await readAccount(rpc, found.governance);
@@ -222,10 +250,10 @@ async function resolvePda(rpc: Rpc, target: string, rows: PathRow[], followConfi
     return path;
   }
   if (!ms || ms.owner !== PROGRAMS.squadsV4 || parseMultisig(ms.bytes) === null) return { kind: 'pda_other', address: target };
-  return resolveMultisig(rpc, found.multisig, ms, rows, followConfig);
+  return resolveMultisig(rpc, found.multisig, ms, rows, followConfig, searches);
 }
 
-async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, rows: PathRow[], followConfig: boolean): Promise<ControlPath> {
+async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, rows: PathRow[], followConfig: boolean, searches: SearchNote[]): Promise<ControlPath> {
   const ms = parseMultisig(acct.bytes);
   if (!ms) return { kind: 'pda_other', address };
   const msCfg = squadsMultisigConfig(acct.owner, Uint8Array.from(acct.bytes));
@@ -241,7 +269,7 @@ async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, row
         const innerMsCfg = squadsMultisigConfig(inner.owner, Uint8Array.from(inner.bytes));
         const innerCfg = innerMsCfg?.configAuthority ?? null;
         cfgPath = { kind: 'multisig', threshold: innerMs.threshold, voters: innerMsCfg?.voters ?? innerMs.members.length, timeLockSeconds: innerMs.timeLock, configAuthority: innerCfg === null ? null : classifyAuthorityAddress(innerCfg) };
-      } else cfgPath = await resolvePda(rpc, cfg, rows, false);
+      } else cfgPath = await resolvePda(rpc, cfg, rows, false, searches);
     }
     rows.push({ role: 'config-authority', address: cfg, path: cfgPath });
   }
@@ -258,6 +286,8 @@ export interface ProgramAnswer {
   readonly upgradeAuthority: string | null;
   readonly rows: readonly PathRow[];
   readonly root: ControlPath;
+  /** Searches for a controller that proved nothing, in the order they ran. */
+  readonly searches: readonly SearchNote[];
   /** Why the grade is what it is, when the plain grade reason would not say it (see reasonOf). */
   readonly note?: ReasonNote;
 }
@@ -271,6 +301,7 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
   const acct = await readAccount(rpc, address);
   if (acct === null) return null;
   const rows: PathRow[] = [];
+  const searches: SearchNote[] = [];
   if (acct.executable && acct.owner === LOADER) {
     const pd = programDataAddress(acct.bytes);
     if (!pd) throw new ReadFailed('the program account has no programdata address');
@@ -289,25 +320,25 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
     } else {
       const authAcct = await readAccount(rpc, auth);
       const at = rows.length;
-      root = authAcct && authAcct.owner === PROGRAMS.squadsV4 && parseMultisig(authAcct.bytes) !== null ? await resolveMultisig(rpc, auth, authAcct, rows, true) : await resolvePda(rpc, auth, rows, true);
+      root = authAcct && authAcct.owner === PROGRAMS.squadsV4 && parseMultisig(authAcct.bytes) !== null ? await resolveMultisig(rpc, auth, authAcct, rows, true, searches) : await resolvePda(rpc, auth, rows, true, searches);
       rows.splice(at, 0, { role: 'upgrade-authority', address: auth, path: root });
     }
-    return { address, inputKind: 'program', programData: pd, upgradeAuthority: auth, rows, root };
+    return { address, inputKind: 'program', programData: pd, upgradeAuthority: auth, rows, root, searches };
   }
   if (acct.executable) {
     // Never graded from its address: a program's address says nothing about who can change it.
     if (FIXED_LOADERS.includes(acct.owner) || acct.owner === NATIVE_LOADER) {
       const root: ControlPath = { kind: 'immutable' };
       rows.push({ role: 'upgrade-authority', address: null, path: root });
-      return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, ...(acct.owner === NATIVE_LOADER ? { note: 'native' as const } : {}) };
+      return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, searches, ...(acct.owner === NATIVE_LOADER ? { note: 'native' as const } : {}) };
     }
     const root: ControlPath = { kind: 'unknown' };
     rows.push({ role: 'program', address, path: root });
-    return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, note: 'other_loader' };
+    return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, searches, note: 'other_loader' };
   }
   if (acct.owner === PROGRAMS.squadsV4 && parseMultisig(acct.bytes) !== null) {
-    const root = await resolveMultisig(rpc, address, acct, rows, true);
-    return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root };
+    const root = await resolveMultisig(rpc, address, acct, rows, true, searches);
+    return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root, searches };
   }
   const plain = classifyAuthorityAddress(address);
   if (plain.kind === 'one_key' && acct.owner !== ZERO_KEY) {
@@ -315,12 +346,12 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
     // control the account's data. Not a wallet, so not judged.
     const root: ControlPath = { kind: 'unknown' };
     rows.push({ role: 'account', address, path: root });
-    return { address, inputKind: 'account', programData: null, upgradeAuthority: null, rows, root, note: 'data_account' };
+    return { address, inputKind: 'account', programData: null, upgradeAuthority: null, rows, root, searches, note: 'data_account' };
   }
   const at = rows.length;
-  const root = plain.kind === 'pda_other' && acct.owner === ZERO_KEY ? await resolvePda(rpc, address, rows, true) : plain;
+  const root = plain.kind === 'pda_other' && acct.owner === ZERO_KEY ? await resolvePda(rpc, address, rows, true, searches) : plain;
   rows.splice(at, 0, { role: 'wallet', address, path: root });
-  return { address, inputKind: root.kind === 'one_key' ? 'wallet' : 'pda', programData: null, upgradeAuthority: null, rows, root };
+  return { address, inputKind: root.kind === 'one_key' ? 'wallet' : 'pda', programData: null, upgradeAuthority: null, rows, root, searches };
 }
 
 /** Seconds as plain words: whole days, hours or minutes when they divide evenly, else seconds. */
@@ -380,6 +411,7 @@ export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc
       }
       io.say(`PROGRAM ${a} kind=${r.inputKind} programdata=${r.programData ?? 'none'} upgrade-authority=${r.upgradeAuthority ?? 'none'}`);
       for (const row of r.rows) io.say(rowLine(row));
+      for (const n of r.searches) io.say(`SEARCH address=${n.address} signatures=${n.signatures} complete=${n.complete ? 'yes' : 'no'} transactions=${n.transactions} found=none`);
       const g = gradeOf(r.root);
       if (isWeakControl(g)) weak += 1;
       io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);

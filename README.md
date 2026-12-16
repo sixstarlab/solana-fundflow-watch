@@ -100,7 +100,7 @@ Read these before you rely on a result.
 * **CCTP.** The tool reads the burn on Solana. It does not yet match the matching mint on the destination chain. `finality-asked` is what the burn requested. It is not how the transfer settled: Circle can settle a burn that asked for fast finality at full finality. With `--iris`, `finality-executed` shows what Circle's attestation says.
 * **Realms.** It decodes System transfers, SPL Token and Token-2022 transfers, approvals and account closes, and changes of upgrade, mint and stake authority. Every other instruction is printed as "not read".
 * **Incident replays.** Every rule in this repository was written after these incidents. A replay shows what the rules would see today. It does not show what anyone could have known at the time.
-* **check program.** It reads at most 14 accounts and transactions per address. A path deeper than that is marked `unproven=yes`. A DAO counts only on the governance programs listed in `src/commands/program.ts`. A grade describes who can take control. It is not a security audit.
+* **check program.** It reads at most 38 accounts, signature pages and transactions per address, paging back to an authority's first use. A path deeper than that is marked `unproven=yes`, and a `SEARCH` line says how far it looked. A DAO counts only on the governance programs listed in `src/commands/program.ts`. A grade describes who can take control. It is not a security audit.
 * **check multisig.** It reads the settings as they are now, not their history.
 
 ## Where it comes from
