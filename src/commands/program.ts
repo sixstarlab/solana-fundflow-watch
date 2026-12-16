@@ -46,6 +46,10 @@ const DISCOVERY_READS = 1 + LIMITS.transactions + 1;
 export const WORST_CASE_READS = 3 + DISCOVERY_READS + (1 + DISCOVERY_READS);
 
 const LOADER = PROGRAMS.loaderV3;
+/** Loaders whose programs cannot be upgraded at all: no upgrade instruction exists for them. */
+const FIXED_LOADERS: readonly string[] = ['BPFLoader1111111111111111111111111111111111', 'BPFLoader2111111111111111111111111111111111'];
+/** Built-in programs: only a validator software upgrade, adopted by the network, changes them. */
+const NATIVE_LOADER = 'NativeLoader1111111111111111111111111111111';
 const SQUADS_V3_MS_DISC = createHash('sha256').update('account:Ms').digest().subarray(0, 8);
 const GOVERNANCE_V2_TYPES: readonly number[] = [18, 19, 20, 21];
 const SQUADS_V3_MAX_INDEX = 4;
@@ -144,7 +148,7 @@ export function parseGovernanceTimes(b: Uint8Array): { readonly holdUpSeconds: n
 }
 
 export interface PathRow {
-  readonly role: 'upgrade-authority' | 'multisig' | 'config-authority' | 'member' | 'wallet' | 'governance';
+  readonly role: 'upgrade-authority' | 'multisig' | 'config-authority' | 'member' | 'wallet' | 'governance' | 'program' | 'account';
   readonly address: string | null;
   readonly path: ControlPath;
 }
@@ -249,12 +253,18 @@ async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, row
 
 export interface ProgramAnswer {
   readonly address: string;
-  readonly inputKind: 'program' | 'multisig' | 'wallet' | 'pda';
+  readonly inputKind: 'program' | 'multisig' | 'wallet' | 'pda' | 'account';
   readonly programData: string | null;
   readonly upgradeAuthority: string | null;
   readonly rows: readonly PathRow[];
   readonly root: ControlPath;
+  /** Why the grade is what it is, when the plain grade reason would not say it (see reasonOf). */
+  readonly note?: ReasonNote;
 }
+
+/** native: a built-in program. other_loader: a program on a loader this check does not read. data_account: an account
+ * of another program that is on the curve, so it looks like a wallet key but its data is the owning program's. */
+export type ReasonNote = 'native' | 'other_loader' | 'data_account';
 
 /** The control path of one address. Null when the account does not exist; throws when a read fails. */
 export async function readControl(rpc: Rpc, address: string): Promise<ProgramAnswer | null> {
@@ -284,11 +294,29 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
     }
     return { address, inputKind: 'program', programData: pd, upgradeAuthority: auth, rows, root };
   }
+  if (acct.executable) {
+    // Never graded from its address: a program's address says nothing about who can change it.
+    if (FIXED_LOADERS.includes(acct.owner) || acct.owner === NATIVE_LOADER) {
+      const root: ControlPath = { kind: 'immutable' };
+      rows.push({ role: 'upgrade-authority', address: null, path: root });
+      return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, ...(acct.owner === NATIVE_LOADER ? { note: 'native' as const } : {}) };
+    }
+    const root: ControlPath = { kind: 'unknown' };
+    rows.push({ role: 'program', address, path: root });
+    return { address, inputKind: 'program', programData: null, upgradeAuthority: null, rows, root, note: 'other_loader' };
+  }
   if (acct.owner === PROGRAMS.squadsV4 && parseMultisig(acct.bytes) !== null) {
     const root = await resolveMultisig(rpc, address, acct, rows, true);
     return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root };
   }
   const plain = classifyAuthorityAddress(address);
+  if (plain.kind === 'one_key' && acct.owner !== ZERO_KEY) {
+    // On the curve, but owned by another program (a token mint, a token account): its key, if anyone holds it, does not
+    // control the account's data. Not a wallet, so not judged.
+    const root: ControlPath = { kind: 'unknown' };
+    rows.push({ role: 'account', address, path: root });
+    return { address, inputKind: 'account', programData: null, upgradeAuthority: null, rows, root, note: 'data_account' };
+  }
   const at = rows.length;
   const root = plain.kind === 'pda_other' && acct.owner === ZERO_KEY ? await resolvePda(rpc, address, rows, true) : plain;
   rows.splice(at, 0, { role: 'wallet', address, path: root });
@@ -305,7 +333,10 @@ export function durationWords(s: number): string {
 }
 
 /** The plain reason printed with a grade. DRAFT wording: these sentences are on the words sheet. */
-export function reasonOf(grade: Grade, keys: number | null, windowSeconds: number | null, unproven: boolean): string {
+export function reasonOf(grade: Grade, keys: number | null, windowSeconds: number | null, unproven: boolean, note?: ReasonNote): string {
+  if (note === 'native') return 'Built into Solana itself: only a network-wide upgrade of the validator software can change it.';
+  if (note === 'other_loader') return 'It is a program on a loader this check does not read. Treat it as unknown.';
+  if (note === 'data_account') return 'It is a data account of another program, not a wallet or a program, so this check cannot judge it. Treat it as unknown.';
   const k = keys ?? 0;
   const wait = windowSeconds !== null && windowSeconds > 0 ? `after a wait of ${durationWords(windowSeconds)}` : 'with no waiting time';
   const base: Record<Grade, string> = {
@@ -351,7 +382,7 @@ export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc
       for (const row of r.rows) io.say(rowLine(row));
       const g = gradeOf(r.root);
       if (isWeakControl(g)) weak += 1;
-      io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven))}`);
+      io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);
     } catch (e) {
       unread += 1;
       io.say(`NOT-CHECKED ${a} ${e instanceof Error ? e.message : String(e)}`);
