@@ -14,12 +14,15 @@ import type { SolTransaction } from './tx';
  *   SA-251 WALLET_APPROVAL      an SPL Token or Token-2022 Approve / ApproveChecked whose owner is the wallet.
  *   SA-340 WALLET_OWNER_CHANGE  a System Assign of the wallet to another program, or a token account of the wallet handed to
  *                               another owner (SetAuthority AccountOwner).
+ *   SA-617 WALLET_STAKE_AUTHORITY_CHANGE  a stake account's staker or withdrawer authority moved from the wallet to another
+ *                               address (stake Authorize / AuthorizeChecked, in either account order the program accepts).
+ *                               The Step Finance treasury takeover (2026-01-31) was this shape; the withdraw came 45 hours later.
  * A transaction without balances in the expected shape answers no SA-210 (it could not be read; it is not a theft).
  */
 
 export interface WalletEvent {
-  readonly alertId: 'SA-210' | 'SA-251' | 'SA-340';
-  readonly kind: 'WALLET_OUTFLOW' | 'WALLET_APPROVAL' | 'WALLET_OWNER_CHANGE';
+  readonly alertId: 'SA-210' | 'SA-251' | 'SA-340' | 'SA-617';
+  readonly kind: 'WALLET_OUTFLOW' | 'WALLET_APPROVAL' | 'WALLET_OWNER_CHANGE' | 'WALLET_STAKE_AUTHORITY_CHANGE';
   readonly key: string;
   readonly signature: string;
   readonly fields: Readonly<Record<string, string>>;
@@ -100,9 +103,18 @@ export function ownerChangesOf(wallet: string, tx: SolTransaction): WalletEvent[
   return out;
 }
 
+export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction): WalletEvent[] {
+  const out: WalletEvent[] = [];
+  eachDecoded(tx, (d, index) => {
+    if (d.kind !== 'StakeAuthorize' || d.currentAuthority !== wallet || d.newAuthority === wallet) return;
+    out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority } });
+  });
+  return out;
+}
+
 /** Every wallet rule for one wallet and one transaction, in the order above. */
 export function walletEvents(wallet: string, tx: SolTransaction): WalletEvent[] {
-  return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx)];
+  return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx)];
 }
 
 /** The CCTP burns in `tx` made BY `wallet`: where its funds were sent off Solana, read from the burn. */
