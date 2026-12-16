@@ -68,7 +68,7 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
     res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   } catch (e) {
     // The node is named by the flag that gave it, never by its URL: a node URL can carry a key.
-    throw new RpcError(scrub(`${method} could not reach the node given with --rpc (${e instanceof Error ? e.message : 'the request threw'}). Check the URL and the network.`));
+    throw new RpcError(scrub(`${method} could not reach the node given with --rpc: ${e instanceof Error ? e.message : 'the request threw'}. Check the URL and the network.`));
   }
   const retryAfter = res.headers?.get('retry-after');
   let body: unknown;
