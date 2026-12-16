@@ -2,7 +2,8 @@
 # Copyright 2026 SixStar Lab
 #
 # Publishes to npm when a release is published on GitHub, with a provenance statement that links the
-# package to this repository and commit. It reads one secret, NPM_TOKEN, stored by the maintainer.
+# package to this repository and commit. It uses npm trusted publishing (OIDC), so no npm token is stored:
+# npm accepts the publish only from this repository and this workflow file, as set on the package's npm settings.
 name: publish
 on:
   release:
@@ -17,10 +18,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm ci --no-audit --no-fund
       - run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm --version
+      - run: npm publish --access public
