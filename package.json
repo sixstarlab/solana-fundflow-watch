@@ -1,10 +1,27 @@
 {
   "name": "solana-fundflow-watch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only Solana fund-flow checks: CCTP burn replay, Realms proposal reader, Squads council check and incident replays.",
   "license": "Apache-2.0",
   "author": "SixStar Lab",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sixstarlab/solana-fundflow-watch.git"
+  },
+  "homepage": "https://github.com/sixstarlab/solana-fundflow-watch#readme",
+  "bugs": {
+    "url": "https://github.com/sixstarlab/solana-fundflow-watch/issues"
+  },
+  "keywords": [
+    "solana",
+    "cctp",
+    "security",
+    "monitoring",
+    "multisig",
+    "squads",
+    "realms",
+    "read-only"
+  ],
   "type": "commonjs",
   "bin": {
     "solana-fundflow-watch": "dist/cli.js"
@@ -23,7 +40,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "check": "tsc -p tsconfig.json --noEmit && vitest run"
+    "check": "tsc -p tsconfig.json --noEmit && vitest run",
+    "prepublishOnly": "npm run build && npm test"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
