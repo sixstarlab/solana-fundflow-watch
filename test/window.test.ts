@@ -89,3 +89,49 @@ describe('replay window', () => {
     expect(w).toMatchObject({ slug: 'window', kind: 'program-control', program: PROGRAM, maxPagesPerAddress: 5, adminAccounts: [], extraAddresses: [ALSO, AUTH], multisigs: [], councilKeys: [], mints: [] });
   });
 });
+
+describe('replay window, a stranger can tell what it is doing', () => {
+  const NEW_AUTH = key('window-new-authority');
+  const LATER = Date.parse('2026-06-24T10:00:00Z') / 1000;
+  const BUSY = key('window-busy-extra');
+  const run2 = async (authority: string, lists: Record<string, { signature: string; slot: number; blockTime: number; err: null }[]>, txs: Record<string, Record<string, unknown>>, argv: string[]) => {
+    const rpc = fakeRpc({
+      getAccountInfo: ([a]) => {
+        if (a === PROGRAM) return accountInfo(LOADER, programAccount(PD));
+        if (a === PD) return accountInfo(LOADER, programDataAccount(authority));
+        return { context: { slot: 1 }, value: null };
+      },
+      getSignaturesForAddress: ([a, o]) => {
+        const all = lists[a as string] ?? [];
+        const opt = (o ?? {}) as { limit?: number; before?: string };
+        const from = opt.before === undefined ? 0 : all.findIndex((r) => r.signature === opt.before) + 1;
+        return all.slice(from, from + (opt.limit ?? 1000));
+      },
+      getTransaction: ([s]) => txs[s as string] ?? null,
+      getProgramAccounts: () => [],
+    });
+    const out: string[] = [];
+    const code = await run(argv, { say: (l) => out.push(l), fetch: async () => { throw new Error('no fetch'); }, stdinLine: async () => '', makeRpc: () => rpc });
+    return { code, out };
+  };
+
+  it('says so when the current upgrade authority has no history before the window ends', async () => {
+    const s = sig('w-new-auth');
+    const { code, out } = await run2(NEW_AUTH, { [NEW_AUTH]: [{ signature: s, slot: 99, blockTime: LATER, err: null }] }, { [s]: txJson({ slot: 99, blockTime: LATER, signer: NEW_AUTH, instructions: [] }) }, base);
+    expect(code).toBe(0);
+    expect(out).toContain(`HISTORY-AFTER-WINDOW upgrade-authority-NOW ${NEW_AUTH} first-seen=2026-06-24T10:00:00Z: this address has no history in the window. If another address held this role then, name it with --also.`);
+  });
+
+  it('prints a PROGRESS line for every full page of signatures and every 100 transactions read', async () => {
+    const rows = Array.from({ length: 2500 }, (_, i) => ({ signature: sig(`busy-${i}`), slot: 5000 - i, blockTime: T + 3000 - i, err: null }));
+    const txs: Record<string, Record<string, unknown>> = {};
+    for (const r of rows) txs[r.signature] = txJson({ slot: r.slot, blockTime: r.blockTime, signer: key('someone'), instructions: [] });
+    const { out } = await run2(AUTH, { [BUSY]: rows }, txs, [...base, '--also', BUSY]);
+    const progress = out.filter((l) => l.startsWith('PROGRESS '));
+    expect(progress).toContain(`PROGRESS signatures extra ${BUSY} page=1 in-window=1000 oldest-seen=${new Date((T + 3000 - 999) * 1000).toISOString().replace('.000Z', 'Z')}`);
+    expect(progress.some((l) => l.startsWith(`PROGRESS signatures extra ${BUSY} page=2 in-window=2000 `))).toBe(true);
+    expect(progress).toContain('PROGRESS transactions read=100 of 2500');
+    expect(progress).toContain('PROGRESS transactions read=2500 of 2500');
+    expect(out.some((l) => l.startsWith('HISTORY-AFTER-WINDOW'))).toBe(false);
+  });
+});
