@@ -81,6 +81,10 @@ Every line starts with a word that says what it is (`BURN`, `TOTAL`, `PTX`, `MOV
 
 Long runs print a `PROGRESS` line for each page of signatures and every 100 transactions, so a slow run is never mistaken for a hang.
 
+A real run of that window, 10 minutes around the takeover, recorded as it happened (how it was made: `docs/recording/README.md`):
+
+![replay window over the Drift takeover, ending in two SA-596 alerts at 16:05:18 and 16:05:19 UTC](docs/recording/drift-window.svg)
+
 Public nodes limit what they answer. Some refuse `getProgramAccounts`, and some do not keep old history. The tool says so instead of guessing:
 
 * A time window prints `complete`, `ENDED` (history ran out first), `EMPTY` or `PARTIAL` (stopped at a cap). Only `complete` means every transaction in the window was read.
