@@ -146,3 +146,10 @@ A fifteenth set was signed 2026-12-16 at 19:00:11 UTC, for a real recording of t
 | TO-3387 | The README's lines that show the recording | `README.md` |
 | TO-3388 | How the recording was made | `docs/recording/README.md` |
 | TO-3389 | The recording | `docs/recording/drift-window.svg`, `docs/recording/drift-window.cast` |
+
+A sixteenth set was signed 2026-12-16 at 19:19:59 UTC, for version 0.1.3.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3390 | Version 0.1.3 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3391 | The v0.1.3 release notes | GitHub release `v0.1.3` |
