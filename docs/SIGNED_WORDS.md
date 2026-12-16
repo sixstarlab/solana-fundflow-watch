@@ -103,3 +103,13 @@ A tenth set was signed 2026-12-16 at 12:15:47 UTC, for the security policy, the 
 | TO-3306 | The contributing guide | `CONTRIBUTING.md` |
 | TO-3307 | The issue templates | `.github/ISSUE_TEMPLATE/` |
 | TO-3308 | The v0.1.0 release notes | GitHub release `v0.1.0` |
+
+An eleventh set was signed 2026-12-16 at 12:52:02 UTC, after a stranger's run of the README: `replay window` now says when today's authority has no history in the window, long runs print progress, and the README's Drift window example names the addresses that held control then. TO-3315 replaces only the Drift window line of TO-3302; TO-3302 stays listed above.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3312 | The `HISTORY-AFTER-WINDOW` line | `src/commands/drift.ts` |
+| TO-3313 | The `PROGRESS signatures` lines | `src/commands/drift.ts`, `src/commands/incident.ts`, `src/commands/cctp.ts` |
+| TO-3314 | The `PROGRESS transactions` lines | `src/commands/drift.ts`, `src/commands/incident.ts`, `src/commands/cctp.ts` |
+| TO-3315 | The README's Drift `replay window` Use line with `--also` | `README.md` |
+| TO-3316 | The README's paragraphs on `--also` and `PROGRESS` | `README.md` |
