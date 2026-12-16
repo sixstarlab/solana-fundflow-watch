@@ -131,3 +131,10 @@ A thirteenth set was signed 2026-12-16 at 15:49:18 UTC, for the npm package.
 | TO-3372 | The npm package page: keywords, homepage and version 0.1.1 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3373 | The README's `npx` line, added once the package is live on npm | `README.md` |
 | TO-3374 | The v0.1.1 release notes | GitHub release `v0.1.1` |
+
+A fourteenth set was signed 2026-12-16 at 16:57:15 UTC, for version 0.1.2, which carries the stake authority fix to npm and the Action tag. TO-3373 (the README's `npx` line) is applied from this version on, now that the package is live.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3375 | Version 0.1.2 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3376 | The v0.1.2 release notes | GitHub release `v0.1.2` |
