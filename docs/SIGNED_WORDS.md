@@ -89,3 +89,17 @@ A ninth set was signed 2026-12-16 at 12:06:58 UTC, when `check program` began to
 | TO-3297 | The reason for a native program | `src/commands/program.ts` (`reasonOf`) |
 | TO-3298 | The reason for a program on a loader the check does not read | `src/commands/program.ts` (`reasonOf`) |
 | TO-3299 | The reason for an account on the curve that another program owns | `src/commands/program.ts` (`reasonOf`) |
+
+A tenth set was signed 2026-12-16 at 12:15:47 UTC, for the security policy, the contributing guide, the issue templates, the v0.1.0 release and two README fixes. Each README id replaces only the matching lines of TO-3111 and the fourth set; those ids stay listed above and are never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3300 | The `SEARCH` line | `src/commands/program.ts` |
+| TO-3301 | The README's `check program` limit line | `README.md` |
+| TO-3302 | The README's Use lines with real values in place of placeholders | `README.md` |
+| TO-3303 | The README's Action `uses` line, pinned to `v0.1.0` | `README.md` |
+| TO-3304 | The line for a node that cannot be reached | `src/rpc.ts` |
+| TO-3305 | The security policy | `SECURITY.md` |
+| TO-3306 | The contributing guide | `CONTRIBUTING.md` |
+| TO-3307 | The issue templates | `.github/ISSUE_TEMPLATE/` |
+| TO-3308 | The v0.1.0 release notes | GitHub release `v0.1.0` |

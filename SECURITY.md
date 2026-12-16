@@ -4,7 +4,7 @@ This tool only reads public chain data. It sends no transactions and holds no ke
 
 ## Reporting a flaw
 
-Please report a security flaw privately, not in a public issue. Use **Report a vulnerability** on this repository's Security tab. That opens a private report that only the maintainers can see.
+Please report a security flaw privately, not in a public issue. Use **Report a vulnerability** on this repository's Security tab. That opens a private report that only you and the maintainers can see.
 
 A flaw here includes a check that reports a weak program, multisig or council as healthy, an output line that prints a node URL or key, and anything that makes the tool send a transaction.
 
