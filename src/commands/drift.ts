@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { base58Encode } from '../base58';
 import { PROGRAMS, type SquadsMultisigConfig, lookupTableAddresses, squadsLookupTables, squadsMultisigConfig } from '../decode';
-import { MAX_TX_VERSION, type Rpc, accountBytes, iso, windowOf } from '../rpc';
+import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, RULES_BASE, type SolEvent, evaluateSolana, weakCouncilReasons } from '../rules';
 import { type SolTransaction, TxReadError, readTransaction } from '../tx';
 import { fieldWords } from './incident';
@@ -40,6 +40,7 @@ export interface DriftIo {
 }
 
 export const MAX_DISCOVERY_ROUNDS = 4;
+export { PROGRESS_EVERY };
 const SQUADS_V3 = 'SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu';
 const sha8 = (s: string): Buffer => createHash('sha256').update(s).digest().subarray(0, 8);
 export const MULTISIG_DISCRIMINATOR = sha8('account:Multisig');
@@ -138,8 +139,10 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
   const failed = new Set<string>();
   const txs = new Map<string, SolTransaction>();
   const listed = async (address: string, label: string) => {
-    const r = await windowOf(rpc, address, from, to, cfg.maxPagesPerAddress);
+    const r = await windowOf(rpc, address, from, to, cfg.maxPagesPerAddress, undefined, (page, n, oldest) => say(`PROGRESS signatures ${label} ${address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
     say(`COVERAGE ${label} ${address} signatures=${r.rows.length} pages=${r.pages} oldest-seen=${iso(r.oldestSeen)} ${r.status}`);
+    // Its whole history is after the window: today's holder of the role did not hold it then.
+    if (r.status === 'ENDED' && r.oldestSeen !== null && r.oldestSeen > to) say(`HISTORY-AFTER-WINDOW ${label} ${address} first-seen=${iso(r.oldestSeen)}: this address has no history in the window. If another address held this role then, name it with --also.`);
     for (const row of r.rows) {
       if (row.blockTime !== null) times.set(row.signature, row.blockTime);
       if (row.failed) failed.add(row.signature);
@@ -147,7 +150,11 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     return r.rows;
   };
   const fetchAll = async (rows: readonly { signature: string; slot: number; failed: boolean }[], into: Map<string, SolTransaction> = txs) => {
+    let seen = 0;
     for (const row of rows) {
+      // Printed once the previous rows are done, so the count is what has been read.
+      if (seen > 0 && seen % PROGRESS_EVERY === 0) say(`PROGRESS transactions read=${seen} of ${rows.length}`);
+      seen += 1;
       if (txs.has(row.signature) || into.has(row.signature)) continue;
       if (row.failed) {
         into.set(row.signature, { signature: row.signature, slot: row.slot, success: false, instructions: [] });
@@ -165,6 +172,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
         say(`MISSING ${row.signature} (${e.message})`);
       }
     }
+    if (rows.length >= PROGRESS_EVERY) say(`PROGRESS transactions read=${rows.length} of ${rows.length}`);
   };
 
   const admins: [string, string][] = [];

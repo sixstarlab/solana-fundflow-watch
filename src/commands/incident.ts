@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 import { burnLine } from '../cctp';
-import { MAX_TX_VERSION, type Rpc, accountBytes, iso, windowOf } from '../rpc';
+import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, type SolWatched, evaluateSolana } from '../rules';
 import { decodeProposal } from '../realms/layout';
 import { base58Encode } from '../base58';
@@ -106,7 +106,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
     for (const s of inc.signatures) sigs.set(s.sig, s.label);
     say(`READ ${inc.id} listed txs=${sigs.size} complete`);
     for (const win of inc.windows) {
-      const r = await windowOf(rpc, win.address, Date.parse(win.from) / 1000, Date.parse(win.to) / 1000, 200);
+      const r = await windowOf(rpc, win.address, Date.parse(win.from) / 1000, Date.parse(win.to) / 1000, 200, undefined, (page, n, oldest) => say(`PROGRESS ${inc.id} signatures ${win.address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
       const rows = [...r.rows].reverse();
       const capped = rows.length > io.maxTx;
       for (const row of rows.slice(0, io.maxTx)) if (!sigs.has(row.signature)) sigs.set(row.signature, win.address);
@@ -114,7 +114,10 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
     }
     const alerts: Alert[] = [];
     let attackS: number | null = null;
+    let seen = 0;
     for (const [sig, label] of sigs) {
+      if (seen > 0 && seen % PROGRESS_EVERY === 0) say(`PROGRESS ${inc.id} transactions read=${seen} of ${sigs.size}`);
+      seen += 1;
       const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }]);
       if (!raw) {
         say(`SKIP ${inc.id} sig=${sig} not found`);

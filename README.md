@@ -48,7 +48,7 @@ node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs 3i
 node dist/cli.js realms proposal 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident wormhole --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident all --rpc <your-rpc-url>
-node dist/cli.js replay window --program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
+node dist/cli.js replay window --program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --also H7PiGqqUaanBovwKgEtreJbKmQe6dbq6VTrw6guy7ZgL,2LW6PSEjp81xSEttWwXDB6Etb1eKdhYPbFEojYbyhx88 --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
 node dist/cli.js check multisig 2LW6PSEjp81xSEttWwXDB6Etb1eKdhYPbFEojYbyhx88 --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js check program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
@@ -57,6 +57,10 @@ node dist/cli.js --help
 Single checks (`--recent`, `realms proposal`, `check multisig`, `check program`, and small incidents like `wormhole`) work on the free public Solana node. Historical `--from`/`--to` windows and `replay incident all` make many calls and hit rate limits on the public node, so pass your own RPC URL and add `--state <file>` for long windows.
 
 Every line starts with a word that says what it is (`BURN`, `TOTAL`, `PTX`, `MOVE`, `ALERT`, `MULTISIG`, `PATH`, `CONTROL` and so on), so the output is easy to filter.
+
+`replay window` finds who controls the program today. Drift's upgrade authority today was first used on 24 June 2026, after the attack, so the example names the Drift admin key and the council multisig with `--also`, as `docs/results/window-drift-also.txt` does. Without them the window prints no alerts, and the tool prints a `HISTORY-AFTER-WINDOW` line to say that today's authority has no history that far back.
+
+Long runs print a `PROGRESS` line for each page of signatures and every 100 transactions, so a slow run is never mistaken for a hang.
 
 Public nodes limit what they answer. Some refuse `getProgramAccounts`, and some do not keep old history. The tool says so instead of guessing:
 

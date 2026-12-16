@@ -2,7 +2,7 @@
 // Copyright 2026 SixStar Lab
 import { base58Decode } from '../base58';
 import { type Burn, SOLANA_DOMAIN, TMM_V1, TMM_V2, burnLine, burnsIn, usdc } from '../cctp';
-import { type FetchLike, MAX_TX_VERSION, type Rpc, iso, windowOf } from '../rpc';
+import { type FetchLike, MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, iso, windowOf } from '../rpc';
 import { TxReadError, readTransaction } from '../tx';
 
 /**
@@ -255,7 +255,8 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     };
     try {
       for (const program of [TMM_V1, TMM_V2]) {
-        const w = await windowOf(rpc, program, fromS, toS, 100000, before);
+        const tag = program === TMM_V1 ? 'v1' : 'v2';
+        const w = await windowOf(rpc, program, fromS, toS, 100000, before, (page, n, oldest) => say(`PROGRESS signatures ${tag} ${program} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
         const ok = w.rows.filter((r) => !r.failed);
         say(`COVERAGE ${program === TMM_V1 ? 'v1' : 'v2'} ${program} pages=${w.pages} in-window=${ok.length} ${w.status}`);
         for (const r of [...ok].reverse()) {
@@ -265,6 +266,7 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
           done.add(r.signature);
           read += 1;
           if (read % STATE_EVERY === 0) save();
+          if (read % PROGRESS_EVERY === 0) say(`PROGRESS transactions read=${read} burns-all=${all}`);
         }
       }
     } catch (e) {

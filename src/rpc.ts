@@ -40,6 +40,8 @@ export const RATE_LIMIT_TRIES = 8;
  * number skips real transactions; every getTransaction and getBlock passes this one value.
  */
 export const MAX_TX_VERSION = 1;
+/** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */
+export const PROGRESS_EVERY = 100;
 
 const limited = (e: RpcError, retryAfter: string | null | undefined): RpcError => {
   e.rateLimited = true;
@@ -135,7 +137,7 @@ export interface SigRow {
  * (the listing reached a signature older than the window), ENDED (it ran out first), EMPTY (no signature at all), or
  * PARTIAL (stopped at `maxPages`). An ENDED or EMPTY window is never read as a clean one.
  */
-export async function windowOf(rpc: Rpc, address: string, fromS: number, toS: number, maxPages: number, before?: string): Promise<{ rows: SigRow[]; pages: number; status: 'complete' | 'ENDED' | 'EMPTY' | 'PARTIAL'; oldestSeen: number | null }> {
+export async function windowOf(rpc: Rpc, address: string, fromS: number, toS: number, maxPages: number, before?: string, onPage?: (page: number, inWindow: number, oldestSeen: number | null) => void): Promise<{ rows: SigRow[]; pages: number; status: 'complete' | 'ENDED' | 'EMPTY' | 'PARTIAL'; oldestSeen: number | null }> {
   const rows: SigRow[] = [];
   let cursor = before;
   let oldestSeen: number | null = null;
@@ -151,6 +153,8 @@ export async function windowOf(rpc: Rpc, address: string, fromS: number, toS: nu
     if (typeof oldest.blockTime === 'number') oldestSeen = oldest.blockTime;
     if (typeof oldest.blockTime === 'number' && oldest.blockTime < fromS) return { rows, pages: page, status: 'complete', oldestSeen };
     if (got.length < 1000) return { rows, pages: page, status: 'ENDED', oldestSeen };
+    // A full page and more to come: say so, so a long listing is never mistaken for a hang.
+    onPage?.(page, rows.length, oldestSeen);
     cursor = String(oldest.signature);
   }
   return { rows, pages: maxPages, status: 'PARTIAL', oldestSeen };
