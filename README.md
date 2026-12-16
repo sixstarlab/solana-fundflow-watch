@@ -51,6 +51,12 @@ npm test
 
 The tests run offline. Any network use inside a test fails it.
 
+Or run it straight from npm, with no clone:
+
+```
+npx solana-fundflow-watch --help
+```
+
 ## Use
 
 ```
@@ -95,7 +101,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: sixstarlab/solana-fundflow-watch@v0.1.0
+      - uses: sixstarlab/solana-fundflow-watch@v0.1.1
         with:
           rpc-url: ${{ secrets.SOLANA_RPC_URL }}
           multisigs: <your Squads v4 multisig address>
