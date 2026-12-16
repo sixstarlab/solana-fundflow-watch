@@ -241,3 +241,58 @@ describe('check program', () => {
     expect(WORST_CASE_READS).toBe(14);
   });
 });
+
+describe('check program, accounts that are not upgradeable programs', () => {
+  const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+  const BPF1 = 'BPFLoader1111111111111111111111111111111111';
+  const BPF2 = 'BPFLoader2111111111111111111111111111111111';
+  const NATIVE = 'NativeLoader1111111111111111111111111111111';
+  const LOADER_V4 = 'LoaderV411111111111111111111111111111111111';
+  // On the curve on purpose: the defect graded an on-curve address owned by another program as one key.
+  const addr = ON_CURVE_KEYS[9]!;
+  const check = async (owner: string, executable: boolean, failOnWeak = false) => {
+    const out: string[] = [];
+    const rpc = fakeRpc({ getAccountInfo: ([a]) => (a === addr ? { context: { slot: 1 }, value: { ...accountInfo(owner, Buffer.alloc(36)).value, executable } } : { context: { slot: 1 }, value: null }) });
+    const code = await checkPrograms([addr], { rpc, say: (l) => out.push(l), ...(failOnWeak ? { failOnWeak: true } : {}) });
+    return { code, out, control: out.find((l) => l.startsWith('CONTROL ')) ?? '', calls: rpc.calls.length };
+  };
+
+  it('grades a program on the first and second BPF loaders as immutable: those loaders cannot upgrade', async () => {
+    for (const loader of [BPF1, BPF2]) {
+      const r = await check(loader, true);
+      expect(r.code).toBe(0);
+      expect(r.out[0]).toBe(`PROGRAM ${addr} kind=program programdata=none upgrade-authority=none`);
+      expect(r.out).toContain('PATH role=upgrade-authority address=none kind=immutable keys-to-take=none window=none grade=immutable unproven=no');
+      expect(r.control).toMatch(/grade=immutable keys-to-take=none window=none unproven=no reason="Nobody can change it: there is no upgrade authority\."/);
+      expect(r.calls).toBe(1);
+    }
+  });
+
+  it('grades a native program as immutable, changed only by a validator upgrade', async () => {
+    const r = await check(NATIVE, true);
+    expect(r.out[0]).toBe(`PROGRAM ${addr} kind=program programdata=none upgrade-authority=none`);
+    expect(r.control).toMatch(/grade=immutable .* reason="Built into Solana itself: only a network-wide upgrade of the validator software can change it\."/);
+  });
+
+  it('does not judge a program on a loader it does not read, and never as one key', async () => {
+    const r = await check(LOADER_V4, true, true);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`PATH role=program address=${addr} kind=unknown keys-to-take=none window=none grade=unknown unproven=no`);
+    expect(r.control).toMatch(/grade=unknown .* reason="It is a program on a loader this check does not read\. Treat it as unknown\."/);
+  });
+
+  it('does not judge an on-curve account owned by another program (a token mint), and never as one key', async () => {
+    const r = await check(TOKEN, false, true);
+    expect(r.code).toBe(1);
+    expect(r.out[0]).toBe(`PROGRAM ${addr} kind=account programdata=none upgrade-authority=none`);
+    expect(r.out).toContain(`PATH role=account address=${addr} kind=unknown keys-to-take=none window=none grade=unknown unproven=no`);
+    expect(r.control).toMatch(/grade=unknown .* reason="It is a data account of another program, not a wallet or a program, so this check cannot judge it\. Treat it as unknown\."/);
+    expect(r.control).not.toMatch(/one_key/);
+  });
+
+  it('still grades an on-curve account owned by the System program as one key (a wallet)', async () => {
+    const r = await check(ZERO, false);
+    expect(r.out[0]).toBe(`PROGRAM ${addr} kind=wallet programdata=none upgrade-authority=none`);
+    expect(r.control).toMatch(/grade=one_key_no_window /);
+  });
+});
