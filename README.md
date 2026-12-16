@@ -44,13 +44,13 @@ The tests run offline. Any network use inside a test fails it.
 node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --recent --limit 5
 node dist/cli.js replay cctp --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
 node dist/cli.js replay cctp --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-02T14:00:00Z --state drift-window.json
-node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs <signature> --iris 1
+node dist/cli.js replay cctp --rpc https://api.mainnet-beta.solana.com --sigs 3iRu6ckX7j9BCQbhqJYUxxw8PCFgAZNpALUU9WbytUVNXwHDsZ6qkqMKcThBcEiAT2tdu4Sa7PYYTz5QTPtkNMXS --iris 1
 node dist/cli.js realms proposal 6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident wormhole --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js replay incident all --rpc <your-rpc-url>
-node dist/cli.js replay window --program <program id> --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
-node dist/cli.js check multisig <multisig address> --rpc https://api.mainnet-beta.solana.com
-node dist/cli.js check program <program id> --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js replay window --program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
+node dist/cli.js check multisig 2LW6PSEjp81xSEttWwXDB6Etb1eKdhYPbFEojYbyhx88 --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
 ```
 
@@ -78,7 +78,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: sixstarlab/solana-fundflow-watch@main
+      - uses: sixstarlab/solana-fundflow-watch@v0.1.0
         with:
           rpc-url: ${{ secrets.SOLANA_RPC_URL }}
           multisigs: <your Squads v4 multisig address>

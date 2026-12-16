@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SixStar Lab
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security flaw privately
+    url: https://github.com/sixstarlab/solana-fundflow-watch/security/advisories/new
+    about: A check that reports weak control as healthy, a printed key or node URL, or anything that sends a transaction.
