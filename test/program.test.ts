@@ -95,7 +95,13 @@ describe('check program', () => {
         const acc = accounts[a as string];
         return acc ? { context: { slot: 1 }, value: { ...accountInfo(acc[0], acc[1]).value, executable: acc[2] === true } } : { context: { slot: 1 }, value: null };
       },
-      getSignaturesForAddress: ([a]) => (sigsBy[a as string] ?? []).map((s) => ({ signature: s, err: null })),
+      getSignaturesForAddress: ([a, o]) => {
+        // Lists are given newest first, as a node answers. Honours limit and before, so paging is tested as a node pages.
+        const all = sigsBy[a as string] ?? [];
+        const opt = (o ?? {}) as { limit?: number; before?: string };
+        const from = opt.before === undefined ? 0 : all.indexOf(opt.before) + 1;
+        return all.slice(from, from + (opt.limit ?? 1000)).map((s) => ({ signature: s, err: null }));
+      },
       getTransaction: ([s]) => txs[s as string] ?? null,
     });
     const code = await checkPrograms([program], { rpc, say: (l) => out.push(l), ...(failOnWeak ? { failOnWeak: true } : {}) });
@@ -294,5 +300,63 @@ describe('check program, accounts that are not upgradeable programs', () => {
     const r = await check(ZERO, false);
     expect(r.out[0]).toBe(`PROGRAM ${addr} kind=wallet programdata=none upgrade-authority=none`);
     expect(r.control).toMatch(/grade=one_key_no_window /);
+  });
+});
+
+describe('check program, busy authorities (Control Map depth)', () => {
+  const program = key('program');
+  const programData = key('programdata');
+  const ms = offKey('ms-busy');
+  const vault = v4Vault(ms, 0);
+  // n signatures on the vault, newest first; only the oldest (the vault's first use) names the multisig.
+  const busy = (n: number) => {
+    const sigs = Array.from({ length: n }, (_, i) => sig(`busy-${n - 1 - i}`));
+    const txs: Record<string, Record<string, unknown>> = {};
+    for (const s of sigs) txs[s] = txJson({ instructions: [{ program: key('token-drop'), accounts: [vault], data: Buffer.alloc(0) }] });
+    txs[sigs[n - 1]!] = txJson({ instructions: [{ program: SQUADS_V4, accounts: [ms, vault], data: Buffer.alloc(0) }] });
+    return { sigs, txs };
+  };
+  const runBusy = async (n: number) => {
+    const { sigs, txs } = busy(n);
+    const out: string[] = [];
+    const accounts: Record<string, readonly [string, Buffer, boolean?]> = {
+      [program]: [LOADER, programAccount(programData), true],
+      [programData]: [LOADER, programDataAccount(vault)],
+      [vault]: [ZERO, Buffer.alloc(0)],
+      [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 86400, members: [member(0), member(1), member(2), member(3), member(4), member(5)] })],
+    };
+    const rpc = fakeRpc({
+      getAccountInfo: ([a]) => {
+        const acc = accounts[a as string];
+        return acc ? { context: { slot: 1 }, value: { ...accountInfo(acc[0], acc[1]).value, executable: acc[2] === true } } : { context: { slot: 1 }, value: null };
+      },
+      getSignaturesForAddress: ([a, o]) => {
+        const all = a === vault ? sigs : [];
+        const opt = (o ?? {}) as { limit?: number; before?: string };
+        const from = opt.before === undefined ? 0 : all.indexOf(opt.before) + 1;
+        return all.slice(from, from + (opt.limit ?? 1000)).map((s) => ({ signature: s, err: null }));
+      },
+      getTransaction: ([s]) => txs[s as string] ?? null,
+    });
+    await checkPrograms([program], { rpc, say: (l) => out.push(l) });
+    return { out, control: out.find((l) => l.startsWith('CONTROL '))!, calls: rpc.calls.length };
+  };
+
+  it('reaches the first use of a vault with 25 signatures and finds its multisig', async () => {
+    const r = await runBusy(25);
+    expect(r.control).toMatch(/grade=council_with_window keys-to-take=4 window=86400s unproven=no/);
+  });
+
+  it('pages back past 1,000 signatures to the first use', async () => {
+    const r = await runBusy(1500);
+    expect(r.control).toMatch(/grade=council_with_window keys-to-take=4 window=86400s unproven=no/);
+    expect(r.calls).toBeLessThanOrEqual(WORST_CASE_READS);
+  });
+
+  it('says how far it searched when it could not prove the controller', async () => {
+    const r = await runBusy(12000);
+    expect(r.control).toMatch(/grade=pda_other /);
+    expect(r.out).toContain(`SEARCH address=${vault} signatures=10000 complete=no transactions=6 found=none`);
+    expect(r.calls).toBeLessThanOrEqual(WORST_CASE_READS);
   });
 });
