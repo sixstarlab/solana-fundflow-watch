@@ -114,3 +114,13 @@ describe('rate limits', () => {
     expect(n).toBe(3);
   });
 });
+
+describe('a node that cannot be reached', () => {
+  it('says it could not reach the node given with --rpc, and never prints the URL', async () => {
+    const down: FetchLike = async () => {
+      throw new TypeError('fetch failed');
+    };
+    await expect(post('https://example-node.invalid/secret-key', down, 'getAccountInfo', [])).rejects.toThrow(/^getAccountInfo could not reach the node given with --rpc \(fetch failed\)\. Check the URL and the network\.$/);
+    await expect(post('https://example-node.invalid/secret-key', down, 'getAccountInfo', [])).rejects.not.toThrow(/example-node|secret-key/);
+  });
+});
