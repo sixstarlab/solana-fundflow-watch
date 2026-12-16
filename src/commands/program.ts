@@ -340,6 +340,17 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
     const root = await resolveMultisig(rpc, address, acct, rows, true, searches);
     return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root, searches };
   }
+  if (acct.owner === SQUADS_V3_PROGRAM) {
+    // A Squads v3 multisig typed in directly, graded as resolvePda's v3 branch grades one reached through a program:
+    // its threshold of all members, no time lock and no config authority (v3 has neither).
+    const v3 = parseSquadsV3Ms(acct.bytes);
+    if (v3 !== null) {
+      const root: ControlPath = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
+      rows.push({ role: 'multisig', address, path: root });
+      for (const m of v3.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m) });
+      return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root, searches };
+    }
+  }
   const plain = classifyAuthorityAddress(address);
   if (plain.kind === 'one_key' && acct.owner !== ZERO_KEY) {
     // On the curve, but owned by another program (a token mint, a token account): its key, if anyone holds it, does not
