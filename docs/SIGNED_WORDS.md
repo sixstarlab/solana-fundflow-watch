@@ -138,3 +138,11 @@ A fourteenth set was signed 2026-12-16 at 16:57:15 UTC, for version 0.1.2, which
 |---|---|---|
 | TO-3375 | Version 0.1.2 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3376 | The v0.1.2 release notes | GitHub release `v0.1.2` |
+
+A fifteenth set was signed 2026-12-16 at 19:00:11 UTC, for a real recording of the Drift takeover window in the README.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3387 | The README's lines that show the recording | `README.md` |
+| TO-3388 | How the recording was made | `docs/recording/README.md` |
+| TO-3389 | The recording | `docs/recording/drift-window.svg`, `docs/recording/drift-window.cast` |
