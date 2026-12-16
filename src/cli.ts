@@ -130,6 +130,11 @@ function num(opts: Parsed['opts'], key: string, fallback: number, max: number): 
   return Number(v);
 }
 
+/** Names the first value that is not an address, cut to 20 characters, so a typo is not mistaken for a wrong count. */
+function requireKeys(what: string, values: string[]): void {
+  for (const v of values) if (!isKey(v)) throw new UsageError(`${what}: ${JSON.stringify(String(v).slice(0, 20))} is not a Solana address`);
+}
+
 export function cctpArgs(opts: Parsed['opts']): CctpArgs {
   const sigsRaw = opts.get('sigs');
   const sigs = typeof sigsRaw === 'string' ? sigsRaw.split(',').filter((s) => s !== '') : [];
@@ -262,14 +267,17 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return 0;
     }
     if (cmd === 'realms proposal') {
-      if (rest.length !== 1 || !isKey(rest[0])) throw new UsageError('realms proposal takes one proposal address');
+      if (rest.length !== 1) throw new UsageError('realms proposal takes one proposal address');
+      requireKeys('realms proposal', rest);
       return (await realmsProposal(rest[0]!, { rpc, say })) ? 0 : 1;
     }
     if (cmd === 'check program') {
-      if (rest.length === 0 || rest.length > 20 || !rest.every(isKey)) throw new UsageError('check program takes 1 to 20 addresses');
+      if (rest.length === 0 || rest.length > 20) throw new UsageError('check program takes 1 to 20 addresses');
+      requireKeys('check program', rest);
       return await checkPrograms(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}) });
     }
-    if (rest.length === 0 || rest.length > 50 || !rest.every(isKey)) throw new UsageError('check multisig takes 1 to 50 multisig addresses');
+    if (rest.length === 0 || rest.length > 50) throw new UsageError('check multisig takes 1 to 50 multisig addresses');
+    requireKeys('check multisig', rest);
     return await checkMultisigs(rest, { rpc, say });
   } catch (e) {
     if (e instanceof UsageError || e instanceof PackError || (e instanceof Error && e.name === 'RpcError')) {
