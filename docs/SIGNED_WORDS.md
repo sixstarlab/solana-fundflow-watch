@@ -81,3 +81,11 @@ An eighth set was signed 2026-12-14 at 07:57:31 UTC, when the Drift CCTP window 
 | Ids | What | Where |
 |---|---|---|
 | TO-3286 | The recorded results page with the Drift CCTP window and BonkDAO BIP-76 runs, replacing TO-3285 | `docs/results/README.md` |
+
+A ninth set was signed 2026-12-16 at 12:06:58 UTC, when `check program` began to judge programs that cannot be upgraded, and accounts owned by another program, by their owner. It adds three reasons to the `check program` reasons (TO-3113 to TO-3124) and changes none of them.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3297 | The reason for a native program | `src/commands/program.ts` (`reasonOf`) |
+| TO-3298 | The reason for a program on a loader the check does not read | `src/commands/program.ts` (`reasonOf`) |
+| TO-3299 | The reason for an account on the curve that another program owns | `src/commands/program.ts` (`reasonOf`) |
