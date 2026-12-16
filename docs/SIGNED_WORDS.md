@@ -113,3 +113,13 @@ An eleventh set was signed 2026-12-16 at 12:52:02 UTC, after a stranger's run of
 | TO-3314 | The `PROGRESS transactions` lines | `src/commands/drift.ts`, `src/commands/incident.ts`, `src/commands/cctp.ts` |
 | TO-3315 | The README's Drift `replay window` Use line with `--also` | `README.md` |
 | TO-3316 | The README's paragraphs on `--also` and `PROGRESS` | `README.md` |
+
+A twelfth set was signed 2026-12-16 at 15:48:38 UTC, after a second check of the repository for the grant.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3367 | The line for a value that is not an address | `src/cli.ts` (`requireKeys`) |
+| TO-3368 | The README's "Check it yourself in 5 minutes" section | `README.md` |
+| TO-3369 | The code of conduct | `CODE_OF_CONDUCT.md` |
+| TO-3370 | The pull request template | `.github/pull_request_template.md` |
+| TO-3371 | The repository's website link | GitHub repository settings (About) |
