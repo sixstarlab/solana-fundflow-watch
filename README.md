@@ -4,6 +4,19 @@ Read-only tools for following funds and control changes on Solana, from SixStar 
 
 It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
 
+## Check it yourself in 5 minutes
+
+These need Node 20 or later, and no node URL or key. They run every test offline and check the signed Drift evidence pack in this repository.
+
+```sh
+npm ci
+npm run build
+npm test
+node dist/cli.js pack verify examples/drift-pack/pack --public-key examples/drift-pack/operator-public-key.pem
+```
+
+The last command prints `VERIFY ok` when every file in the pack is unchanged and the signature matches.
+
 ## What it does
 
 | Command | What it prints |
