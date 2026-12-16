@@ -123,3 +123,11 @@ A twelfth set was signed 2026-12-16 at 15:48:38 UTC, after a second check of the
 | TO-3369 | The code of conduct | `CODE_OF_CONDUCT.md` |
 | TO-3370 | The pull request template | `.github/pull_request_template.md` |
 | TO-3371 | The repository's website link | GitHub repository settings (About) |
+
+A thirteenth set was signed 2026-12-16 at 15:49:18 UTC, for the npm package.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3372 | The npm package page: keywords, homepage and version 0.1.1 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3373 | The README's `npx` line, added once the package is live on npm | `README.md` |
+| TO-3374 | The v0.1.1 release notes | GitHub release `v0.1.1` |
