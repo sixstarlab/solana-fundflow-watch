@@ -307,10 +307,19 @@ function decodeSystem(ix: RawInstruction): Decoded {
   throw new SolDecodeError('UNKNOWN_INSTRUCTION', `${who} tag ${tag}`);
 }
 
+/**
+ * The Clock sysvar. The stake program takes Authorize and AuthorizeChecked in TWO account orders: when account 1 is this
+ * sysvar (the order @solana/web3.js v1 builds), the authority is account 2 and, for AuthorizeChecked, the new authority is
+ * account 3; otherwise they are accounts 1 and 2. Read from solana-program/stake program/src/processor.rs,
+ * process_authorize and process_authorize_checked, at 76fd2b91, on 2026-12-16.
+ */
+const CLOCK_SYSVAR = 'SysvarC1ock11111111111111111111111111111111';
+
 function decodeStake(ix: RawInstruction): Decoded {
   const who = 'stake';
   const c = new Cursor(ix.data, who);
   const tag = c.u32('tag');
+  const at = ix.accounts[1] === CLOCK_SYSVAR ? 2 : 1;
   const role = (n: number): 'staker' | 'withdrawer' => {
     if (n === 0) return 'staker';
     if (n === 1) return 'withdrawer';
@@ -318,10 +327,10 @@ function decodeStake(ix: RawInstruction): Decoded {
   };
   if (tag === 1) {
     const newAuthority = c.key('new authority');
-    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, 1, who, 'authority') };
+    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority') };
   }
   if (tag === 10) {
-    return { kind: 'StakeAuthorize', checked: true, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, 1, who, 'authority'), newAuthority: account(ix, 2, who, 'new authority') };
+    return { kind: 'StakeAuthorize', checked: true, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority'), newAuthority: account(ix, at + 1, who, 'new authority') };
   }
   throw new SolDecodeError('UNKNOWN_INSTRUCTION', `${who} variant ${tag}`);
 }
