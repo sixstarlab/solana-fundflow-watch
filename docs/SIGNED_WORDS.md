@@ -223,3 +223,18 @@ A twenty-third set was signed 2026-12-17 at 18:54:08 UTC, for version 0.1.5.
 |---|---|---|
 | TO-3496 | Version 0.1.5 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3497 | The v0.1.5 release notes | GitHub release `v0.1.5` |
+
+A twenty-fourth set was signed 2026-12-17 at 20:52:49 UTC, for the `--wait-floor` option (a short waiting time counts as none when judging weak control).
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3512 | The `check multisig` usage line | `src/cli.ts` |
+| TO-3513 | The `check program` usage line | `src/cli.ts` |
+| TO-3514 | The `--wait-floor` help text | `src/cli.ts` |
+| TO-3515 | The `--wait-floor` sentence in the `check multisig` row | `README.md` |
+| TO-3516 | The `wait-floor` sentence in the Action section | `README.md` |
+| TO-3517 | The `wait-floor` input description | `action.yml` |
+| TO-3518 | The error for a `--wait-floor` value that is not a whole number | `src/cli.ts` |
+| TO-3519 | The Action's error for a `wait-floor` value that is not a whole number | `scripts/action-check.sh` |
+
+Signed with the same set, with no words of its own: the default stays 0, so nothing changes for anyone who does not set the option; the `replay` commands keep the rule as it was.
