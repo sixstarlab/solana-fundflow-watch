@@ -22,12 +22,17 @@ import type { SolTransaction } from './tx';
  *                               (signed=unproven); an instruction that merely lists the wallet raises nothing. One event per
  *                               instruction, so a staker move and a withdrawer move are two events, told apart by `role`.
  *                               The Step Finance treasury takeover (2026-01-31) was this shape; the withdraw came 45 hours later.
+ *                               signed=unproven counts only for a stake account the watch names (knownStake): anyone can
+ *                               list a program address as an extra account of an inner instruction on his own stake account.
+ *   SA-618 WALLET_STAKE_WITHDRAW  a stake Withdraw the wallet signed as withdraw authority or custodian, sending SOL to
+ *                               another address: a stake account drained with no authority change. Deactivate alone is routine
+ *                               and raises nothing.
  * A transaction without balances in the expected shape answers no SA-210 (it could not be read; it is not a theft).
  */
 
 export interface WalletEvent {
-  readonly alertId: 'SA-210' | 'SA-251' | 'SA-340' | 'SA-617';
-  readonly kind: 'WALLET_OUTFLOW' | 'WALLET_APPROVAL' | 'WALLET_OWNER_CHANGE' | 'WALLET_STAKE_AUTHORITY_CHANGE';
+  readonly alertId: 'SA-210' | 'SA-251' | 'SA-340' | 'SA-617' | 'SA-618';
+  readonly kind: 'WALLET_OUTFLOW' | 'WALLET_APPROVAL' | 'WALLET_OWNER_CHANGE' | 'WALLET_STAKE_AUTHORITY_CHANGE' | 'WALLET_STAKE_WITHDRAW';
   readonly key: string;
   readonly signature: string;
   readonly fields: Readonly<Record<string, string>>;
@@ -120,7 +125,19 @@ function signedBy(who: string, tx: SolTransaction, index: number): 'yes' | 'unpr
   return 'no';
 }
 
-export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction): WalletEvent[] {
+/** Options for the stake rules: the stake accounts the watch already knows belong to the wallet. */
+export interface StakeOptions {
+  readonly knownStake?: ReadonlySet<string>;
+}
+
+/**
+ * An "unproven" signature (a program address that may have signed through its program, or no signer list) is enough
+ * only for a stake account the watch names as the wallet's: anyone can LIST a program address as an extra account of
+ * an inner instruction on his own stake account, so for any other stake account it raises nothing.
+ */
+const enough = (signed: 'yes' | 'unproven' | 'no', stake: string, o: StakeOptions): boolean => signed === 'yes' || (signed === 'unproven' && o.knownStake?.has(stake) === true);
+
+export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction, o: StakeOptions = {}): WalletEvent[] {
   const out: WalletEvent[] = [];
   eachDecoded(tx, (d, index) => {
     if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet) return;
@@ -132,7 +149,7 @@ export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction): Wal
     } else if (tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet) {
       signed = signedBy(wallet, tx, index);
     }
-    if (signed === 'no') return;
+    if (!enough(signed, d.stakeAccount, o)) return;
     const fields: Record<string, string> = { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority, signed };
     if (via !== null) fields.via = via;
     out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields });
@@ -140,9 +157,21 @@ export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction): Wal
   return out;
 }
 
+/** SA-618: a stake Withdraw the wallet signed as withdraw authority (or custodian), sending SOL to another address. */
+export function stakeWithdrawalsOf(wallet: string, tx: SolTransaction, o: StakeOptions = {}): WalletEvent[] {
+  const out: WalletEvent[] = [];
+  eachDecoded(tx, (d, index) => {
+    if (d.kind !== 'StakeWithdraw' || d.to === wallet || (d.authority !== wallet && d.custodian !== wallet)) return;
+    const signed = signedBy(wallet, tx, index);
+    if (!enough(signed, d.stakeAccount, o)) return;
+    out.push({ alertId: 'SA-618', kind: 'WALLET_STAKE_WITHDRAW', key: `stakewd|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, stake: d.stakeAccount, to: d.to, asset: 'SOL', amount: unitsWords(d.lamports, 9), signed } });
+  });
+  return out;
+}
+
 /** Every wallet rule for one wallet and one transaction, in the order above. */
-export function walletEvents(wallet: string, tx: SolTransaction): WalletEvent[] {
-  return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx)];
+export function walletEvents(wallet: string, tx: SolTransaction, o: StakeOptions = {}): WalletEvent[] {
+  return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx, o), ...stakeWithdrawalsOf(wallet, tx, o)];
 }
 
 /** The CCTP burns in `tx` made BY `wallet`: where its funds were sent off Solana, read from the burn. */

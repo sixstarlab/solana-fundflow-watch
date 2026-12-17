@@ -5,6 +5,7 @@ exports.outflowsOf = outflowsOf;
 exports.approvalsOf = approvalsOf;
 exports.ownerChangesOf = ownerChangesOf;
 exports.stakeAuthorityChangesOf = stakeAuthorityChangesOf;
+exports.stakeWithdrawalsOf = stakeWithdrawalsOf;
 exports.walletEvents = walletEvents;
 exports.cctpBurnsBy = cctpBurnsBy;
 // SPDX-License-Identifier: Apache-2.0
@@ -108,7 +109,13 @@ function signedBy(who, tx, index) {
         return 'unproven';
     return 'no';
 }
-function stakeAuthorityChangesOf(wallet, tx) {
+/**
+ * An "unproven" signature (a program address that may have signed through its program, or no signer list) is enough
+ * only for a stake account the watch names as the wallet's: anyone can LIST a program address as an extra account of
+ * an inner instruction on his own stake account, so for any other stake account it raises nothing.
+ */
+const enough = (signed, stake, o) => signed === 'yes' || (signed === 'unproven' && o.knownStake?.has(stake) === true);
+function stakeAuthorityChangesOf(wallet, tx, o = {}) {
     const out = [];
     eachDecoded(tx, (d, index) => {
         if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet)
@@ -122,7 +129,7 @@ function stakeAuthorityChangesOf(wallet, tx) {
         else if (tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet) {
             signed = signedBy(wallet, tx, index);
         }
-        if (signed === 'no')
+        if (!enough(signed, d.stakeAccount, o))
             return;
         const fields = { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority, signed };
         if (via !== null)
@@ -131,9 +138,22 @@ function stakeAuthorityChangesOf(wallet, tx) {
     });
     return out;
 }
+/** SA-618: a stake Withdraw the wallet signed as withdraw authority (or custodian), sending SOL to another address. */
+function stakeWithdrawalsOf(wallet, tx, o = {}) {
+    const out = [];
+    eachDecoded(tx, (d, index) => {
+        if (d.kind !== 'StakeWithdraw' || d.to === wallet || (d.authority !== wallet && d.custodian !== wallet))
+            return;
+        const signed = signedBy(wallet, tx, index);
+        if (!enough(signed, d.stakeAccount, o))
+            return;
+        out.push({ alertId: 'SA-618', kind: 'WALLET_STAKE_WITHDRAW', key: `stakewd|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, stake: d.stakeAccount, to: d.to, asset: 'SOL', amount: unitsWords(d.lamports, 9), signed } });
+    });
+    return out;
+}
 /** Every wallet rule for one wallet and one transaction, in the order above. */
-function walletEvents(wallet, tx) {
-    return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx)];
+function walletEvents(wallet, tx, o = {}) {
+    return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx, o), ...stakeWithdrawalsOf(wallet, tx, o)];
 }
 /** The CCTP burns in `tx` made BY `wallet`: where its funds were sent off Solana, read from the burn. */
 function cctpBurnsBy(wallet, tx) {

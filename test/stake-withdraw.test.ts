@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { base58Encode } from '../src/base58';
 import { PROGRAMS, decodeInstruction } from '../src/decode';
 import type { SolTransaction } from '../src/tx';
+import { movesOf } from '../src/realms/moves';
 import { stakeWithdrawalsOf, walletEvents } from '../src/wallet';
 
 const k = (seed: string): string => base58Encode(createHash('sha256').update(seed).digest());
@@ -34,7 +35,7 @@ describe('stake Withdraw', () => {
 
   it('the wallet signs a Withdraw to another address: one event', () => {
     const e = stakeWithdrawalsOf(WALLET, tx([WALLET], deactivate(), withdraw([STAKE, THIEF, CLOCK, HISTORY, WALLET], 5_000_000_000n)));
-    expect(e).toEqual([{ alertId: 'SA-618', kind: 'WALLET_STAKE_WITHDRAW', key: `stakewd|${WALLET}|withdrawTestSig|1`, signature: 'withdrawTestSig', fields: { wallet: WALLET, stake: STAKE, to: THIEF, amount: '5 SOL', signed: 'yes' } }]);
+    expect(e).toEqual([{ alertId: 'SA-618', kind: 'WALLET_STAKE_WITHDRAW', key: `stakewd|${WALLET}|withdrawTestSig|1`, signature: 'withdrawTestSig', fields: { wallet: WALLET, stake: STAKE, to: THIEF, asset: 'SOL', amount: '5', signed: 'yes' } }]);
     expect(walletEvents(WALLET, tx([WALLET], withdraw([STAKE, THIEF, WALLET], 1n))).map((x) => x.kind)).toContain('WALLET_STAKE_WITHDRAW');
   });
 
@@ -43,5 +44,10 @@ describe('stake Withdraw', () => {
     expect(stakeWithdrawalsOf(WALLET, tx([WALLET], deactivate()))).toEqual([]);
     expect(stakeWithdrawalsOf(WALLET, tx([STRANGER], withdraw([STAKE, THIEF, STRANGER, WALLET], 1n)))).toEqual([]);
     expect(stakeWithdrawalsOf(WALLET, tx([STRANGER, WALLET], withdraw([STAKE, WALLET, CLOCK, HISTORY, STRANGER], 1n)))).toEqual([]);
+  });
+
+  it('a Realms proposal that withdraws from a stake account is a SOL move, not "not read"', () => {
+    const ix = { programId: PROGRAMS.stake, accounts: [{ pubkey: STAKE, isSigner: false, isWritable: true }, { pubkey: THIEF, isSigner: false, isWritable: true }, { pubkey: WALLET, isSigner: true, isWritable: false }], data: withdraw([], 7n).data };
+    expect(movesOf([ix])).toEqual({ moves: [{ kind: 'sol', from: STAKE, to: THIEF, lamports: 7n }], unread: 0 });
   });
 });

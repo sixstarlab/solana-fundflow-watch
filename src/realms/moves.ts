@@ -81,6 +81,8 @@ function controlMove(ix: InstructionRead): TreasuryMove | null {
     case 'StakeAuthorize':
       // The stake program checks the authority against every signer of the instruction, not one slot.
       return d.signerSlots.some(signs) ? { kind: 'control', what: `stake ${d.role} authority`, account: d.stakeAccount, to: d.newAuthority } : null;
+    case 'StakeWithdraw':
+      return signs(d.authority) ? { kind: 'sol', from: d.stakeAccount, to: d.to, lamports: d.lamports } : null;
     default:
       return null;
   }

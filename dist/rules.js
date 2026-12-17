@@ -79,6 +79,8 @@ function powerOf(ix) {
             return `let ${d.delegate} spend ${d.amount} base units from ${d.source}`;
         case 'StakeAuthorize':
             return `move the ${d.role} authority of the stake ${d.stakeAccount} to ${d.newAuthority}`;
+        case 'StakeWithdraw':
+            return `withdraw ${d.lamports} lamports from the stake ${d.stakeAccount} to ${d.to}`;
         default:
             return null;
     }

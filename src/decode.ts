@@ -117,6 +117,7 @@ export type Decoded =
       /** AuthorizeWithSeed (8) and AuthorizeCheckedWithSeed (11): the authority is the address made from `base`, which must sign. */
       readonly seed?: { readonly base: string; readonly address: string };
     }
+  | { readonly kind: 'StakeWithdraw'; readonly stakeAccount: string; readonly to: string; readonly authority: string; readonly custodian: string | null; readonly lamports: bigint }
   | { readonly kind: 'SquadsConfig'; readonly multisig: string; readonly configAuthority: string; readonly change: SquadsChange; readonly memo: string | null }
   | { readonly kind: 'SquadsConfigTransactionExecute'; readonly multisig: string; readonly member: string; readonly proposal: string; readonly transaction: string }
   | { readonly kind: 'SquadsConfigProposal'; readonly multisig: string; readonly transaction: string; readonly creator: string; readonly actions: readonly SquadsAction[]; readonly memo: string | null }
@@ -372,6 +373,13 @@ function decodeStake(ix: RawInstruction): Decoded {
     const base = account(ix, 1, who, 'authority base');
     const newAuthority = account(ix, ix.accounts[2] === CLOCK_SYSVAR ? 3 : 2, who, 'new authority');
     return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
+  }
+  if (tag === 4) {
+    // Withdraw: stake, destination, then the withdraw authority at 2 (or at 4 after the Clock and stake history
+    // sysvars), then an optional custodian. The program checks only those two slots (process_withdraw).
+    const lamports = c.u64('lamports');
+    const w = ix.accounts[2] === CLOCK_SYSVAR ? 4 : 2;
+    return { kind: 'StakeWithdraw', stakeAccount: account(ix, 0, who, 'stake'), to: account(ix, 1, who, 'destination'), authority: account(ix, w, who, 'withdraw authority'), custodian: ix.accounts[w + 1] ?? null, lamports };
   }
   throw new SolDecodeError('UNKNOWN_INSTRUCTION', `${who} variant ${tag}`);
 }

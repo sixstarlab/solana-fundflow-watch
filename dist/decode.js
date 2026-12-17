@@ -326,6 +326,13 @@ function decodeStake(ix) {
         const newAuthority = account(ix, ix.accounts[2] === CLOCK_SYSVAR ? 3 : 2, who, 'new authority');
         return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
     }
+    if (tag === 4) {
+        // Withdraw: stake, destination, then the withdraw authority at 2 (or at 4 after the Clock and stake history
+        // sysvars), then an optional custodian. The program checks only those two slots (process_withdraw).
+        const lamports = c.u64('lamports');
+        const w = ix.accounts[2] === CLOCK_SYSVAR ? 4 : 2;
+        return { kind: 'StakeWithdraw', stakeAccount: account(ix, 0, who, 'stake'), to: account(ix, 1, who, 'destination'), authority: account(ix, w, who, 'withdraw authority'), custodian: ix.accounts[w + 1] ?? null, lamports };
+    }
     throw new SolDecodeError('UNKNOWN_INSTRUCTION', `${who} variant ${tag}`);
 }
 const anchor = (name) => (0, node_crypto_1.createHash)('sha256').update(`global:${name}`).digest().subarray(0, 8).toString('hex');
