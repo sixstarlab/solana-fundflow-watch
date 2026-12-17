@@ -201,3 +201,18 @@ A twenty-first set was signed 2026-12-17 at 12:01:19 UTC, for a note on how the 
 |---|---|---|
 | TO-3428 | The "How this is built" section | `README.md` |
 | TO-3429 | The sentence on earlier commits | `README.md` |
+
+A twenty-second set was signed 2026-12-17 at 18:53:42 UTC, for the second outside review's stake and multisig fixes.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3488 | The multisig placeholder in the Action example | `README.md` |
+| TO-3489 | The list of program sources in "Where it comes from" | `README.md` |
+| TO-3490 | The stake handover event for a lockup (`role=custodian`, `to`, `until`) | `src/wallet.ts` |
+| TO-3491 | The proposal move "stake lockup custodian" | `src/realms/moves.ts` |
+| TO-3492 | The proposal summary line for a lockup | `src/rules.ts` |
+| TO-3493 | The `check multisig` row and help text (a config authority that is a program address) | `README.md`, `src/cli.ts` |
+| TO-3494 | Stake lockups in the Realms limit | `README.md` |
+| TO-3495 | The "Stake alerts" limit | `README.md` |
+
+Signed with the same set, with no words of its own: a change of the staker alone no longer raises the stake handover event (planning placement FUNDFLOW-SA617-WITHDRAWER-ONLY).
