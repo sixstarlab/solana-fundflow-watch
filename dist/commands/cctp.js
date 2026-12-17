@@ -163,7 +163,8 @@ async function replayCctp(a, io) {
     const printed = [];
     let badCount = 0;
     const done = new Set();
-    const take = async (sig, floor) => {
+    let cut = 0;
+    const take = async (sig, floor, cap = Infinity) => {
         let got;
         try {
             got = await getTx(rpc, sig);
@@ -186,6 +187,10 @@ async function replayCctp(a, io) {
         for (const b of burns) {
             if (b.amount < floor)
                 continue;
+            if (printed.length >= cap) {
+                cut += 1;
+                continue;
+            }
             const line = (0, cctp_1.burnLine)((0, rpc_1.iso)(got.blockTime), sig, b);
             say(line);
             printed.push({ ...b, sig, line });
@@ -200,10 +205,10 @@ async function replayCctp(a, io) {
         for (const r of sigs) {
             if (printed.length >= 3)
                 break;
-            await take(r.signature, 0n);
+            await take(r.signature, 0n, 3);
             read += 1;
         }
-        if (printed.length >= 3 && read < sigs.length)
+        if (printed.length >= 3 && (read < sigs.length || cut > 0))
             say(`STOP --recent shows at most 3 burns: ${printed.length} shown after reading ${read} of ${sigs.length} signatures`);
     }
     else if (a.mode === 'sigs') {

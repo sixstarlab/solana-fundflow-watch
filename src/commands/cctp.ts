@@ -194,7 +194,8 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
   const printed: Printed[] = [];
   let badCount = 0;
   const done = new Set<string>();
-  const take = async (sig: string, floor: bigint): Promise<number> => {
+  let cut = 0;
+  const take = async (sig: string, floor: bigint, cap = Infinity): Promise<number> => {
     let got;
     try {
       got = await getTx(rpc, sig);
@@ -213,6 +214,10 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     for (const m of bad) say(`MALFORMED sig=${sig} ${m}`);
     for (const b of burns) {
       if (b.amount < floor) continue;
+      if (printed.length >= cap) {
+        cut += 1;
+        continue;
+      }
       const line = burnLine(iso(got.blockTime), sig, b);
       say(line);
       printed.push({ ...b, sig, line });
@@ -226,10 +231,10 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     let read = 0;
     for (const r of sigs) {
       if (printed.length >= 3) break;
-      await take(r.signature, 0n);
+      await take(r.signature, 0n, 3);
       read += 1;
     }
-    if (printed.length >= 3 && read < sigs.length) say(`STOP --recent shows at most 3 burns: ${printed.length} shown after reading ${read} of ${sigs.length} signatures`);
+    if (printed.length >= 3 && (read < sigs.length || cut > 0)) say(`STOP --recent shows at most 3 burns: ${printed.length} shown after reading ${read} of ${sigs.length} signatures`);
   } else if (a.mode === 'sigs') {
     say(`COVERAGE sigs=${a.sigs.length}`);
     for (const sig of a.sigs) if ((await take(sig, 0n)) === 0) say(`TX sig=${sig} holds no CCTP burn`);
