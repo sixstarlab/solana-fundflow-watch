@@ -162,8 +162,14 @@ export function cctpArgs(opts: Parsed['opts']): CctpArgs {
     const shown = JSON.stringify(s.slice(0, 20));
     if (!isSignature(s)) throw new UsageError(`--sigs holds a value that is not a signature: ${shown}`);
   }
-  const mode = sigs.length > 0 ? 'sigs' : opts.get('recent') === true ? 'recent' : 'window';
-  if (mode === 'sigs' && sigs.length > 10) throw new UsageError('--sigs takes 1 to 10 signatures');
+  const ways = [opts.has('sigs'), opts.has('recent'), opts.has('from') || opts.has('to')].filter(Boolean).length;
+  if (ways > 1) throw new UsageError('replay cctp runs one way at a time: give --sigs, --recent, or --from with --to');
+  if (opts.has('recent') && opts.get('recent') !== true) throw new UsageError('--recent takes no value');
+  const mode = opts.has('sigs') ? 'sigs' : opts.has('recent') ? 'recent' : 'window';
+  const reads: Record<typeof mode, readonly string[]> = { sigs: [], recent: ['limit'], window: ['min-usdc', 'max-tx'] };
+  const label = mode === 'window' ? '--from/--to' : `--${mode}`;
+  for (const k of ['limit', 'min-usdc', 'max-tx']) if (opts.has(k) && !reads[mode].includes(k)) throw new UsageError(`--${k} does not work with replay cctp ${label}`);
+  if (mode === 'sigs' && (sigs.length === 0 || sigs.length > 10)) throw new UsageError('--sigs takes 1 to 10 signatures');
   const from = String(opts.get('from') ?? '');
   const to = String(opts.get('to') ?? '');
   if (mode === 'window') {
