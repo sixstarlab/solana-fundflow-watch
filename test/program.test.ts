@@ -34,11 +34,11 @@ describe('grades', () => {
   });
   it('takes the weaker path when one key can change the multisig settings', () => {
     const r = gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600, configAuthority: { kind: 'one_key', address: ON_CURVE } });
-    expect(r).toEqual({ keysToTake: 1, windowSeconds: 0, grade: 'one_key_no_window', unproven: false });
+    expect(r).toEqual({ keysToTake: 1, windowSeconds: 0, grade: 'one_key_no_window', unproven: false, paths: [{ keys: 4, windowSeconds: 3600 }, { keys: 1, windowSeconds: 0 }] });
   });
   it('marks a multisig unproven when an unproven address can change its settings, and keeps its grade', () => {
     const r = gradeOf({ kind: 'multisig', threshold: 4, voters: 6, timeLockSeconds: 3600, configAuthority: { kind: 'pda_other', address: v4Vault(key('x'), 0) } });
-    expect(r).toEqual({ keysToTake: 4, windowSeconds: 3600, grade: 'council_with_window', unproven: true });
+    expect(r).toEqual({ keysToTake: 4, windowSeconds: 3600, grade: 'council_with_window', unproven: true, paths: [{ keys: 4, windowSeconds: 3600 }] });
   });
   it('does not mark a multisig unproven when a proven DAO can change its settings', () => {
     expect(gradeOf({ kind: 'multisig', threshold: 2, voters: 5, timeLockSeconds: 0, configAuthority: { kind: 'dao_pda', address: 'x', holdUpSeconds: 86400 } }).unproven).toBe(false);

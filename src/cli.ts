@@ -328,6 +328,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (cmd === 'check program') {
       if (rest.length === 0 || rest.length > 20) throw new UsageError('check program takes 1 to 20 addresses');
       requireKeys('check program', rest);
+      // The grant thread's p3 (2026-12-17): without --fail-on-weak the floor changes no line and no exit code, so it is
+      // refused rather than silently ignored. UNSIGNED draft OT9 (sheet owed before this branch is pushed).
+      if (opts.has('wait-floor') && opts.get('fail-on-weak') !== true) throw new UsageError('--wait-floor on check program needs --fail-on-weak');
       return await checkPrograms(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
     }
     if (rest.length === 0 || rest.length > 50) throw new UsageError('check multisig takes 1 to 50 multisig addresses');

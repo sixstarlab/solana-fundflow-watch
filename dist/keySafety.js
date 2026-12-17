@@ -59,6 +59,19 @@ function gradeForKeys(keys, windowSeconds) {
     return hasWindow ? 'council_with_window' : 'council_no_window';
 }
 const none = (grade, unproven = false) => ({ keysToTake: null, windowSeconds: null, grade, unproven });
+/**
+ * How weak one way through is, lowest first: one key at once, one key after a wait, few keys at once, few keys after a wait,
+ * a council at once, a council after a wait. Before the break pass the path with the FEWEST keys was kept, so a 2 of 3 with
+ * a day's wait hid a 3 of 5 with none beside it (y1, y2); within one class nothing changes.
+ */
+const WEAKNESS = ['one_key_no_window', 'one_key', 'few_keys_no_window', 'few_keys_with_window', 'council_no_window', 'council_with_window'];
+const weaker = (a, b) => {
+    const ra = WEAKNESS.indexOf(gradeForKeys(a.keys, a.windowSeconds));
+    const rb = WEAKNESS.indexOf(gradeForKeys(b.keys, b.windowSeconds));
+    // Within one class the SHORTER wait wins, then fewer keys, so the path a --wait-floor flags is the one the CONTROL line
+    // prints (x1: a 3 of 5 with one second beside a 2 of 3 with a day is shown as the 3 of 5).
+    return ra !== rb ? ra < rb : a.windowSeconds !== b.windowSeconds ? a.windowSeconds < b.windowSeconds : a.keys < b.keys;
+};
 function evalPath(path, depth) {
     if (depth > 8)
         return none('unknown', true);
@@ -73,7 +86,7 @@ function evalPath(path, depth) {
                 return none('unknown');
             if (!onCurve)
                 return none('pda_other');
-            return { keysToTake: 1, windowSeconds: 0, grade: 'one_key_no_window', unproven: false };
+            return { keysToTake: 1, windowSeconds: 0, grade: 'one_key_no_window', unproven: false, paths: [{ keys: 1, windowSeconds: 0 }] };
         }
         case 'dao_pda': {
             const w = typeof path.holdUpSeconds === 'number' && Number.isFinite(path.holdUpSeconds) && path.holdUpSeconds >= 0 ? path.holdUpSeconds : null;
@@ -87,19 +100,19 @@ function evalPath(path, depth) {
             if (!Number.isInteger(path.threshold) || path.threshold < 1 || !Number.isInteger(path.voters) || path.voters < 1)
                 return none('unknown');
             const win = typeof path.timeLockSeconds === 'number' && Number.isFinite(path.timeLockSeconds) && path.timeLockSeconds >= 0 ? path.timeLockSeconds : 0;
-            let keys = Math.min(path.threshold, path.voters);
-            let windowSeconds = win;
+            const paths = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win }];
             let unproven = false;
             if (path.configAuthority && path.configAuthority.kind !== 'immutable') {
                 const sub = evalPath(path.configAuthority, depth + 1);
                 if (sub.grade === 'pda_other' || sub.grade === 'unknown' || sub.unproven)
                     unproven = true;
-                if (sub.keysToTake !== null && (sub.keysToTake < keys || (sub.keysToTake === keys && (sub.windowSeconds ?? 0) < windowSeconds))) {
-                    keys = sub.keysToTake;
-                    windowSeconds = sub.windowSeconds ?? 0;
-                }
+                if (sub.paths)
+                    paths.push(...sub.paths);
+                else if (sub.keysToTake !== null)
+                    paths.push({ keys: sub.keysToTake, windowSeconds: sub.windowSeconds ?? 0 });
             }
-            return { keysToTake: keys, windowSeconds, grade: gradeForKeys(keys, windowSeconds), unproven };
+            const worst = paths.reduce((w, p) => (weaker(p, w) ? p : w));
+            return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths };
         }
     }
 }
@@ -115,5 +128,9 @@ const WEAK_GRADES = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window
 function isWeakControl(g, waitFloor = 0) {
     if (g.unproven || WEAK_GRADES.has(g.grade))
         return true;
-    return g.grade === 'few_keys_with_window' && waitFloor > 0 && (g.windowSeconds ?? 0) < waitFloor;
+    if (waitFloor <= 0)
+        return false;
+    // Every way through, not only the one the grade names (x1, x2): few keys with a wait under the floor on ANY of them.
+    const paths = g.paths ?? (g.keysToTake !== null ? [{ keys: g.keysToTake, windowSeconds: g.windowSeconds ?? 0 }] : []);
+    return paths.some((p) => p.keys <= exports.FEW_KEYS_MAX && p.windowSeconds < waitFloor);
 }
