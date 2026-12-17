@@ -148,6 +148,10 @@ export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction, o: S
   // left as it was: until it ends, the withdrawer cannot withdraw or move the withdraw authority without that custodian.
   const lockupChange = (d: Extract<Decoded, { kind: 'StakeSetLockup' }>, index: number): void => {
     if (d.custodian === wallet || (d.custodian === null && d.unixTimestamp === null && d.epoch === null)) return;
+    // Custodian left as it was and every field it sets already over (a unix time at or before this transaction, epoch 0):
+    // it cannot lock the stake longer than before, so it is not a hand-over. Without a transaction time it still fires.
+    const unixOver = d.unixTimestamp === null || (tx.blockTime !== undefined && d.unixTimestamp <= BigInt(tx.blockTime));
+    if (d.custodian === null && unixOver && (d.epoch === null || d.epoch === 0n)) return;
     if (!(tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet)) return;
     const signed = signedBy(wallet, tx, index);
     if (!enough(signed, d.stakeAccount, o)) return;

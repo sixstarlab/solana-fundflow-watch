@@ -120,3 +120,21 @@ describe('break-it: check multisig program-address config authority', () => {
     expect(code).toBe(2);
   });
 });
+
+describe('a lockup the wallet signs that is already over, with the custodian left as it was, is not a hand-over', () => {
+  // SetLockup sets only the fields it carries; a field set to a time already past cannot lock the stake longer than before.
+  it('unix time before the transaction time, or epoch 0, custodian unchanged: nothing', () => {
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(1)), none, none])))).toEqual([]);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), none, some(Buffer.alloc(8)), none])))).toEqual([]);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(12), some(i64(1)), some(Buffer.alloc(8))])))).toEqual([]);
+  });
+  it('controls: a past lock with a new custodian, a future lock, or a past time with an epoch above 0 still fire', () => {
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(1)), none, some(keyBytes(THIEF))])))).toHaveLength(1);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), LOCK, none, none])))).toHaveLength(1);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(1)), some(Buffer.from([1, 0, 0, 0, 0, 0, 0, 0])), none])))).toHaveLength(1);
+  });
+  it('control: with no transaction time a past unix time still fires (it cannot be shown to be over)', () => {
+    const t = built([WALLET], [lockupIx([STAKE, WALLET], Buffer.concat([u32(6), some(i64(1)), none, none]))]);
+    expect(stakeAuthorityChangesOf(WALLET, t)).toHaveLength(1);
+  });
+});
