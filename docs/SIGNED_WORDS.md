@@ -163,3 +163,11 @@ A seventeenth set was signed 2026-12-17 at 06:54:48 UTC, for the fixes from an o
 | TO-3396 | The README rows for `check multisig`, `check program` and `pack verify`, the "stores nothing" line, and the npm description | `README.md`, `package.json` |
 | TO-3397 | The `--state` and `--quiet` messages and the `--quiet` help line | `src/cli.ts` |
 | TO-3398 | The CCTP domain names | `src/cctp.ts` |
+
+An eighteenth set was signed 2026-12-17 at 07:00:34 UTC, for the second round of fixes from that review.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3399 | The stake handover rule for a signature that cannot be proven | `src/wallet.ts` |
+| TO-3400 | The stake withdraw event SA-618 `WALLET_STAKE_WITHDRAW` | `src/wallet.ts` |
+| TO-3401 | The proposal summary line for a stake withdraw | `src/rules.ts` |
