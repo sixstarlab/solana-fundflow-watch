@@ -109,7 +109,7 @@ jobs:
       - uses: sixstarlab/solana-fundflow-watch@v0.1.4
         with:
           rpc-url: ${{ secrets.SOLANA_RPC_URL }}
-          multisigs: <your Squads v4 multisig address>
+          multisigs: <your Squads v4 or v3 multisig address>
           programs: <your program id>
 ```
 
@@ -133,7 +133,7 @@ Read these before you rely on a result.
 
 ## Where it comes from
 
-This code was cut from the watch that SixStar Lab runs, then reduced to the read-only parts. The account layouts follow the public program sources (Squads v4, SPL Governance, the CCTP programs and the upgradeable loader). The source files say which.
+This code was cut from the watch that SixStar Lab runs, then reduced to the read-only parts. The account layouts follow the public program sources (Squads v3 and v4, SPL Governance, the Stake program, the CCTP programs and the upgradeable loader). The source files say which.
 
 ## How this is built
 
