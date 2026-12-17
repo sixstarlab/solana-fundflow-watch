@@ -299,9 +299,17 @@ export type ReasonNote = 'native' | 'other_loader' | 'data_account';
 /** The control path of one address. Null when the account does not exist; throws when a read fails. */
 export async function readControl(rpc: Rpc, address: string): Promise<ProgramAnswer | null> {
   const acct = await readAccount(rpc, address);
-  if (acct === null) return null;
   const rows: PathRow[] = [];
   const searches: SearchNote[] = [];
+  if (acct === null) {
+    // An empty address (0 lamports, so no account) can still be a Squads vault or DAO treasury that holds an authority:
+    // when it is off the curve, look for its controller the same way as a funded one. No history at all: no account.
+    if (isOnCurve(address) !== false) return null;
+    const root = await resolvePda(rpc, address, rows, true, searches);
+    if (root.kind === 'pda_other' && searches.every((n) => n.signatures === 0)) return null;
+    rows.unshift({ role: 'wallet', address, path: root });
+    return { address, inputKind: 'pda', programData: null, upgradeAuthority: null, rows, root, searches };
+  }
   if (acct.executable && acct.owner === LOADER) {
     const pd = programDataAddress(acct.bytes);
     if (!pd) throw new ReadFailed('the program account has no programdata address');

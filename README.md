@@ -25,8 +25,9 @@ The last command prints `VERIFY ok` when every file in the pack is unchanged and
 | `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as harmless. |
 | `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. |
 | `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |
-| `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. |
-| `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. |
+| `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. Exit code 1 when one is flagged, 2 when one could not be read. |
+| `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. Exit code 2 when one could not be checked; with `--fail-on-weak`, 1 when one has weak or unproven control. |
+| `pack verify` | Re-hashes every file of an evidence pack written by `replay incident --pack` and checks its signature. Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad signature. `--quiet` leaves out the line for each matching file. |
 
 There is also a GitHub Action that runs the two checks on a schedule or on push.
 
@@ -35,7 +36,7 @@ There is also a GitHub Action that runs the two checks on a schedule or on push.
 * It never signs, sends or simulates a transaction. Every request goes through one function that allows read methods only (`src/rpc.ts`, `READ_METHODS`). Anything else is refused before a request leaves.
 * It has no default node and no API key. You pass `--rpc <url>`. With `--rpc -` it reads the URL from standard input, so a URL that carries a key stays out of your shell history. The URL is never printed.
 * It sends nothing anywhere except to the node you chose. `replay cctp --iris <n>` also asks Circle's public attestation service about the first n burns.
-* It stores nothing, except the progress file you name with `replay cctp --state <file>`.
+* It stores nothing, except the progress file you name with `replay cctp --state <file>` and the evidence pack folder you name with `replay incident <name> --pack <folder>`.
 
 ## Install
 

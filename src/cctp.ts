@@ -32,16 +32,43 @@ export const SOLANA_DOMAIN = 5;
 /** Circle: a V2 burn whose minFinalityThreshold is at most 1000 asks for the faster finality level. */
 export const FAST_FINALITY_MAX = 1000;
 
-/** CCTP domain numbers named in Circle's docs; any other prints as its number. */
+/**
+ * CCTP domain numbers named in Circle's docs ("Supported blockchains and domains", developers.circle.com, read
+ * 2026-12-17; 4 Noble is on its CCTP V1 (Legacy) only list). Any other prints as its number.
+ */
 export const CCTP_DOMAINS: Readonly<Record<number, string>> = {
   0: 'Ethereum',
   1: 'Avalanche',
   2: 'OP Mainnet',
   3: 'Arbitrum',
+  4: 'Noble',
   5: 'Solana',
   6: 'Base',
   7: 'Polygon PoS',
+  8: 'Sui',
+  9: 'Aptos',
+  10: 'Unichain',
+  11: 'Linea',
+  12: 'Codex',
+  13: 'Sonic',
+  14: 'World Chain',
+  15: 'Monad',
+  16: 'Sei',
+  17: 'BNB Smart Chain',
+  18: 'XDC',
+  19: 'HyperEVM',
+  21: 'Ink',
+  22: 'Plume',
+  25: 'Starknet',
   26: 'Arc',
+  27: 'Stellar',
+  28: 'EDGE',
+  29: 'Injective',
+  30: 'Morph',
+  31: 'Pharos',
+  32: 'Cronos',
+  33: 'Plasma',
+  37: 'X Layer',
 };
 export const domainName = (d: number): string => CCTP_DOMAINS[d] ?? `CCTP domain ${d}`;
 

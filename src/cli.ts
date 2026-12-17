@@ -26,7 +26,7 @@ Usage:
   solana-fundflow-watch replay incident <name|all> --rpc <url>
   solana-fundflow-watch replay incident <name> --rpc <url> --pack <folder> --key <file> [--node-label <name>]
   solana-fundflow-watch replay window --program <address> --rpc <url> --from <utc> --to <utc> [--also <address>,<address>] [--max-pages <n>]
-  solana-fundflow-watch pack verify <folder> [--public-key <file>]
+  solana-fundflow-watch pack verify <folder> [--public-key <file>] [--quiet]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
   solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak]
@@ -72,6 +72,7 @@ Options:
   --key <file>       With --pack: the Ed25519 private key file (PEM) that signs the manifest. Never printed.
   --node-label <n>   With --pack: the name the pack gives the node (default "node"). The URL is never written.
   --public-key <f>   pack verify: the operator's Ed25519 public key (PEM, or the 32 bytes as base64).
+  --quiet            pack verify: leave out the OK line of each matching file; problems and the summary still print.
   --program <a>      replay window: the upgradeable program to replay.
   --also <a>,<a>     replay window: up to 20 more addresses whose transactions in the window are read too, such as
                      a protocol's admin key.
@@ -105,7 +106,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'quiet', 'help', 'version']);
 
 const WINDOW_ONLY = ['program', 'also', 'max-pages'] as const;
 
@@ -198,12 +199,15 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       if (words.length !== 3 || !dir) throw new UsageError('pack verify takes one folder');
       const pk = opts.get('public-key');
       if (pk === true) throw new UsageError('--public-key takes a file');
+      if (opts.has('quiet') && opts.get('quiet') !== true) throw new UsageError('--quiet takes no value');
       const r = verifyPack(dir, typeof pk === 'string' ? loadPublicKey(pk) : null);
-      for (const l of r.lines) say(l);
+      for (const l of r.lines) if (!(opts.has('quiet') && l.startsWith('OK '))) say(l);
       return r.ok ? 0 : 1;
     }
     if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
     for (const k of WINDOW_ONLY) if (opts.has(k) && cmd !== 'replay window') throw new UsageError(`--${k} works with replay window only`);
+    if (opts.has('quiet')) throw new UsageError('--quiet works with pack verify only');
+    if (opts.has('state') && cmd !== 'replay cctp') throw new UsageError('--state <file> works with replay cctp --from and --to only');
     const raw = opts.get('rpc');
     if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
     const url = rpcUrl(raw === '-' ? (await io.stdinLine()).trim() : raw);
@@ -228,7 +232,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       const a = cctpArgs(opts);
       say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
       const statePath = opts.get('state');
-      if (statePath !== undefined && (typeof statePath !== 'string' || a.mode !== 'window')) throw new UsageError('--state <file> works with --from and --to only');
+      if (statePath !== undefined && (typeof statePath !== 'string' || a.mode !== 'window')) throw new UsageError('--state <file> works with replay cctp --from and --to only');
       await replayCctp(a, { rpc, fetch: io.fetch, say, ...(typeof statePath === 'string' ? { state: io.stateStore ? io.stateStore(statePath) : fileState(statePath) } : {}) });
       return 0;
     }
