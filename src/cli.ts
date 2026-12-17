@@ -13,7 +13,7 @@ import { realmsProposal } from './commands/realms';
 import { PackError, type Snapshot, loadPublicKey, loadSigningKey, recordingFetch, verifyPack, writePack } from './pack';
 import { type FetchLike, readOnlyRpc, rpcUrl, scrub, utcSeconds } from './rpc';
 
-export const VERSION = '0.1.4';
+export const VERSION = '0.1.5';
 
 export const HELP = `solana-fundflow-watch ${VERSION}
 Read-only tools for following funds and control changes on Solana.

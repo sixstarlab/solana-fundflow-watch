@@ -1,6 +1,6 @@
 {
   "name": "solana-fundflow-watch",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Read-only Solana fund-flow checks: CCTP burn replay, Realms proposal reader, Squads council check, program control check, incident replays and a signed evidence pack.",
   "license": "Apache-2.0",
   "author": "SixStar Lab",
