@@ -216,3 +216,10 @@ A twenty-second set was signed 2026-12-17 at 18:53:42 UTC, for the second outsid
 | TO-3495 | The "Stake alerts" limit | `README.md` |
 
 Signed with the same set, with no words of its own: a change of the staker alone no longer raises the stake handover event (planning placement FUNDFLOW-SA617-WITHDRAWER-ONLY).
+
+A twenty-third set was signed 2026-12-17 at 18:54:08 UTC, for version 0.1.5.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3496 | Version 0.1.5 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3497 | The v0.1.5 release notes | GitHub release `v0.1.5` |
