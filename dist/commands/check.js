@@ -1,0 +1,48 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.checkMultisigs = checkMultisigs;
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+const decode_1 = require("../decode");
+const rpc_1 = require("../rpc");
+const rules_1 = require("../rules");
+const program_1 = require("./program");
+/** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
+function squadsV3Config(owner, bytes) {
+    if (owner !== program_1.SQUADS_V3_PROGRAM)
+        return null;
+    const v3 = (0, program_1.parseSquadsV3Ms)(bytes);
+    return v3 ? { threshold: v3.threshold, voters: v3.members.length, members: v3.members.length, timeLock: 0, configAuthority: null } : null;
+}
+/**
+ * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
+ * (rules.ts `weakCouncilReasons`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
+ * could not be read (a read failure is never reported as healthy).
+ */
+async function checkMultisigs(addresses, io) {
+    let weak = 0;
+    let unread = 0;
+    for (const a of addresses) {
+        try {
+            const acct = await (0, rpc_1.accountBytes)(io.rpc, a);
+            const v4 = acct ? (0, decode_1.squadsMultisigConfig)(acct.owner, Uint8Array.from(acct.bytes)) : null;
+            const v3 = acct && !v4 ? squadsV3Config(acct.owner, Uint8Array.from(acct.bytes)) : null;
+            const c = v4 ?? v3;
+            if (!c) {
+                unread += 1;
+                io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
+                continue;
+            }
+            const reasons = (0, rules_1.weakCouncilReasons)(c);
+            if (reasons.length > 0)
+                weak += 1;
+            io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
+        }
+        catch (e) {
+            unread += 1;
+            io.say(`MULTISIG ${a} NOT-READ (${e instanceof Error ? e.message : String(e)})`);
+        }
+    }
+    io.say(`CHECK multisig: ${addresses.length} asked, ${addresses.length - unread} read, ${weak} weak, ${unread} not read`);
+    return unread > 0 ? 2 : weak > 0 ? 1 : 0;
+}

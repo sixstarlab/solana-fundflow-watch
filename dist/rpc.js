@@ -1,0 +1,176 @@
+"use strict";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
+exports.rpcUrl = rpcUrl;
+exports.post = post;
+exports.readOnlyRpc = readOnlyRpc;
+exports.utcSeconds = utcSeconds;
+exports.windowOf = windowOf;
+exports.accountBytes = accountBytes;
+/**
+ * THE ONLY WAY THIS TOOL TALKS TO A NODE. Every call goes through `readOnlyRpc`, which refuses any method outside
+ * READ_METHODS before anything leaves the process. There is no method here that sends, signs or simulates a transaction.
+ */
+exports.READ_METHODS = [
+    'getAccountInfo',
+    'getMultipleAccounts',
+    'getSignaturesForAddress',
+    'getTransaction',
+    'getProgramAccounts',
+    'getFirstAvailableBlock',
+    'getSlot',
+    'getBlockTime',
+    'getBlock',
+];
+class RpcError extends Error {
+    /** True when the node said it is rate limiting (HTTP 429, or JSON-RPC code 429 / -32429). */
+    rateLimited = false;
+    /** The node's Retry-After, in milliseconds, when it sent one. */
+    retryAfterMs = null;
+    constructor(message) {
+        super(message);
+        this.name = 'RpcError';
+    }
+}
+exports.RpcError = RpcError;
+/** The longest single wait on a rate-limited node, and how many attempts such a read gets in all. */
+exports.RATE_LIMIT_MAX_WAIT_MS = 60000;
+exports.RATE_LIMIT_TRIES = 8;
+/**
+ * The newest transaction version every read asks for. A node refuses (-32015) a transaction newer than this, so a lower
+ * number skips real transactions; every getTransaction and getBlock passes this one value.
+ */
+exports.MAX_TX_VERSION = 1;
+/** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */
+exports.PROGRESS_EVERY = 100;
+const limited = (e, retryAfter) => {
+    e.rateLimited = true;
+    const n = retryAfter ? Number(retryAfter) : NaN;
+    e.retryAfterMs = Number.isFinite(n) && n >= 0 ? Math.min(n * 1000, exports.RATE_LIMIT_MAX_WAIT_MS) : null;
+    return e;
+};
+/** Every URL in a line replaced with [url], so a node address (which may carry a key) is never printed. */
+const scrub = (line) => String(line).replace(/https?:\/\/\S+/g, '[url]');
+exports.scrub = scrub;
+/** An https URL, or an error. Plain http is refused. */
+function rpcUrl(v) {
+    if (typeof v !== 'string' || !/^https:\/\/[^\s/]+\S*$/.test(v))
+        throw new RpcError('--rpc takes an https:// URL of a Solana node you choose');
+    return v;
+}
+const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** One JSON-RPC POST. Errors carry the method and the node's code, never the URL. */
+async function post(url, fetchImpl, method, params) {
+    if (!exports.READ_METHODS.includes(method))
+        throw new RpcError(`refused: ${method} is not a read method`);
+    let res;
+    try {
+        res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    }
+    catch (e) {
+        // The node is named by the flag that gave it, never by its URL: a node URL can carry a key.
+        throw new RpcError((0, exports.scrub)(`${method} could not reach the node given with --rpc: ${e instanceof Error ? e.message : 'the request threw'}. Check the URL and the network.`));
+    }
+    const retryAfter = res.headers?.get('retry-after');
+    let body;
+    try {
+        body = await res.json();
+    }
+    catch {
+        const e = new RpcError(`${method} answered no JSON (HTTP ${res.status})`);
+        throw res.status === 429 ? limited(e, retryAfter) : e;
+    }
+    if (isRecord(body) && isRecord(body.error)) {
+        const e = new RpcError((0, exports.scrub)(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+        throw res.status === 429 || body.error.code === 429 || body.error.code === -32429 ? limited(e, retryAfter) : e;
+    }
+    if (res.status === 429)
+        throw limited(new RpcError(`${method} was rate limited (HTTP 429)`), retryAfter);
+    if (!res.ok)
+        throw new RpcError(`${method} did not answer (HTTP ${res.status})`);
+    if (!isRecord(body) || !('result' in body))
+        throw new RpcError(`${method} answered no result`);
+    return body.result;
+}
+/**
+ * A read-only RPC with patience for a public node: a pause before each call, and up to `tries` attempts with a growing
+ * wait (1, 2, 4, 8 s). A node that says it is rate limiting gets up to RATE_LIMIT_TRIES attempts with longer waits
+ * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried.
+ */
+function readOnlyRpc(url, fetchImpl, pauseMs = 150, tries = 5, wait = sleep, onBusy) {
+    return async (method, params) => {
+        if (!exports.READ_METHODS.includes(method))
+            throw new RpcError(`refused: ${method} is not a read method`);
+        let last;
+        for (let i = 0;; i += 1) {
+            try {
+                await wait(pauseMs * (i + 1));
+                return await post(url, fetchImpl, method, params);
+            }
+            catch (e) {
+                last = e;
+                const rl = e instanceof RpcError && e.rateLimited;
+                const most = rl ? Math.max(tries, exports.RATE_LIMIT_TRIES) : tries;
+                if (i + 1 >= most)
+                    break;
+                const ms = rl ? (e.retryAfterMs ?? Math.min(2000 * 2 ** i, exports.RATE_LIMIT_MAX_WAIT_MS)) : 1000 * 2 ** i;
+                if (rl && onBusy)
+                    onBusy(`WAIT the node is busy (HTTP 429) on ${method}, trying again in ${Math.ceil(ms / 1000)} s (try ${i + 2} of ${most})`);
+                await wait(ms);
+            }
+        }
+        throw last;
+    };
+}
+/** A whole UTC second, YYYY-MM-DDTHH:MM:SSZ, as seconds; anything else throws. */
+function utcSeconds(v, name) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v) || !Number.isFinite(Date.parse(v)))
+        throw new RpcError(`${name} takes a UTC time like 2026-04-01T16:00:00Z, not ${JSON.stringify(v)}`);
+    return Date.parse(v) / 1000;
+}
+const iso = (s) => (typeof s === 'number' && Number.isFinite(s) ? new Date(s * 1000).toISOString().replace('.000Z', 'Z') : 'none');
+exports.iso = iso;
+/**
+ * Signatures of `address` with block time in [fromS, toS], NEWEST first, paged back from `before`. `status`: complete
+ * (the listing reached a signature older than the window), ENDED (it ran out first), EMPTY (no signature at all), or
+ * PARTIAL (stopped at `maxPages`). An ENDED or EMPTY window is never read as a clean one.
+ */
+async function windowOf(rpc, address, fromS, toS, maxPages, before, onPage) {
+    const rows = [];
+    let cursor = before;
+    let oldestSeen = null;
+    for (let page = 1; page <= maxPages; page += 1) {
+        const got = await rpc('getSignaturesForAddress', [address, { limit: 1000, commitment: 'confirmed', ...(cursor ? { before: cursor } : {}) }]);
+        if (!Array.isArray(got) || got.length === 0)
+            return { rows, pages: page, status: page === 1 ? 'EMPTY' : 'ENDED', oldestSeen };
+        for (const g of got) {
+            if (!isRecord(g) || typeof g.signature !== 'string')
+                continue;
+            const t = typeof g.blockTime === 'number' ? g.blockTime : null;
+            if (t !== null && t >= fromS && t <= toS)
+                rows.push({ signature: g.signature, slot: Number(g.slot), blockTime: t, failed: g.err !== null && g.err !== undefined });
+        }
+        const oldest = got[got.length - 1];
+        if (typeof oldest.blockTime === 'number')
+            oldestSeen = oldest.blockTime;
+        if (typeof oldest.blockTime === 'number' && oldest.blockTime < fromS)
+            return { rows, pages: page, status: 'complete', oldestSeen };
+        if (got.length < 1000)
+            return { rows, pages: page, status: 'ENDED', oldestSeen };
+        // A full page and more to come: say so, so a long listing is never mistaken for a hang.
+        onPage?.(page, rows.length, oldestSeen);
+        cursor = String(oldest.signature);
+    }
+    return { rows, pages: maxPages, status: 'PARTIAL', oldestSeen };
+}
+/** An account's owner and bytes (base64 encoding), or null when it does not exist. */
+async function accountBytes(rpc, address) {
+    const r = await rpc('getAccountInfo', [address, { encoding: 'base64', commitment: 'confirmed' }]);
+    const v = isRecord(r) ? r.value : null;
+    if (!isRecord(v) || !Array.isArray(v.data) || typeof v.data[0] !== 'string' || typeof v.owner !== 'string')
+        return null;
+    return { owner: v.owner, bytes: Buffer.from(v.data[0], 'base64') };
+}

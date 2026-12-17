@@ -1,0 +1,141 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.unitsWords = unitsWords;
+exports.outflowsOf = outflowsOf;
+exports.approvalsOf = approvalsOf;
+exports.ownerChangesOf = ownerChangesOf;
+exports.stakeAuthorityChangesOf = stakeAuthorityChangesOf;
+exports.walletEvents = walletEvents;
+exports.cctpBurnsBy = cctpBurnsBy;
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+const cctp_1 = require("./cctp");
+const curve_1 = require("./curve");
+const decode_1 = require("./decode");
+/** `units` with `decimals` places, trailing zeros dropped: 1500000000 and 9 is "1.5". */
+function unitsWords(units, decimals) {
+    if (decimals <= 0)
+        return units.toString();
+    const s = units.toString().padStart(decimals + 1, '0');
+    const whole = s.slice(0, s.length - decimals);
+    const frac = s.slice(s.length - decimals).replace(/0+$/, '');
+    return frac.length > 0 ? `${whole}.${frac}` : whole;
+}
+function outflowsOf(wallet, tx) {
+    const b = tx.balances;
+    if (!b)
+        return [];
+    const out = [];
+    const event = (asset, amount) => {
+        out.push({ alertId: 'SA-210', kind: 'WALLET_OUTFLOW', key: `out|${wallet}|${tx.signature}|${asset}`, signature: tx.signature, fields: { wallet, asset, amount } });
+    };
+    const i = b.keys.indexOf(wallet);
+    if (i >= 0) {
+        let left = b.pre[i] - b.post[i];
+        if (i === 0)
+            left -= b.fee;
+        if (left > 0n)
+            event('SOL', unitsWords(left, 9));
+    }
+    const mints = new Map();
+    for (const [side, list] of [['before', b.preTokens], ['after', b.postTokens]]) {
+        for (const t of list) {
+            if (t.owner !== wallet)
+                continue;
+            const m = mints.get(t.mint) ?? { before: 0n, after: 0n, decimals: t.decimals };
+            m[side] += t.amount;
+            mints.set(t.mint, m);
+        }
+    }
+    for (const [mint, m] of [...mints.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+        const left = m.before - m.after;
+        if (left > 0n)
+            event(mint, unitsWords(left, m.decimals));
+    }
+    return out;
+}
+const U64_MAX = (1n << 64n) - 1n;
+function eachDecoded(tx, f) {
+    if (!tx.success)
+        return;
+    tx.instructions.forEach((ix, index) => {
+        let d;
+        try {
+            d = (0, decode_1.decodeInstruction)(ix);
+        }
+        catch (e) {
+            if (e instanceof decode_1.SolDecodeError)
+                return;
+            throw e;
+        }
+        f(d, index);
+    });
+}
+function approvalsOf(wallet, tx) {
+    const out = [];
+    eachDecoded(tx, (d, index) => {
+        if (d.kind !== 'TokenApprove' || d.owner !== wallet)
+            return;
+        const amount = d.amount === U64_MAX ? 'any' : d.decimals === null ? `${d.amount} base units` : unitsWords(d.amount, d.decimals);
+        out.push({ alertId: 'SA-251', kind: 'WALLET_APPROVAL', key: `appr|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, delegate: d.delegate, source: d.source, amount } });
+    });
+    return out;
+}
+function ownerChangesOf(wallet, tx) {
+    const out = [];
+    eachDecoded(tx, (d, index) => {
+        let fields = null;
+        if (d.kind === 'SystemAssign' && d.account === wallet && d.owner !== decode_1.PROGRAMS.system)
+            fields = { wallet, program: d.owner };
+        else if (d.kind === 'TokenSetAuthority' && d.authorityType === 'AccountOwner' && d.currentAuthority === wallet && d.newAuthority !== null && d.newAuthority !== wallet)
+            fields = { wallet, account: d.account, owner: d.newAuthority };
+        if (fields)
+            out.push({ alertId: 'SA-340', kind: 'WALLET_OWNER_CHANGE', key: `own|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields });
+    });
+    return out;
+}
+/**
+ * Did `who` sign instruction `index`? 'yes' when it signed the transaction. For an inner instruction a program address can
+ * sign through its program, which the answer does not mark: 'unproven'. A key on the curve that did not sign the
+ * transaction did not sign: 'no'. Without a signer list (no message header) nothing can be told apart: 'unproven'.
+ */
+function signedBy(who, tx, index) {
+    if (!tx.signers)
+        return 'unproven';
+    if (tx.signers.includes(who))
+        return 'yes';
+    if (tx.inner?.[index] === true && (0, curve_1.isOnCurve)(who) === false)
+        return 'unproven';
+    return 'no';
+}
+function stakeAuthorityChangesOf(wallet, tx) {
+    const out = [];
+    eachDecoded(tx, (d, index) => {
+        if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet)
+            return;
+        let signed = 'no';
+        let via = null;
+        if (d.seed && (d.seed.base === wallet || d.seed.address === wallet)) {
+            signed = signedBy(d.seed.base, tx, index);
+            via = d.seed.address;
+        }
+        else if (tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet) {
+            signed = signedBy(wallet, tx, index);
+        }
+        if (signed === 'no')
+            return;
+        const fields = { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority, signed };
+        if (via !== null)
+            fields.via = via;
+        out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields });
+    });
+    return out;
+}
+/** Every wallet rule for one wallet and one transaction, in the order above. */
+function walletEvents(wallet, tx) {
+    return [...outflowsOf(wallet, tx), ...approvalsOf(wallet, tx), ...ownerChangesOf(wallet, tx), ...stakeAuthorityChangesOf(wallet, tx)];
+}
+/** The CCTP burns in `tx` made BY `wallet`: where its funds were sent off Solana, read from the burn. */
+function cctpBurnsBy(wallet, tx) {
+    return (0, cctp_1.burnsIn)(tx).burns.filter((b) => b.burner === wallet);
+}

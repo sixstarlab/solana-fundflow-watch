@@ -1,0 +1,281 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.IRIS_HOST = void 0;
+exports.loadState = loadState;
+exports.totals = totals;
+exports.signatureAt = signatureAt;
+exports.shapeOf = shapeOf;
+exports.irisAgreeLine = irisAgreeLine;
+exports.recipientNumber = recipientNumber;
+exports.replayCctp = replayCctp;
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+const base58_1 = require("../base58");
+const cctp_1 = require("../cctp");
+const rpc_1 = require("../rpc");
+const tx_1 = require("../tx");
+const STATE_EVERY = 50;
+function burnToJson(b) {
+    return { version: b.version, withHook: b.withHook, burner: b.burner, mint: b.mint, amount: b.amount.toString(), domain: b.domain, recipient: b.recipient, minFinality: b.minFinality, anyoneMayRelay: b.anyoneMayRelay };
+}
+function burnFromJson(sig, line, j) {
+    return { sig, line, version: j.version === 'v1' ? 'v1' : 'v2', withHook: j.withHook === true, burner: String(j.burner), mint: j.mint === null ? null : String(j.mint), amount: BigInt(String(j.amount)), domain: Number(j.domain), recipient: String(j.recipient), minFinality: j.minFinality === null ? null : Number(j.minFinality), anyoneMayRelay: j.anyoneMayRelay === null ? null : j.anyoneMayRelay === true };
+}
+/** The saved state when it is for this same window and floor, else null (a state for another window is never mixed in). */
+function loadState(text, a) {
+    if (text === null)
+        return null;
+    let s;
+    try {
+        s = JSON.parse(text);
+    }
+    catch {
+        throw new Error('the --state file is not JSON; move it away to start the window again');
+    }
+    if (s.kind !== 'solana-fundflow-watch/cctp-state' || s.version !== 1 || !Array.isArray(s.done) || !Array.isArray(s.printed))
+        throw new Error('the --state file is not a replay cctp state');
+    if (s.from !== a.from || s.to !== a.to || s.minUsdc !== a.minUsdc)
+        throw new Error(`the --state file is for ${s.from} to ${s.to} min-usdc=${s.minUsdc}, not this window`);
+    return s;
+}
+/** Sums by key, largest first. */
+function totals(rows, keyOf) {
+    const m = new Map();
+    for (const r of rows) {
+        const k = keyOf(r);
+        const cur = m.get(k) ?? { n: 0, amount: 0n };
+        m.set(k, { n: cur.n + 1, amount: cur.amount + r.amount });
+    }
+    return [...m.entries()].sort((a, b) => (b[1].amount > a[1].amount ? 1 : b[1].amount < a[1].amount ? -1 : 0));
+}
+async function getTx(rpc, sig) {
+    const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: rpc_1.MAX_TX_VERSION, commitment: 'confirmed' }]);
+    if (!raw)
+        return null;
+    return { tx: (0, tx_1.readTransaction)(sig, raw), blockTime: raw.blockTime ?? null };
+}
+/** A signature from the first block at or after `toS`, found by a binary search on block times. */
+async function signatureAt(rpc, toS, say) {
+    let lo = Number(await rpc('getFirstAvailableBlock', []));
+    let hi = Number(await rpc('getSlot', [{ commitment: 'confirmed' }]));
+    const timeAt = async (slot) => {
+        for (let s = slot; s < slot + 50; s += 1) {
+            try {
+                const t = await rpc('getBlockTime', [s]);
+                if (typeof t === 'number')
+                    return { slot: s, t };
+            }
+            catch {
+                /* a skipped slot: try the next */
+            }
+        }
+        throw new Error(`no block time in 50 slots from ${slot}`);
+    };
+    while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        const { slot, t } = await timeAt(mid);
+        if (t < toS)
+            lo = slot;
+        else
+            hi = mid;
+    }
+    const { slot } = await timeAt(hi);
+    const block = (await rpc('getBlock', [slot, { transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: rpc_1.MAX_TX_VERSION, commitment: 'confirmed' }]));
+    const sig = block && Array.isArray(block.signatures) ? block.signatures[0] : undefined;
+    if (typeof sig !== 'string')
+        throw new Error(`block ${slot} gave no signature`);
+    say(`BEFORE slot=${slot} time=${(0, rpc_1.iso)(block?.blockTime)} sig=${sig}`);
+    return sig;
+}
+/** Field names only, a few levels down: what Iris answers, without copying a whole message. */
+function shapeOf(v, depth = 0) {
+    if (Array.isArray(v))
+        return v.length === 0 ? '[]' : `[${shapeOf(v[0], depth + 1)} x${v.length}]`;
+    if (v === null || typeof v !== 'object')
+        return typeof v;
+    if (depth >= 3)
+        return '{...}';
+    return `{${Object.keys(v).map((k) => `${k}:${shapeOf(v[k], depth + 1)}`).join(',')}}`;
+}
+/** Does Iris's message say what was read from the burn? Domain, recipient and amount, each yes, no or missing. */
+function irisAgreeLine(sig, burn, m) {
+    const dm = m && typeof m.decodedMessage === 'object' && m.decodedMessage ? m.decodedMessage : null;
+    const body = dm && typeof dm.decodedMessageBody === 'object' && dm.decodedMessageBody ? dm.decodedMessageBody : null;
+    const yes = (v) => (v ? 'yes' : 'no');
+    const domain = dm && 'destinationDomain' in dm ? yes(String(dm.destinationDomain) === String(burn.domain)) : 'missing';
+    // The recipient is a 32-byte number: Iris can drop its leading zeros (CCTP domain 25) or give none (domain 27). Compared
+    // as a number; a recipient Iris does not give is unknown, never yes and never no; a value that does not read is no.
+    let recipient = 'missing';
+    if (body) {
+        const r = body.mintRecipient;
+        if (r === null || r === undefined)
+            recipient = 'unknown';
+        else {
+            const theirs = recipientNumber(r);
+            const ours = recipientNumber(burn.recipient);
+            recipient = yes(theirs !== null && ours !== null && theirs === ours);
+        }
+    }
+    const amount = body && 'amount' in body ? yes(String(body.amount) === String(burn.amount)) : 'missing';
+    const all = domain === 'yes' && recipient === 'yes' && amount === 'yes';
+    const partial = domain === 'yes' && recipient === 'unknown' && amount === 'yes';
+    // How the transfer settled, which can differ from what the burn asked for: Iris's finalityThresholdExecuted.
+    const executed = dm && 'finalityThresholdExecuted' in dm ? String(dm.finalityThresholdExecuted) : m && 'finalityThresholdExecuted' in m ? String(m.finalityThresholdExecuted) : 'missing';
+    return `IRIS-AGREE sig=${sig} ${burn.version} domain=${domain} recipient=${recipient} amount=${amount} status=${JSON.stringify(m?.status ?? null)} finality-executed=${executed} verdict=${all ? 'AGREE' : partial ? 'PARTIAL' : 'DIFFER'}`;
+}
+/** A recipient as a number: 0x and 1 to 64 hex digits, or a base58 key of exactly 32 bytes. Null when it does not read. */
+function recipientNumber(v) {
+    if (typeof v !== 'string')
+        return null;
+    if (/^0x[0-9a-fA-F]{1,64}$/.test(v))
+        return BigInt(v);
+    const bytes = (0, base58_1.base58Decode)(v);
+    return bytes === undefined || bytes.length !== 32 ? null : BigInt(`0x${Buffer.from(bytes).toString('hex')}`);
+}
+exports.IRIS_HOST = 'https://iris-api.circle.com';
+async function iris(sig, io) {
+    let first = null;
+    try {
+        const res = await io.fetch(`${exports.IRIS_HOST}/v2/messages/${cctp_1.SOLANA_DOMAIN}?transactionHash=${sig}`, { headers: { accept: 'application/json' } });
+        const text = await res.text();
+        let body = null;
+        try {
+            body = JSON.parse(text);
+        }
+        catch {
+            /* not JSON: the shape line says so */
+        }
+        io.say(`IRIS sig=${sig} http=${res.status} shape=${body === null ? `not-json(${text.length} chars)` : shapeOf(body)}`);
+        const list = body && Array.isArray(body.messages) ? body.messages : [];
+        if (list.length > 1)
+            io.say(`IRIS sig=${sig} messages=${list.length} (the first is compared)`);
+        if (list[0] && typeof list[0] === 'object')
+            first = list[0];
+    }
+    catch (e) {
+        io.say(`IRIS sig=${sig} not read: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    await (io.wait ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(1100);
+    return first;
+}
+async function replayCctp(a, io) {
+    const { rpc, say } = io;
+    const printed = [];
+    let badCount = 0;
+    const done = new Set();
+    const take = async (sig, floor) => {
+        let got;
+        try {
+            got = await getTx(rpc, sig);
+        }
+        catch (e) {
+            if (!(e instanceof tx_1.TxReadError))
+                throw e;
+            badCount += 1;
+            say(`MALFORMED sig=${sig} ${e.message}`);
+            return 0;
+        }
+        if (!got) {
+            say(`TX sig=${sig} not found`);
+            return 0;
+        }
+        const { burns, bad } = (0, cctp_1.burnsIn)(got.tx);
+        badCount += bad.length;
+        for (const m of bad)
+            say(`MALFORMED sig=${sig} ${m}`);
+        for (const b of burns) {
+            if (b.amount < floor)
+                continue;
+            const line = (0, cctp_1.burnLine)((0, rpc_1.iso)(got.blockTime), sig, b);
+            say(line);
+            printed.push({ ...b, sig, line });
+        }
+        return burns.length;
+    };
+    if (a.mode === 'recent') {
+        const page = await rpc('getSignaturesForAddress', [cctp_1.TMM_V2, { limit: a.limit, commitment: 'confirmed' }]);
+        const sigs = Array.isArray(page) ? page.filter((r) => r.err === null) : [];
+        say(`COVERAGE v2 ${cctp_1.TMM_V2} recent=${sigs.length}`);
+        for (const r of sigs) {
+            if (printed.length >= 3)
+                break;
+            await take(r.signature, 0n);
+        }
+    }
+    else if (a.mode === 'sigs') {
+        say(`COVERAGE sigs=${a.sigs.length}`);
+        for (const sig of a.sigs)
+            if ((await take(sig, 0n)) === 0)
+                say(`TX sig=${sig} holds no CCTP burn`);
+    }
+    else {
+        const fromS = Date.parse(a.from) / 1000;
+        const toS = Date.parse(a.to) / 1000;
+        const floor = BigInt(a.minUsdc) * 1000000n;
+        const saved = loadState(io.state?.load() ?? null, a);
+        let read = 0;
+        let all = 0;
+        let before;
+        if (saved) {
+            before = saved.before;
+            for (const d of saved.done)
+                done.add(d);
+            all = saved.all;
+            read = saved.done.length;
+            badCount = saved.bad;
+            for (const p of saved.printed)
+                printed.push(burnFromJson(p.sig, p.line, p.burn));
+            say(`RESUME state read=${read} burns-at-or-above-${a.minUsdc}-USDC=${printed.length} before=${before}`);
+            for (const p of printed)
+                say(p.line);
+        }
+        else
+            before = await signatureAt(rpc, toS, say);
+        const save = () => {
+            if (!io.state)
+                return;
+            const st = { kind: 'solana-fundflow-watch/cctp-state', version: 1, from: a.from, to: a.to, minUsdc: a.minUsdc, before, done: [...done], all, bad: badCount, printed: printed.map((p) => ({ sig: p.sig, line: p.line ?? '', burn: burnToJson(p) })) };
+            io.state.save(JSON.stringify(st));
+        };
+        try {
+            for (const program of [cctp_1.TMM_V1, cctp_1.TMM_V2]) {
+                const tag = program === cctp_1.TMM_V1 ? 'v1' : 'v2';
+                const w = await (0, rpc_1.windowOf)(rpc, program, fromS, toS, 100000, before, (page, n, oldest) => say(`PROGRESS signatures ${tag} ${program} page=${page} in-window=${n} oldest-seen=${(0, rpc_1.iso)(oldest)}`));
+                const ok = w.rows.filter((r) => !r.failed);
+                say(`COVERAGE ${program === cctp_1.TMM_V1 ? 'v1' : 'v2'} ${program} pages=${w.pages} in-window=${ok.length} ${w.status}`);
+                for (const r of [...ok].reverse()) {
+                    if (done.has(r.signature))
+                        continue;
+                    if (read >= a.maxTx)
+                        break;
+                    all += await take(r.signature, floor);
+                    done.add(r.signature);
+                    read += 1;
+                    if (read % STATE_EVERY === 0)
+                        save();
+                    if (read % rpc_1.PROGRESS_EVERY === 0)
+                        say(`PROGRESS transactions read=${read} burns-all=${all}`);
+                }
+            }
+        }
+        catch (e) {
+            save();
+            if (io.state)
+                say(`STOPPED after ${read} transactions; the progress is saved, run the same command again to go on`);
+            throw e;
+        }
+        save();
+        say(`READ transactions=${read} of cap ${a.maxTx}${read >= a.maxTx ? ' CAP REACHED, window NOT complete' : ''} burns-all=${all} burns-at-or-above-${a.minUsdc}-USDC=${printed.length}`);
+        for (const [k, v] of totals(printed, (b) => b.burner))
+            say(`TOTAL burner=${k} burns=${v.n} amount=${(0, cctp_1.usdc)(v.amount)}`);
+        for (const [k, v] of totals(printed, (b) => `${b.domain}:${b.recipient}`))
+            say(`TOTAL recipient=${k} burns=${v.n} amount=${(0, cctp_1.usdc)(v.amount)}`);
+    }
+    for (const p of printed.slice(0, a.iris)) {
+        const m = await iris(p.sig, io);
+        if (m)
+            say(irisAgreeLine(p.sig, p, m));
+    }
+    say(`MEASURE cctp: mode=${a.mode} burns=${printed.length} malformed=${badCount}`);
+    return printed;
+}

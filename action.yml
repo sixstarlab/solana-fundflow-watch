@@ -32,10 +32,6 @@ runs:
     - uses: actions/setup-node@v6
       with:
         node-version: 20
-    - name: Build the checker
-      shell: bash
-      working-directory: ${{ github.action_path }}
-      run: npm ci --no-audit --no-fund && npm run build
     - name: Check
       id: check
       shell: bash

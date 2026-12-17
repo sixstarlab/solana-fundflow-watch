@@ -20,6 +20,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: The committed dist/ is the build of the source
+        run: git diff --exit-code -- dist && test -z "$(git status --porcelain -- dist)"
       - run: npm test
       - run: node scripts/sweep.mjs
       - name: The action script refuses an empty input
