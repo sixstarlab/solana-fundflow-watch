@@ -341,11 +341,22 @@ function decodeStake(ix: RawInstruction): Decoded {
     throw new SolDecodeError('MALFORMED', `stake: StakeAuthorize is ${n}, not 0 or 1`);
   };
   const slots = (newAuthority: string): string[] => ix.accounts.slice(1).filter((a, i, all) => a !== CLOCK_SYSVAR && a !== newAuthority && all.indexOf(a) === i);
-  const seedText = (): string => {
+  const seedBytes = (): string | null => {
     const n = c.u64('authority seed length');
-    if (n > 32n) throw new SolDecodeError('MALFORMED', `stake: authority seed is ${n} bytes, more than 32`);
-    return new TextDecoder('utf-8', { fatal: false }).decode(c.take(Number(n), 'authority seed'));
+    if (n > BigInt(ix.data.length)) throw new SolDecodeError('MALFORMED', `stake: authority seed is ${n} bytes`);
+    const raw = c.take(Number(n), 'authority seed');
+    let text: string;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+    } catch {
+      throw new SolDecodeError('MALFORMED', 'stake: authority seed is not UTF-8');
+    }
+    return raw.length <= 32 ? text : null;
   };
+  const seedSlots = (base: string, custodian: string | undefined, newAuthority: string): string[] => [
+    base,
+    ...(custodian !== undefined && custodian !== CLOCK_SYSVAR && custodian !== newAuthority && custodian !== base ? [custodian] : []),
+  ];
   const derived = (base: string, seed: string, owner: string): string => {
     const b = base58Decode(base);
     const o = base58Decode(owner);
@@ -363,16 +374,21 @@ function decodeStake(ix: RawInstruction): Decoded {
   if (tag === 8) {
     const newAuthority = c.key('new authority');
     const r = role(c.u32('stake authorize'));
-    const seed = seedText();
+    const seed = seedBytes();
+    const owner = c.key('authority owner');
     const base = account(ix, 1, who, 'authority base');
-    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
+    const custodian = ix.accounts[2] === CLOCK_SYSVAR ? ix.accounts[3] : ix.accounts[2];
+    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: seedSlots(base, custodian, newAuthority), ...(seed !== null ? { seed: { base, address: derived(base, seed, owner) } } : {}) };
   }
   if (tag === 11) {
     const r = role(c.u32('stake authorize'));
-    const seed = seedText();
+    const seed = seedBytes();
+    const owner = c.key('authority owner');
     const base = account(ix, 1, who, 'authority base');
-    const newAuthority = account(ix, ix.accounts[2] === CLOCK_SYSVAR ? 3 : 2, who, 'new authority');
-    return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
+    const newAt = ix.accounts[2] === CLOCK_SYSVAR ? 3 : 2;
+    const newAuthority = account(ix, newAt, who, 'new authority');
+    const custodian = ix.accounts[newAt + 1];
+    return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: seedSlots(base, custodian, newAuthority), ...(seed !== null ? { seed: { base, address: derived(base, seed, owner) } } : {}) };
   }
   if (tag === 4) {
     // Withdraw: stake, destination, then the withdraw authority at 2 (or at 4 after the Clock and stake history

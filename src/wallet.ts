@@ -146,7 +146,7 @@ export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction, o: S
     if (d.seed && (d.seed.base === wallet || d.seed.address === wallet)) {
       signed = signedBy(d.seed.base, tx, index);
       via = d.seed.address;
-    } else if (tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet) {
+    } else if (tx.signers ? d.signerSlots.includes(wallet) || d.stakeAccount === wallet : d.currentAuthority === wallet) {
       signed = signedBy(wallet, tx, index);
     }
     if (!enough(signed, d.stakeAccount, o)) return;
