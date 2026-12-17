@@ -171,3 +171,10 @@ An eighteenth set was signed 2026-12-17 at 07:00:34 UTC, for the second round of
 | TO-3399 | The stake handover rule for a signature that cannot be proven | `src/wallet.ts` |
 | TO-3400 | The stake withdraw event SA-618 `WALLET_STAKE_WITHDRAW` | `src/wallet.ts` |
 | TO-3401 | The proposal summary line for a stake withdraw | `src/rules.ts` |
+
+A nineteenth set was signed 2026-12-17 at 07:13:42 UTC, for version 0.1.4.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3402 | Version 0.1.4 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3403 | The v0.1.4 release notes | GitHub release `v0.1.4` |
