@@ -118,6 +118,22 @@ function parseArgs(argv) {
 }
 const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
 const WINDOW_ONLY = ['program', 'also', 'max-pages'];
+/** Every option each command reads. Any other known option is refused, so nothing a user types is silently ignored. */
+const USES = {
+    'pack verify': ['public-key', 'quiet'],
+    'replay cctp': ['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state'],
+    'replay incident': ['rpc', 'pack', 'key', 'node-label', 'stake'],
+    'replay window': ['rpc', 'program', 'also', 'max-pages', 'from', 'to'],
+    'realms proposal': ['rpc'],
+    'check multisig': ['rpc'],
+    'check program': ['rpc', 'fail-on-weak'],
+};
+function refuseUnused(cmd, opts) {
+    const uses = USES[cmd] ?? [];
+    for (const k of opts.keys())
+        if (!uses.includes(k))
+            throw new UsageError(`--${k} does not work with ${cmd}`);
+}
 /** `replay window`'s case: the Drift replay's shape with no admin accounts and no named multisigs or council keys. */
 function windowCase(opts) {
     const program = opts.get('program');
@@ -202,6 +218,7 @@ async function run(argv, io) {
             const dir = words[2];
             if (words.length !== 3 || !dir)
                 throw new UsageError('pack verify takes one folder');
+            refuseUnused(cmd, opts);
             const pk = opts.get('public-key');
             if (pk === true)
                 throw new UsageError('--public-key takes a file');
@@ -244,6 +261,12 @@ async function run(argv, io) {
             throw new UsageError('--pack needs --key <file>, the Ed25519 private key that signs the manifest');
         if (typeof label !== 'string' || !/^[A-Za-z0-9._-]{1,40}$/.test(label))
             throw new UsageError('--node-label takes a short name of letters, digits, dot, dash or underscore');
+        refuseUnused(cmd, opts);
+        if (stakeList.length > 0) {
+            const watching = loadIncidents().incidents.filter((i) => i.kind !== 'program-control' && i.watch.wallets.length > 0).map((i) => i.slug);
+            if (rest.length !== 1 || !watching.includes(rest[0]))
+                throw new UsageError(`--stake works with one incident that watches a wallet: ${watching.join(', ')}`);
+        }
         const signingKey = typeof keyFile === 'string' ? (0, pack_1.loadSigningKey)(keyFile) : null;
         if (typeof packDir === 'string' && (0, node_fs_1.existsSync)(packDir) && (0, node_fs_1.readdirSync)(packDir).length > 0)
             throw new UsageError('--pack must name a new or empty folder');
