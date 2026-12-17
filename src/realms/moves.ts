@@ -80,9 +80,13 @@ function controlMove(ix: InstructionRead): TreasuryMove | null {
       return signs(d.authority) ? { kind: 'control', what: 'program code', account: d.program, to: null } : null;
     case 'StakeAuthorize':
       // The stake program checks the authority against every signer of the instruction, not one slot.
-      return d.signerSlots.some(signs) ? { kind: 'control', what: `stake ${d.role} authority`, account: d.stakeAccount, to: d.newAuthority } : null;
+      return d.signerSlots.some(signs) || signs(d.stakeAccount) ? { kind: 'control', what: `stake ${d.role} authority`, account: d.stakeAccount, to: d.newAuthority } : null;
+    case 'StakeSetLockup':
+      // Every signer counts (collect_signers); a lockup that sets nothing moves nothing.
+      return (d.custodian !== null || d.unixTimestamp !== null || d.epoch !== null) && d.signerSlots.some(signs) ? { kind: 'control', what: 'stake lockup custodian', account: d.stakeAccount, to: d.custodian } : null;
     case 'StakeWithdraw':
-      return signs(d.authority) ? { kind: 'sol', from: d.stakeAccount, to: d.to, lamports: d.lamports } : null;
+      // The program checks the withdraw authority and the optional custodian slot (collect_signers_checked).
+      return signs(d.authority) || (d.custodian !== null && signs(d.custodian)) ? { kind: 'sol', from: d.stakeAccount, to: d.to, lamports: d.lamports } : null;
     default:
       return null;
   }

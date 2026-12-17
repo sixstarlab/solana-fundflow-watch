@@ -117,6 +117,19 @@ export type Decoded =
       /** AuthorizeWithSeed (8) and AuthorizeCheckedWithSeed (11): the authority is the address made from `base`, which must sign. */
       readonly seed?: { readonly base: string; readonly address: string };
     }
+  | {
+      readonly kind: 'StakeSetLockup';
+      readonly checked: boolean;
+      readonly stakeAccount: string;
+      /** Null when the instruction leaves that part of the lockup as it was. */
+      readonly unixTimestamp: bigint | null;
+      readonly epoch: bigint | null;
+      readonly custodian: string | null;
+      /** Account 1, where clients put the withdrawer (or the current custodian). The program does not check this slot. */
+      readonly currentAuthority: string | null;
+      /** Every account that can carry the withdrawer's (or the current custodian's) signature: the program collects them all. */
+      readonly signerSlots: readonly string[];
+    }
   | { readonly kind: 'StakeWithdraw'; readonly stakeAccount: string; readonly to: string; readonly authority: string; readonly custodian: string | null; readonly lamports: bigint }
   | { readonly kind: 'SquadsConfig'; readonly multisig: string; readonly configAuthority: string; readonly change: SquadsChange; readonly memo: string | null }
   | { readonly kind: 'SquadsConfigTransactionExecute'; readonly multisig: string; readonly member: string; readonly proposal: string; readonly transaction: string }
@@ -389,6 +402,27 @@ function decodeStake(ix: RawInstruction): Decoded {
     const newAuthority = account(ix, newAt, who, 'new authority');
     const custodian = ix.accounts[newAt + 1];
     return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: seedSlots(base, custodian, newAuthority), ...(seed !== null ? { seed: { base, address: derived(base, seed, owner) } } : {}) };
+  }
+  if (tag === 6 || tag === 12) {
+    // SetLockup (6): Option<i64> unix timestamp, Option<u64> epoch, Option<Pubkey> custodian. SetLockupChecked (12): the
+    // first two only; the new custodian is account 2 and must sign. Both collect every signer of the instruction
+    // (process_set_lockup, process_set_lockup_checked), and Meta::set_lockup lets the withdrawer set a lockup and a new
+    // custodian when none is in force, or the custodian while one is.
+    const opt = (what: string): bigint | null => {
+      const flag = c.u8(`${what} option`);
+      if (flag === 0) return null;
+      if (flag !== 1) throw new SolDecodeError('MALFORMED', `stake: ${what} option is ${flag}, not 0 or 1`);
+      return c.u64(what);
+    };
+    const rawTime = opt('lockup unix timestamp');
+    const unixTimestamp = rawTime === null ? null : BigInt.asIntN(64, rawTime);
+    const epoch = opt('lockup epoch');
+    let custodian: string | null;
+    if (tag === 6) custodian = c.optionKey('lockup custodian');
+    else custodian = ix.accounts[2] ?? null;
+    const stakeAccount = account(ix, 0, who, 'stake');
+    const signerSlots = ix.accounts.filter((a, i, all) => a !== custodian && all.indexOf(a) === i);
+    return { kind: 'StakeSetLockup', checked: tag === 12, stakeAccount, unixTimestamp, epoch, custodian, currentAuthority: ix.accounts[1] ?? null, signerSlots };
   }
   if (tag === 4) {
     // Withdraw: stake, destination, then the withdraw authority at 2 (or at 4 after the Clock and stake history

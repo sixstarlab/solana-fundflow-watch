@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
+import { isOnCurve } from '../curve';
 import { type SquadsMultisigConfig, squadsMultisigConfig } from '../decode';
+import { gradeOf, isWeakControl } from '../keySafety';
 import { type Rpc, accountBytes } from '../rpc';
 import { weakCouncilReasons } from '../rules';
-import { SQUADS_V3_PROGRAM, parseSquadsV3Ms } from './program';
+import { SQUADS_V3_PROGRAM, parseSquadsV3Ms, readControl } from './program';
+
+/**
+ * A v4 config authority that is a program address is followed the way `check program` follows it (readControl): to another
+ * Squads multisig, a DAO, or nothing it can prove. It is weak when check program would call that path weak or unproven.
+ */
+async function programAddressAuthorityWeak(rpc: Rpc, multisig: string): Promise<boolean> {
+  const r = await readControl(rpc, multisig);
+  const cfg = r && r.root.kind === 'multisig' ? r.root.configAuthority ?? null : null;
+  return cfg === null ? true : isWeakControl(gradeOf(cfg));
+}
 
 /** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
 function squadsV3Config(owner: unknown, bytes: Uint8Array): SquadsMultisigConfig | null {
@@ -32,6 +44,7 @@ export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rp
         continue;
       }
       const reasons = weakCouncilReasons(c);
+      if (v4 && c.configAuthority !== null && isOnCurve(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a))) reasons.push('authority');
       if (reasons.length > 0) weak += 1;
       io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
     } catch (e) {

@@ -80,27 +80,28 @@ describe('SA-617 follows the signer', () => {
   });
 
   it('no signer list (an answer without a message header): only for a stake account the watch names, marked not proven', () => {
-    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 0)]), { knownStake: new Set([STAKE]) }).map((x) => x.fields.signed)).toEqual(['unproven']);
-    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 0)]))).toEqual([]);
+    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 1)]), { knownStake: new Set([STAKE]) }).map((x) => x.fields.signed)).toEqual(['unproven']);
+    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 1)]))).toEqual([]);
   });
 
   it('AuthorizeWithSeed (8): the wallet is the base and signs: it fires; the base did not sign: nothing', () => {
-    const e = stakeAuthorityChangesOf(WALLET, tx([WALLET], [authorizeWithSeed(WALLET, 0)]));
-    expect(e.map((x) => x.fields)).toEqual([{ wallet: WALLET, stake: STAKE, role: 'staker', to: NEW, signed: 'yes', via: withSeed(WALLET, SEED, OWNER) }]);
-    expect(stakeAuthorityChangesOf(WALLET, tx([STRANGER], [authorizeWithSeed(WALLET, 0)]))).toEqual([]);
+    const e = stakeAuthorityChangesOf(WALLET, tx([WALLET], [authorizeWithSeed(WALLET, 1)]));
+    expect(e.map((x) => x.fields)).toEqual([{ wallet: WALLET, stake: STAKE, role: 'withdrawer', to: NEW, signed: 'yes', via: withSeed(WALLET, SEED, OWNER) }]);
+    expect(stakeAuthorityChangesOf(WALLET, tx([STRANGER], [authorizeWithSeed(WALLET, 1)]))).toEqual([]);
   });
 
   it('AuthorizeCheckedWithSeed (11), both account orders: it fires with the new authority read from the right slot', () => {
-    const t = tx([WALLET, NEW], [checkedWithSeed(WALLET, 1, true), checkedWithSeed(WALLET, 0, false)]);
+    const t = tx([WALLET, NEW], [checkedWithSeed(WALLET, 1, true), checkedWithSeed(WALLET, 1, false)]);
     expect(stakeAuthorityChangesOf(WALLET, t).map((x) => [x.fields.role, x.fields.to])).toEqual([
       ['withdrawer', NEW],
-      ['staker', NEW],
+      ['withdrawer', NEW],
     ]);
   });
 
-  it('staker and withdrawer are reported apart, one event each', () => {
+  it('a staker-only change is not reported (the staker can never withdraw); the withdrawer change is (CC437 S5b)', () => {
     const t = tx([WALLET], [authorize([STAKE, WALLET], 0), authorize([STAKE, WALLET], 1)]);
-    expect(stakeAuthorityChangesOf(WALLET, t).map((x) => x.fields.role)).toEqual(['staker', 'withdrawer']);
+    expect(stakeAuthorityChangesOf(WALLET, t).map((x) => x.fields.role)).toEqual(['withdrawer']);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [authorize([STAKE, WALLET], 0)]))).toEqual([]);
   });
 
   it('readTransaction carries the signers from the message header and marks inner instructions', () => {

@@ -3,10 +3,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.checkMultisigs = checkMultisigs;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
+const curve_1 = require("../curve");
 const decode_1 = require("../decode");
+const keySafety_1 = require("../keySafety");
 const rpc_1 = require("../rpc");
 const rules_1 = require("../rules");
 const program_1 = require("./program");
+/**
+ * A v4 config authority that is a program address is followed the way `check program` follows it (readControl): to another
+ * Squads multisig, a DAO, or nothing it can prove. It is weak when check program would call that path weak or unproven.
+ */
+async function programAddressAuthorityWeak(rpc, multisig) {
+    const r = await (0, program_1.readControl)(rpc, multisig);
+    const cfg = r && r.root.kind === 'multisig' ? r.root.configAuthority ?? null : null;
+    return cfg === null ? true : (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)(cfg));
+}
 /** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
 function squadsV3Config(owner, bytes) {
     if (owner !== program_1.SQUADS_V3_PROGRAM)
@@ -34,6 +45,8 @@ async function checkMultisigs(addresses, io) {
                 continue;
             }
             const reasons = (0, rules_1.weakCouncilReasons)(c);
+            if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a)))
+                reasons.push('authority');
             if (reasons.length > 0)
                 weak += 1;
             io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);

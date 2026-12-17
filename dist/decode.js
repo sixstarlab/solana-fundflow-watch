@@ -343,6 +343,31 @@ function decodeStake(ix) {
         const custodian = ix.accounts[newAt + 1];
         return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: seedSlots(base, custodian, newAuthority), ...(seed !== null ? { seed: { base, address: derived(base, seed, owner) } } : {}) };
     }
+    if (tag === 6 || tag === 12) {
+        // SetLockup (6): Option<i64> unix timestamp, Option<u64> epoch, Option<Pubkey> custodian. SetLockupChecked (12): the
+        // first two only; the new custodian is account 2 and must sign. Both collect every signer of the instruction
+        // (process_set_lockup, process_set_lockup_checked), and Meta::set_lockup lets the withdrawer set a lockup and a new
+        // custodian when none is in force, or the custodian while one is.
+        const opt = (what) => {
+            const flag = c.u8(`${what} option`);
+            if (flag === 0)
+                return null;
+            if (flag !== 1)
+                throw new SolDecodeError('MALFORMED', `stake: ${what} option is ${flag}, not 0 or 1`);
+            return c.u64(what);
+        };
+        const rawTime = opt('lockup unix timestamp');
+        const unixTimestamp = rawTime === null ? null : BigInt.asIntN(64, rawTime);
+        const epoch = opt('lockup epoch');
+        let custodian;
+        if (tag === 6)
+            custodian = c.optionKey('lockup custodian');
+        else
+            custodian = ix.accounts[2] ?? null;
+        const stakeAccount = account(ix, 0, who, 'stake');
+        const signerSlots = ix.accounts.filter((a, i, all) => a !== custodian && all.indexOf(a) === i);
+        return { kind: 'StakeSetLockup', checked: tag === 12, stakeAccount, unixTimestamp, epoch, custodian, currentAuthority: ix.accounts[1] ?? null, signerSlots };
+    }
     if (tag === 4) {
         // Withdraw: stake, destination, then the withdraw authority at 2 (or at 4 after the Clock and stake history
         // sysvars), then an optional custodian. The program checks only those two slots (process_withdraw).

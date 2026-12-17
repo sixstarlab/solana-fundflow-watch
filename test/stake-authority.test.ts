@@ -34,17 +34,16 @@ const checked = (current: string, next: string, role: 0 | 1, clock: boolean) => 
 const tx = (success: boolean, ...instructions: unknown[]): SolTransaction => ({ signature: 'stakeTestSig', slot: 1, success, instructions, signers: [WALLET] } as unknown as SolTransaction);
 
 describe('SA-617 a watched wallet hands over a stake account', () => {
-  it('the Step shape (Clock order, staker then withdrawer) is two events', () => {
+  it('the Step shape (Clock order, staker then withdrawer) is one event: the withdrawer hand-over (a staker change alone cannot move funds, CC437 S5b)', () => {
     const t = tx(true, authorize(WALLET, 'stake test new authority', 0, true), authorize(WALLET, 'stake test new authority', 1, true));
     expect(stakeAuthorityChangesOf(WALLET, t)).toEqual([
-      { alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${WALLET}|stakeTestSig|0`, signature: 'stakeTestSig', fields: { wallet: WALLET, stake: STAKE, role: 'staker', to: NEW, signed: 'yes' } },
       { alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${WALLET}|stakeTestSig|1`, signature: 'stakeTestSig', fields: { wallet: WALLET, stake: STAKE, role: 'withdrawer', to: NEW, signed: 'yes' } },
     ]);
-    expect(walletEvents(WALLET, t).map((e) => e.alertId)).toEqual(['SA-617', 'SA-617']);
+    expect(walletEvents(WALLET, t).map((e) => e.alertId)).toEqual(['SA-617']);
   });
 
   it('the plain order and both Checked orders also fire', () => {
-    const t = tx(true, authorize(WALLET, 'stake test new authority', 1, false), checked(WALLET, NEW, 1, false), checked(WALLET, NEW, 0, true));
+    const t = tx(true, authorize(WALLET, 'stake test new authority', 1, false), checked(WALLET, NEW, 1, false), checked(WALLET, NEW, 1, true));
     expect(stakeAuthorityChangesOf(WALLET, t).map((e) => e.fields.to)).toEqual([NEW, NEW, NEW]);
   });
 

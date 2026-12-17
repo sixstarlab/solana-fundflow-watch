@@ -139,8 +139,22 @@ const enough = (signed: 'yes' | 'unproven' | 'no', stake: string, o: StakeOption
 
 export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction, o: StakeOptions = {}): WalletEvent[] {
   const out: WalletEvent[] = [];
+  // A lockup the wallet signs that gives the custodian role to another address, or locks the stake with the custodian
+  // left as it was: until it ends, the withdrawer cannot withdraw or move the withdraw authority without that custodian.
+  const lockupChange = (d: Extract<Decoded, { kind: 'StakeSetLockup' }>, index: number): void => {
+    if (d.custodian === wallet || (d.custodian === null && d.unixTimestamp === null && d.epoch === null)) return;
+    if (!(tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet)) return;
+    const signed = signedBy(wallet, tx, index);
+    if (!enough(signed, d.stakeAccount, o)) return;
+    out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, stake: d.stakeAccount, role: 'custodian', to: d.custodian ?? 'unchanged', until: lockupEnd(d.unixTimestamp, d.epoch), signed } });
+  };
   eachDecoded(tx, (d, index) => {
-    if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet) return;
+    if (d.kind === 'StakeSetLockup') {
+      lockupChange(d, index);
+      return;
+    }
+    // A staker can delegate and deactivate, never withdraw or change the withdrawer (Authorized::authorize): not a hand-over.
+    if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet || d.role === 'staker') return;
     let signed: 'yes' | 'unproven' | 'no' = 'no';
     let via: string | null = null;
     if (d.seed && (d.seed.base === wallet || d.seed.address === wallet)) {
@@ -155,6 +169,15 @@ export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction, o: S
     out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields });
   });
   return out;
+}
+
+/** When a lockup ends, in words: the UTC time when it sets one, else the epoch, else "unchanged". */
+function lockupEnd(unix: bigint | null, epoch: bigint | null): string {
+  if (unix !== null) {
+    const ms = Number(unix) * 1000;
+    return Number.isSafeInteger(ms) && Math.abs(ms) <= 8.64e15 ? `${new Date(ms).toISOString().slice(0, 19)}Z` : `unix ${unix}`;
+  }
+  return epoch !== null ? `epoch ${epoch}` : 'unchanged';
 }
 
 /** SA-618: a stake Withdraw the wallet signed as withdraw authority (or custodian), sending SOL to another address. */
