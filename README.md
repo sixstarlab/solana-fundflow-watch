@@ -135,6 +135,10 @@ Read these before you rely on a result.
 
 This code was cut from the watch that SixStar Lab runs, then reduced to the read-only parts. The account layouts follow the public program sources (Squads v4, SPL Governance, the CCTP programs and the upgradeable loader). The source files say which.
 
+## How this is built
+
+We build this with AI coding tools. We decide what gets built, sign off every word a user sees, and approve every release. Every change passes the automatic tests before it is released. Commits made with these tools before 17 December 2026 say so in their message.
+
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.

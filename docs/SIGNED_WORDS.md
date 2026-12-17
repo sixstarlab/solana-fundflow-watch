@@ -194,3 +194,10 @@ A twentieth set was signed 2026-12-17 at 08:04:14 UTC, for `--stake` and the str
 | TO-3425 | The `--recent` STOP line | `src/commands/cctp.ts` |
 | TO-3426 | The help lines for `--sigs`, `--recent` and `--limit` | `src/cli.ts` |
 | TO-3427 | The `--recent` sentence in the README | `README.md` |
+
+A twenty-first set was signed 2026-12-17 at 12:01:19 UTC, for a note on how the tool is built.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3428 | The "How this is built" section | `README.md` |
+| TO-3429 | The sentence on earlier commits | `README.md` |
