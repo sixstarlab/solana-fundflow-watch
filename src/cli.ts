@@ -66,6 +66,11 @@ Options:
   --from, --to       Whole UTC seconds, like 2026-04-01T16:00:00Z.
   --min-usdc <n>     Print burns of at least n USDC (default 1000000).
   --max-tx <n>       Read at most n transactions (default 12000).
+  --sigs <s>,<s>     replay cctp: up to 10 transaction signatures to read.
+  --recent           replay cctp: reads the newest signatures of the CCTP v2 program and shows at most the first 3
+                     burns among them.
+  --limit <n>        With --recent: how many of the newest signatures to read, 1 to 1000 (default 100).
+                     It is not the number of burns shown.
   --state <file>     replay cctp over a window only: keeps progress in this file. If the run stops (for example a
                      node that keeps refusing), the same command with the same file goes on from where it stopped.
   --pack <folder>    replay incident, one incident only: write an evidence pack into a new or empty folder.
@@ -102,6 +107,8 @@ export function parseArgs(argv: readonly string[]): Parsed {
       continue;
     }
     const eq = a.indexOf('=');
+    const name = eq > 0 ? a.slice(2, eq) : a.slice(2);
+    if (opts.has(name)) throw new UsageError(`--${name} is given twice`);
     if (eq > 0) opts.set(a.slice(2, eq), a.slice(eq + 1));
     else if (i + 1 < argv.length && (!argv[i + 1]!.startsWith('--') || argv[i + 1] === '-')) opts.set(a.slice(2), argv[++i]!);
     else opts.set(a.slice(2), true);
@@ -140,13 +147,13 @@ export function windowCase(opts: Parsed['opts']): DriftCase {
   if (alsoRaw === true) throw new UsageError('--also takes addresses');
   const also = typeof alsoRaw === 'string' ? alsoRaw.split(',').filter((s) => s !== '') : [];
   if (also.length > 20 || !also.every(isKey)) throw new UsageError('--also takes 1 to 20 addresses, comma separated');
-  return { id: 'W', slug: 'window', name: `window ${program}`, kind: 'program-control', program, from, to, maxPagesPerAddress: Math.max(1, num(opts, 'max-pages', 20, 200)), adminAccounts: [], extraAddresses: also, multisigs: [], councilKeys: [], mints: [] };
+  return { id: 'W', slug: 'window', name: `window ${program}`, kind: 'program-control', program, from, to, maxPagesPerAddress: num(opts, 'max-pages', 20, 200, 1), adminAccounts: [], extraAddresses: also, multisigs: [], councilKeys: [], mints: [] };
 }
 
-function num(opts: Parsed['opts'], key: string, fallback: number, max: number): number {
+function num(opts: Parsed['opts'], key: string, fallback: number, max: number, min = 0): number {
   const v = opts.get(key);
   if (v === undefined) return fallback;
-  if (typeof v !== 'string' || !/^\d+$/.test(v) || Number(v) > max) throw new UsageError(`--${key} takes a whole number up to ${max}`);
+  if (typeof v !== 'string' || !/^\d+$/.test(v) || Number(v) > max || Number(v) < min) throw new UsageError(min > 0 ? `--${key} takes a whole number from ${min} to ${max}` : `--${key} takes a whole number up to ${max}`);
   return Number(v);
 }
 
@@ -175,7 +182,7 @@ export function cctpArgs(opts: Parsed['opts']): CctpArgs {
   if (mode === 'window') {
     if (utcSeconds(to, '--to') <= utcSeconds(from, '--from')) throw new UsageError('--to must be after --from');
   }
-  return { mode, from, to, minUsdc: num(opts, 'min-usdc', 1000000, 1000000000), maxTx: num(opts, 'max-tx', 12000, 50000), limit: num(opts, 'limit', 100, 1000), iris: num(opts, 'iris', 0, 10), sigs };
+  return { mode, from, to, minUsdc: num(opts, 'min-usdc', 1000000, 1000000000), maxTx: num(opts, 'max-tx', 12000, 50000, 1), limit: num(opts, 'limit', 100, 1000, 1), iris: num(opts, 'iris', 0, 10), sigs };
 }
 
 export type Incident = IncidentCase | DriftCase;
@@ -265,9 +272,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (cmd === 'replay cctp') {
       if (rest.length > 0) throw new UsageError('replay cctp takes no address');
       const a = cctpArgs(opts);
-      say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
       const statePath = opts.get('state');
       if (statePath !== undefined && (typeof statePath !== 'string' || a.mode !== 'window')) throw new UsageError('--state <file> works with replay cctp --from and --to only');
+      say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
       await replayCctp(a, { rpc, fetch: io.fetch, say, ...(typeof statePath === 'string' ? { state: io.stateStore ? io.stateStore(statePath) : fileState(statePath) } : {}) });
       return 0;
     }

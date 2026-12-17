@@ -21,7 +21,7 @@ The last command prints `VERIFY ok` when every file in the pack is unchanged and
 
 | Command | What it prints |
 |---|---|
-| `replay cctp` | Every CCTP burn on Solana in a time window: who burned, how much USDC, which chain it was sent to, and the recipient there. All of this is read from the burn itself. Then totals per burner and per recipient. |
+| `replay cctp` | Every CCTP burn on Solana in a time window: who burned, how much USDC, which chain it was sent to, and the recipient there. All of this is read from the burn itself. Then totals per burner and per recipient. `--recent` reads the newest `--limit` signatures (default 100) and shows at most the first 3 burns among them. |
 | `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as harmless. |
 | `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. For BonkDAO BIP-76, Raydium and Loopscale, `--stake <a>,<a>` names up to 20 stake accounts of the watched wallet. |
 | `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |

@@ -78,7 +78,7 @@ describe('replay window', () => {
     };
     await bad(base.filter((_, i) => i !== 4 && i !== 5), 'replay window needs --program <address>');
     await bad([...base, '--also', 'not-an-address'], '--also takes 1 to 20 addresses, comma separated');
-    await bad([...base, '--max-pages', '201'], '--max-pages takes a whole number up to 200');
+    await bad([...base, '--max-pages', '201'], '--max-pages takes a whole number from 1 to 200');
     await bad([...base.slice(0, 9), '2026-04-01T15:00:00Z'], '--to must be after --from');
     await bad(['replay', 'cctp', '--rpc', 'https://node.invalid', '--recent', '--program', PROGRAM], '--program works with replay window only');
     await bad([...base, PROGRAM], 'replay window takes no address; give the program with --program');

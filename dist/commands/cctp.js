@@ -196,11 +196,15 @@ async function replayCctp(a, io) {
         const page = await rpc('getSignaturesForAddress', [cctp_1.TMM_V2, { limit: a.limit, commitment: 'confirmed' }]);
         const sigs = Array.isArray(page) ? page.filter((r) => r.err === null) : [];
         say(`COVERAGE v2 ${cctp_1.TMM_V2} recent=${sigs.length}`);
+        let read = 0;
         for (const r of sigs) {
             if (printed.length >= 3)
                 break;
             await take(r.signature, 0n);
+            read += 1;
         }
+        if (printed.length >= 3 && read < sigs.length)
+            say(`STOP --recent shows at most 3 burns: ${printed.length} shown after reading ${read} of ${sigs.length} signatures`);
     }
     else if (a.mode === 'sigs') {
         say(`COVERAGE sigs=${a.sigs.length}`);

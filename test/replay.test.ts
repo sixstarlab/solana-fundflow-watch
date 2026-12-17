@@ -227,7 +227,7 @@ describe('replay cctp --recent says when it stops', () => {
   it('help and README say what --limit counts', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
-    expect(HELP).toContain('--limit <n>        With --recent: how many of the newest signatures to read, 1 to 1000 (default 100). It is not the number of burns shown.');
+    expect(HELP).toContain('--limit <n>        With --recent: how many of the newest signatures to read, 1 to 1000 (default 100).\n                     It is not the number of burns shown.');
     expect(readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')).toContain('`--recent` reads the newest `--limit` signatures (default 100) and shows at most the first 3 burns among them.');
   });
 });
