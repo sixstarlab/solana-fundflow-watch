@@ -27,3 +27,13 @@ jobs:
           set +e
           RPC_URL=https://node.invalid MULTISIGS= PROGRAMS= CLI=dist/cli.js bash scripts/action-check.sh
           test "$?" -eq 2
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
