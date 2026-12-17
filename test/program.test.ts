@@ -150,6 +150,39 @@ describe('check program', () => {
     expect(control(out)).toMatch(/grade=council_with_window keys-to-take=5 window=86400s unproven=no reason="5 keys are needed to take control, after a wait of 1 day\."/);
   });
 
+  const direct = async (address: string, accounts: Record<string, readonly [string, Buffer]>, txs: Record<string, Record<string, unknown>>, sigsBy: Record<string, string[]>) => {
+    const out: string[] = [];
+    const rpc = fakeRpc({
+      getAccountInfo: ([a]) => (accounts[a as string] ? accountInfo(accounts[a as string]![0], accounts[a as string]![1]) : { context: { slot: 1 }, value: null }),
+      getSignaturesForAddress: ([a]) => (sigsBy[a as string] ?? []).map((s) => ({ signature: s, err: null })),
+      getTransaction: ([s]) => txs[s as string] ?? null,
+    });
+    const code = await checkPrograms([address], { rpc, say: (l) => out.push(l) });
+    return { code, out };
+  };
+
+  it('finds the multisig behind an EMPTY Squads v4 vault typed in directly (no account, 0 lamports)', async () => {
+    const ms = offKey('ms-behind-empty-vault');
+    const vault = v4Vault(ms, 0);
+    const t = sig('empty-vault-tx');
+    const { code, out } = await direct(
+      vault,
+      { [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 5, timeLock: 86400, members: Array.from({ length: 10 }, (_, i) => member(i)) })] },
+      { [t]: txJson({ instructions: [{ program: SQUADS_V4, accounts: [ms, vault, key('payer')], data: Buffer.alloc(8) }] }) },
+      { [vault]: [t] },
+    );
+    expect(code).toBe(0);
+    expect(out[0]).toBe(`PROGRAM ${vault} kind=pda programdata=none upgrade-authority=none`);
+    expect(control(out)).toMatch(/grade=council_with_window keys-to-take=5 window=86400s unproven=no/);
+  });
+
+  it('an empty off-curve address with no history is still "no account", exit 2', async () => {
+    const vault = v4Vault(offKey('never-used'), 0);
+    const { code, out } = await direct(vault, {}, {}, {});
+    expect(code).toBe(2);
+    expect(out[0]).toBe(`NOT-CHECKED ${vault} no account`);
+  });
+
   it('proves a DAO treasury on an allow-listed governance program, with its hold-up time', async () => {
     const governance = key('governance');
     const treasury = nativeTreasury(governance, GOV);
