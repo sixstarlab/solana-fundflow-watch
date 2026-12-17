@@ -153,3 +153,13 @@ A sixteenth set was signed 2026-12-16 at 19:19:59 UTC, for version 0.1.3.
 |---|---|---|
 | TO-3390 | Version 0.1.3 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3391 | The v0.1.3 release notes | GitHub release `v0.1.3` |
+
+A seventeenth set was signed 2026-12-17 at 06:54:48 UTC, for the fixes from an outside review (CC436).
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3394 | The stake handover event's `signed` and `via` fields | `src/wallet.ts` |
+| TO-3395 | `check multisig` on a Squads v3 multisig | `src/commands/check.ts`, `src/cli.ts` (help), `README.md`, `action.yml` |
+| TO-3396 | The README rows for `check multisig`, `check program` and `pack verify`, the "stores nothing" line, and the npm description | `README.md`, `package.json` |
+| TO-3397 | The `--state` and `--quiet` messages and the `--quiet` help line | `src/cli.ts` |
+| TO-3398 | The CCTP domain names | `src/cctp.ts` |
