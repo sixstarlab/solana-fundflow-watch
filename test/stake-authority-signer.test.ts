@@ -65,14 +65,23 @@ describe('SA-617 follows the signer', () => {
     expect(stakeAuthorityChangesOf(onCurve, tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([STAKE, onCurve], 1)], [false, true]))).toEqual([]);
   });
 
-  it('an inner instruction: a program address wallet can sign through its program: it fires, marked not proven', () => {
+  it('an inner instruction: a program address wallet can sign through its program: it fires, marked not proven, for a stake account the watch names', () => {
     const pda = [...Array(40).keys()].map((i) => k(`signer test pda ${i}`)).find((a) => isOnCurve(a) === false)!;
-    const e = stakeAuthorityChangesOf(pda, tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([STAKE, pda], 1)], [false, true]));
-    expect(e.map((x) => x.fields.signed)).toEqual(['unproven']);
+    const t = tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([STAKE, pda], 1)], [false, true]);
+    expect(stakeAuthorityChangesOf(pda, t, { knownStake: new Set([STAKE]) }).map((x) => x.fields.signed)).toEqual(['unproven']);
   });
 
-  it('no signer list (an answer without a message header): it fires on the slot, marked not proven', () => {
-    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 0)])).map((x) => x.fields.signed)).toEqual(['unproven']);
+  it('spoof on a program address wallet: a stranger lists the watched vault in an inner Authorize of HIS stake account: nothing', () => {
+    const pda = [...Array(40).keys()].map((i) => k(`signer test pda ${i}`)).find((a) => isOnCurve(a) === false)!;
+    const HIS = k('signer test his stake');
+    const t = tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([HIS, CLOCK, STRANGER, pda], 1)], [false, true]);
+    expect(stakeAuthorityChangesOf(pda, t)).toEqual([]);
+    expect(stakeAuthorityChangesOf(pda, t, { knownStake: new Set([STAKE]) })).toEqual([]);
+  });
+
+  it('no signer list (an answer without a message header): only for a stake account the watch names, marked not proven', () => {
+    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 0)]), { knownStake: new Set([STAKE]) }).map((x) => x.fields.signed)).toEqual(['unproven']);
+    expect(stakeAuthorityChangesOf(WALLET, tx(undefined, [authorize([STAKE, WALLET], 0)]))).toEqual([]);
   });
 
   it('AuthorizeWithSeed (8): the wallet is the base and signs: it fires; the base did not sign: nothing', () => {
