@@ -26,7 +26,7 @@ function firstOf(times, attackS) {
     return { first, lead: first !== null && attackS !== null ? attackS - first : null, count: times.length, before: attackS === null ? 0 : known.filter((t) => t < attackS).length };
 }
 /** The alerts this repository's rules make for one transaction. */
-function alertsOf(inc, programData, tx) {
+function alertsOf(inc, programData, tx, knownStake) {
     const watched = {
         programs: inc.watch.programs.filter((p) => programData[p]).map((p) => ({ program: p, programData: programData[p] })),
         mints: inc.watch.mints,
@@ -38,7 +38,7 @@ function alertsOf(inc, programData, tx) {
         out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${(0, exports.fieldWords)(e.fields)}`, follow: [] });
     }
     for (const wallet of inc.watch.wallets) {
-        const events = (0, wallet_1.walletEvents)(wallet, tx);
+        const events = (0, wallet_1.walletEvents)(wallet, tx, knownStake ? { knownStake } : {});
         const burns = events.some((e) => e.kind === 'WALLET_OUTFLOW') ? (0, wallet_1.cctpBurnsBy)(wallet, tx) : [];
         events.forEach((e, i) => out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${(0, exports.fieldWords)(e.fields)}`, follow: i === 0 ? burns.map((b) => (0, cctp_1.burnLine)((0, rpc_1.iso)(tx.blockTime), tx.signature, b)) : [] }));
     }
@@ -56,7 +56,7 @@ async function replayIncident(inc, io) {
     say(`INCIDENT ${inc.id} ${inc.name}`);
     try {
         const w = inc.watch;
-        say(`WATCH ${inc.id} wallets=${w.wallets.join(',') || 'none'} programs=${w.programs.join(',') || 'none'} mints=${w.mints.join(',') || 'none'}`);
+        say(`WATCH ${inc.id} wallets=${w.wallets.join(',') || 'none'} programs=${w.programs.join(',') || 'none'} mints=${w.mints.join(',') || 'none'}${io.knownStake && io.knownStake.size > 0 ? ` stake=${[...io.knownStake].join(',')}` : ''}`);
         const programData = {};
         for (const p of w.programs) {
             const pd = await programDataOf(rpc, p);
@@ -102,7 +102,7 @@ async function replayIncident(inc, io) {
             const t = tx.blockTime ?? null;
             if (label === inc.attack && t !== null)
                 attackS = t;
-            for (const a of alertsOf(inc, programData, tx)) {
+            for (const a of alertsOf(inc, programData, tx, io.knownStake)) {
                 alerts.push({ t, line: a.line });
                 say(`ALERT ${inc.id} ${(0, rpc_1.iso)(t)} ${a.line}`);
                 for (const f of a.follow)

@@ -23,7 +23,7 @@ Usage:
   solana-fundflow-watch replay cctp --rpc <url> --from <utc> --to <utc> [--min-usdc <n>] [--max-tx <n>] [--iris <n>] [--state <file>]
   solana-fundflow-watch replay cctp --rpc <url> --sigs <sig>,<sig>      [--iris <n>]
   solana-fundflow-watch replay cctp --rpc <url> --recent [--limit <n>]  [--iris <n>]
-  solana-fundflow-watch replay incident <name|all> --rpc <url>
+  solana-fundflow-watch replay incident <name|all> --rpc <url> [--stake <a>,<a>]
   solana-fundflow-watch replay incident <name> --rpc <url> --pack <folder> --key <file> [--node-label <name>]
   solana-fundflow-watch replay window --program <address> --rpc <url> --from <utc> --to <utc> [--also <address>,<address>] [--max-pages <n>]
   solana-fundflow-watch pack verify <folder> [--public-key <file>] [--quiet]
@@ -76,6 +76,9 @@ Options:
   --program <a>      replay window: the upgradeable program to replay.
   --also <a>,<a>     replay window: up to 20 more addresses whose transactions in the window are read too, such as
                      a protocol's admin key.
+  --stake <a>,<a>    replay incident: up to 20 stake accounts that belong to a watched wallet. A wallet that is a
+                     program address (a Squads vault, a DAO treasury) can sign only through its program, which the
+                     answer does not mark, so its stake alerts (SA-617, SA-618) count only for stake accounts named here.
   --max-pages <n>    replay window: pages of 1000 signatures read per address (default 20, at most 200).
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
   --help             This text.
@@ -106,7 +109,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'quiet', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
 
 const WINDOW_ONLY = ['program', 'also', 'max-pages'] as const;
 
@@ -207,6 +210,10 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
     for (const k of WINDOW_ONLY) if (opts.has(k) && cmd !== 'replay window') throw new UsageError(`--${k} works with replay window only`);
     if (opts.has('quiet')) throw new UsageError('--quiet works with pack verify only');
+    if (opts.has('stake') && cmd !== 'replay incident') throw new UsageError('--stake works with replay incident only');
+    const stakeRaw = opts.get('stake');
+    const stakeList = typeof stakeRaw === 'string' ? stakeRaw.split(',').filter((s) => s !== '') : [];
+    if (stakeRaw !== undefined && (stakeList.length === 0 || stakeList.length > 20 || !stakeList.every(isKey))) throw new UsageError('--stake takes 1 to 20 stake account addresses, comma separated');
     if (opts.has('state') && cmd !== 'replay cctp') throw new UsageError('--state <file> works with replay cctp --from and --to only');
     const raw = opts.get('rpc');
     if (raw === undefined || raw === true) throw new UsageError('--rpc <url> is required: give the https URL of a Solana node you choose');
@@ -252,7 +259,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           } catch (e) {
             sayRun(`INCIDENT ${inc.id} stopped: ${e instanceof Error ? e.message : String(e)}`);
           }
-        } else if (await replayIncident(inc, { rpc, say: sayRun, maxTx: file.maxTx })) ok += 1;
+        } else if (await replayIncident(inc, { rpc, say: sayRun, maxTx: file.maxTx, ...(stakeList.length > 0 ? { knownStake: new Set(stakeList) } : {}) })) ok += 1;
       }
       sayRun(`RULES-REPLAY incidents: ${ok} of ${list.length} read`);
       if (rec && signingKey && typeof packDir === 'string') {

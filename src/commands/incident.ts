@@ -43,6 +43,8 @@ export interface IncidentIo {
   readonly rpc: Rpc;
   readonly say: (line: string) => void;
   readonly maxTx: number;
+  /** Stake accounts named with --stake: an unproven signature (a program address wallet) counts for these only. */
+  readonly knownStake?: ReadonlySet<string>;
 }
 
 interface Alert {
@@ -64,7 +66,7 @@ export function firstOf(times: readonly (number | null)[], attackS: number | nul
 }
 
 /** The alerts this repository's rules make for one transaction. */
-export function alertsOf(inc: IncidentCase, programData: Readonly<Record<string, string>>, tx: SolTransaction): { line: string; follow: string[] }[] {
+export function alertsOf(inc: IncidentCase, programData: Readonly<Record<string, string>>, tx: SolTransaction, knownStake?: ReadonlySet<string>): { line: string; follow: string[] }[] {
   const watched: SolWatched = {
     programs: inc.watch.programs.filter((p) => programData[p]).map((p) => ({ program: p, programData: programData[p]! })),
     mints: inc.watch.mints,
@@ -76,7 +78,7 @@ export function alertsOf(inc: IncidentCase, programData: Readonly<Record<string,
     out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${fieldWords(e.fields)}`, follow: [] });
   }
   for (const wallet of inc.watch.wallets) {
-    const events = walletEvents(wallet, tx);
+    const events = walletEvents(wallet, tx, knownStake ? { knownStake } : {});
     const burns = events.some((e) => e.kind === 'WALLET_OUTFLOW') ? cctpBurnsBy(wallet, tx) : [];
     events.forEach((e, i) => out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${fieldWords(e.fields)}`, follow: i === 0 ? burns.map((b) => burnLine(iso(tx.blockTime), tx.signature, b)) : [] }));
   }
@@ -95,7 +97,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
   say(`INCIDENT ${inc.id} ${inc.name}`);
   try {
     const w = inc.watch;
-    say(`WATCH ${inc.id} wallets=${w.wallets.join(',') || 'none'} programs=${w.programs.join(',') || 'none'} mints=${w.mints.join(',') || 'none'}`);
+    say(`WATCH ${inc.id} wallets=${w.wallets.join(',') || 'none'} programs=${w.programs.join(',') || 'none'} mints=${w.mints.join(',') || 'none'}${io.knownStake && io.knownStake.size > 0 ? ` stake=${[...io.knownStake].join(',')}` : ''}`);
     const programData: Record<string, string> = {};
     for (const p of w.programs) {
       const pd = await programDataOf(rpc, p);
@@ -133,7 +135,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
       }
       const t = tx.blockTime ?? null;
       if (label === inc.attack && t !== null) attackS = t;
-      for (const a of alertsOf(inc, programData, tx)) {
+      for (const a of alertsOf(inc, programData, tx, io.knownStake)) {
         alerts.push({ t, line: a.line });
         say(`ALERT ${inc.id} ${iso(t)} ${a.line}`);
         for (const f of a.follow) say(`FOLLOW ${inc.id} ${f}`);
