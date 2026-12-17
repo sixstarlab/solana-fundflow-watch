@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 import { type Burn, burnsIn } from './cctp';
+import { isOnCurve } from './curve';
 import { type Decoded, PROGRAMS, SolDecodeError, decodeInstruction } from './decode';
 import type { SolTransaction } from './tx';
 
@@ -15,7 +16,11 @@ import type { SolTransaction } from './tx';
  *   SA-340 WALLET_OWNER_CHANGE  a System Assign of the wallet to another program, or a token account of the wallet handed to
  *                               another owner (SetAuthority AccountOwner).
  *   SA-617 WALLET_STAKE_AUTHORITY_CHANGE  a stake account's staker or withdrawer authority moved from the wallet to another
- *                               address (stake Authorize / AuthorizeChecked, in either account order the program accepts).
+ *                               address (stake Authorize / AuthorizeChecked, in either account order the program accepts, and
+ *                               the seed variants AuthorizeWithSeed / AuthorizeCheckedWithSeed, `via` naming the seed address).
+ *                               It fires only when the wallet SIGNED (signed=yes), or could have signed through its program
+ *                               (signed=unproven); an instruction that merely lists the wallet raises nothing. One event per
+ *                               instruction, so a staker move and a withdrawer move are two events, told apart by `role`.
  *                               The Step Finance treasury takeover (2026-01-31) was this shape; the withdraw came 45 hours later.
  * A transaction without balances in the expected shape answers no SA-210 (it could not be read; it is not a theft).
  */
@@ -103,11 +108,34 @@ export function ownerChangesOf(wallet: string, tx: SolTransaction): WalletEvent[
   return out;
 }
 
+/**
+ * Did `who` sign instruction `index`? 'yes' when it signed the transaction. For an inner instruction a program address can
+ * sign through its program, which the answer does not mark: 'unproven'. A key on the curve that did not sign the
+ * transaction did not sign: 'no'. Without a signer list (no message header) nothing can be told apart: 'unproven'.
+ */
+function signedBy(who: string, tx: SolTransaction, index: number): 'yes' | 'unproven' | 'no' {
+  if (!tx.signers) return 'unproven';
+  if (tx.signers.includes(who)) return 'yes';
+  if (tx.inner?.[index] === true && isOnCurve(who) === false) return 'unproven';
+  return 'no';
+}
+
 export function stakeAuthorityChangesOf(wallet: string, tx: SolTransaction): WalletEvent[] {
   const out: WalletEvent[] = [];
   eachDecoded(tx, (d, index) => {
-    if (d.kind !== 'StakeAuthorize' || d.currentAuthority !== wallet || d.newAuthority === wallet) return;
-    out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields: { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority } });
+    if (d.kind !== 'StakeAuthorize' || d.newAuthority === wallet) return;
+    let signed: 'yes' | 'unproven' | 'no' = 'no';
+    let via: string | null = null;
+    if (d.seed && (d.seed.base === wallet || d.seed.address === wallet)) {
+      signed = signedBy(d.seed.base, tx, index);
+      via = d.seed.address;
+    } else if (tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet) {
+      signed = signedBy(wallet, tx, index);
+    }
+    if (signed === 'no') return;
+    const fields: Record<string, string> = { wallet, stake: d.stakeAccount, role: d.role, to: d.newAuthority, signed };
+    if (via !== null) fields.via = via;
+    out.push({ alertId: 'SA-617', kind: 'WALLET_STAKE_AUTHORITY_CHANGE', key: `stake|${wallet}|${tx.signature}|${index}`, signature: tx.signature, fields });
   });
   return out;
 }

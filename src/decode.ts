@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 import { createHash } from 'node:crypto';
-import { base58Encode } from './base58';
+import { base58Decode, base58Encode } from './base58';
 
 /**
  * SOLANA INSTRUCTION DECODERS. Pure: bytes in, typed fields out. Nothing here reads a chain.
@@ -104,7 +104,19 @@ export type Decoded =
   | { readonly kind: 'NonceAuthorize'; readonly nonceAccount: string; readonly currentAuthority: string; readonly newAuthority: string }
   | { readonly kind: 'NonceAdvance'; readonly nonceAccount: string; readonly authority: string }
   | { readonly kind: 'SystemAssign'; readonly account: string; readonly owner: string }
-  | { readonly kind: 'StakeAuthorize'; readonly checked: boolean; readonly stakeAccount: string; readonly currentAuthority: string; readonly newAuthority: string; readonly role: 'staker' | 'withdrawer' }
+  | {
+      readonly kind: 'StakeAuthorize';
+      readonly checked: boolean;
+      readonly stakeAccount: string;
+      /** The account at the authority slot (for the seed variants, the base). The program does not check this slot is the authority. */
+      readonly currentAuthority: string;
+      readonly newAuthority: string;
+      readonly role: 'staker' | 'withdrawer';
+      /** Every account of the instruction that can carry the authority's signature: all but the stake account, the Clock sysvar and the new authority. */
+      readonly signerSlots: readonly string[];
+      /** AuthorizeWithSeed (8) and AuthorizeCheckedWithSeed (11): the authority is the address made from `base`, which must sign. */
+      readonly seed?: { readonly base: string; readonly address: string };
+    }
   | { readonly kind: 'SquadsConfig'; readonly multisig: string; readonly configAuthority: string; readonly change: SquadsChange; readonly memo: string | null }
   | { readonly kind: 'SquadsConfigTransactionExecute'; readonly multisig: string; readonly member: string; readonly proposal: string; readonly transaction: string }
   | { readonly kind: 'SquadsConfigProposal'; readonly multisig: string; readonly transaction: string; readonly creator: string; readonly actions: readonly SquadsAction[]; readonly memo: string | null }
@@ -311,7 +323,9 @@ function decodeSystem(ix: RawInstruction): Decoded {
  * The Clock sysvar. The stake program takes Authorize and AuthorizeChecked in TWO account orders: when account 1 is this
  * sysvar (the order @solana/web3.js v1 builds), the authority is account 2 and, for AuthorizeChecked, the new authority is
  * account 3; otherwise they are accounts 1 and 2. Read from solana-program/stake program/src/processor.rs,
- * process_authorize and process_authorize_checked, at 76fd2b91, on 2026-12-16.
+ * process_authorize and process_authorize_checked, at 76fd2b91, on 2026-12-16. Neither order makes the program check that
+ * slot: it collects every signer of the instruction and checks the current authority is among them, so `signerSlots`
+ * lists every account that can carry it (re-read at main 5df06a81 on 2026-12-17, with the seed variants 8 and 11).
  */
 const CLOCK_SYSVAR = 'SysvarC1ock11111111111111111111111111111111';
 
@@ -325,12 +339,39 @@ function decodeStake(ix: RawInstruction): Decoded {
     if (n === 1) return 'withdrawer';
     throw new SolDecodeError('MALFORMED', `stake: StakeAuthorize is ${n}, not 0 or 1`);
   };
+  const slots = (newAuthority: string): string[] => ix.accounts.slice(1).filter((a, i, all) => a !== CLOCK_SYSVAR && a !== newAuthority && all.indexOf(a) === i);
+  const seedText = (): string => {
+    const n = c.u64('authority seed length');
+    if (n > 32n) throw new SolDecodeError('MALFORMED', `stake: authority seed is ${n} bytes, more than 32`);
+    return new TextDecoder('utf-8', { fatal: false }).decode(c.take(Number(n), 'authority seed'));
+  };
+  const derived = (base: string, seed: string, owner: string): string => {
+    const b = base58Decode(base);
+    const o = base58Decode(owner);
+    if (b === undefined || b.length !== 32 || o === undefined || o.length !== 32) throw new SolDecodeError('MALFORMED', 'stake: seed base or owner is not a 32 byte address');
+    return base58Encode(createHash('sha256').update(b).update(Buffer.from(seed, 'utf8')).update(o).digest());
+  };
   if (tag === 1) {
     const newAuthority = c.key('new authority');
-    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority') };
+    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority'), signerSlots: slots(newAuthority) };
   }
   if (tag === 10) {
-    return { kind: 'StakeAuthorize', checked: true, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority'), newAuthority: account(ix, at + 1, who, 'new authority') };
+    const newAuthority = account(ix, at + 1, who, 'new authority');
+    return { kind: 'StakeAuthorize', checked: true, role: role(c.u32('stake authorize')), stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: account(ix, at, who, 'authority'), newAuthority, signerSlots: slots(newAuthority) };
+  }
+  if (tag === 8) {
+    const newAuthority = c.key('new authority');
+    const r = role(c.u32('stake authorize'));
+    const seed = seedText();
+    const base = account(ix, 1, who, 'authority base');
+    return { kind: 'StakeAuthorize', checked: false, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
+  }
+  if (tag === 11) {
+    const r = role(c.u32('stake authorize'));
+    const seed = seedText();
+    const base = account(ix, 1, who, 'authority base');
+    const newAuthority = account(ix, ix.accounts[2] === CLOCK_SYSVAR ? 3 : 2, who, 'new authority');
+    return { kind: 'StakeAuthorize', checked: true, newAuthority, role: r, stakeAccount: account(ix, 0, who, 'stake'), currentAuthority: base, signerSlots: slots(newAuthority), seed: { base, address: derived(base, seed, c.key('authority owner')) } };
   }
   throw new SolDecodeError('UNKNOWN_INSTRUCTION', `${who} variant ${tag}`);
 }

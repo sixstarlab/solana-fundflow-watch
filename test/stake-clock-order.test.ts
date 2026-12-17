@@ -22,11 +22,11 @@ const newBytes = Array.from(createHash('sha256').update('the new withdrawer').di
 describe('stake authority moves in the Clock order', () => {
   it('Authorize: the authority is account 2 when account 1 is the Clock', () => {
     const d = decodeInstruction({ programId: PROGRAMS.stake, accounts: [STAKE, CLOCK, OLD], data: Uint8Array.from([...u32(1), ...newBytes, ...u32(1)]) });
-    expect(d).toEqual({ kind: 'StakeAuthorize', checked: false, newAuthority: NEW, role: 'withdrawer', stakeAccount: STAKE, currentAuthority: OLD });
+    expect(d).toEqual({ kind: 'StakeAuthorize', checked: false, newAuthority: NEW, role: 'withdrawer', stakeAccount: STAKE, currentAuthority: OLD, signerSlots: [OLD] });
   });
   it('AuthorizeChecked: the new authority is account 3 when account 1 is the Clock, never the old one', () => {
     const d = decodeInstruction({ programId: PROGRAMS.stake, accounts: [STAKE, CLOCK, OLD, NEW], data: Uint8Array.from([...u32(10), ...u32(1)]) });
-    expect(d).toEqual({ kind: 'StakeAuthorize', checked: true, role: 'withdrawer', stakeAccount: STAKE, currentAuthority: OLD, newAuthority: NEW });
+    expect(d).toEqual({ kind: 'StakeAuthorize', checked: true, role: 'withdrawer', stakeAccount: STAKE, currentAuthority: OLD, newAuthority: NEW, signerSlots: [OLD] });
   });
   it('the order without the Clock is unchanged', () => {
     const d = decodeInstruction({ programId: PROGRAMS.stake, accounts: [STAKE, OLD, NEW], data: Uint8Array.from([...u32(10), ...u32(0)]) });
@@ -38,6 +38,19 @@ describe('stake authority moves in the Clock order', () => {
       accounts: [
         { pubkey: STAKE, isSigner: false, isWritable: true },
         { pubkey: CLOCK, isSigner: false, isWritable: false },
+        { pubkey: OLD, isSigner: true, isWritable: false },
+      ],
+      data: Uint8Array.from([...u32(1), ...newBytes, ...u32(1)]),
+    };
+    expect(movesOf([ix]).moves).toEqual([{ kind: 'control', what: 'stake withdrawer authority', account: STAKE, to: NEW }]);
+  });
+  it('a Realms proposal whose signer sits past a decoy at account 2 is still a control move', () => {
+    const ix = {
+      programId: PROGRAMS.stake,
+      accounts: [
+        { pubkey: STAKE, isSigner: false, isWritable: true },
+        { pubkey: CLOCK, isSigner: false, isWritable: false },
+        { pubkey: k('a decoy'), isSigner: false, isWritable: false },
         { pubkey: OLD, isSigner: true, isWritable: false },
       ],
       data: Uint8Array.from([...u32(1), ...newBytes, ...u32(1)]),

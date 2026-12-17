@@ -31,6 +31,10 @@ export interface SolTransaction {
   readonly instructions: readonly RawInstruction[];
   readonly balances?: SolBalances;
   readonly blockTime?: number;
+  /** The accounts that signed the transaction (the first `header.numRequiredSignatures` message keys); absent when the answer had no header. */
+  readonly signers?: readonly string[];
+  /** Per entry of `instructions`, true when it is an inner instruction (run by a program, so its signers are not marked). */
+  readonly inner?: readonly boolean[];
 }
 
 export class TxReadError extends Error {
@@ -70,13 +74,23 @@ export function readTransaction(signature: string, r: unknown): SolTransaction {
   if (!Array.isArray(message.instructions)) return bad('instructions');
   const inner = Array.isArray(r.meta.innerInstructions) ? r.meta.innerInstructions : [];
   const flat: RawInstruction[] = [];
+  const isInner: boolean[] = [];
   message.instructions.forEach((t: unknown, i: number) => {
     flat.push(ix(t));
-    for (const group of inner) if (isRecord(group) && group.index === i && Array.isArray(group.instructions)) for (const g of group.instructions) flat.push(ix(g));
+    isInner.push(false);
+    for (const group of inner)
+      if (isRecord(group) && group.index === i && Array.isArray(group.instructions))
+        for (const g of group.instructions) {
+          flat.push(ix(g));
+          isInner.push(true);
+        }
   });
+  const header = isRecord(message.header) ? message.header : undefined;
+  const required = header?.numRequiredSignatures;
+  const signers = Number.isSafeInteger(required) && (required as number) >= 1 && (required as number) <= (message.accountKeys as string[]).length ? (message.accountKeys as string[]).slice(0, required as number) : undefined;
   const balances = readBalances(keys, r.meta);
   const blockTime = Number.isSafeInteger(r.blockTime) && (r.blockTime as number) > 0 ? (r.blockTime as number) : undefined;
-  return { signature, slot: r.slot as number, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, ...(balances ? { balances } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
+  return { signature, slot: r.slot as number, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, inner: isInner, ...(signers ? { signers } : {}), ...(balances ? { balances } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
 }
 
 function tokenBalances(raw: unknown, keyCount: number): SolTokenBalance[] | undefined {

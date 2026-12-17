@@ -61,8 +61,8 @@ describe('SA-617 follows the signer', () => {
   });
 
   it('an inner instruction: an on-curve wallet that did not sign the transaction cannot have signed it: nothing', () => {
-    expect(isOnCurve(WALLET)).toBe(true);
-    expect(stakeAuthorityChangesOf(WALLET, tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([STAKE, WALLET], 1)], [false, true]))).toEqual([]);
+    const onCurve = [...Array(40).keys()].map((i) => k(`signer test key ${i}`)).find((a) => isOnCurve(a) === true)!;
+    expect(stakeAuthorityChangesOf(onCurve, tx([STRANGER], [{ programId: k('signer test program'), accounts: [], data: new Uint8Array() }, authorize([STAKE, onCurve], 1)], [false, true]))).toEqual([]);
   });
 
   it('an inner instruction: a program address wallet can sign through its program: it fires, marked not proven', () => {
