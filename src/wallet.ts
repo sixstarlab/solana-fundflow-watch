@@ -15,12 +15,17 @@ import type { SolTransaction } from './tx';
  *   SA-251 WALLET_APPROVAL      an SPL Token or Token-2022 Approve / ApproveChecked whose owner is the wallet.
  *   SA-340 WALLET_OWNER_CHANGE  a System Assign of the wallet to another program, or a token account of the wallet handed to
  *                               another owner (SetAuthority AccountOwner).
- *   SA-617 WALLET_STAKE_AUTHORITY_CHANGE  a stake account's staker or withdrawer authority moved from the wallet to another
- *                               address (stake Authorize / AuthorizeChecked, in either account order the program accepts, and
- *                               the seed variants AuthorizeWithSeed / AuthorizeCheckedWithSeed, `via` naming the seed address).
- *                               It fires only when the wallet SIGNED (signed=yes), or could have signed through its program
- *                               (signed=unproven); an instruction that merely lists the wallet raises nothing. One event per
- *                               instruction, so a staker move and a withdrawer move are two events, told apart by `role`.
+ *   SA-617 WALLET_STAKE_AUTHORITY_CHANGE  a stake account's withdrawer authority moved from the wallet to another address
+ *                               (stake Authorize / AuthorizeChecked, in either account order the program accepts, and the seed
+ *                               variants AuthorizeWithSeed / AuthorizeCheckedWithSeed, `via` naming the seed address), or a
+ *                               lockup the wallet signed that names another custodian or locks the stake (SetLockup /
+ *                               SetLockupChecked, role=custodian, `until` the lockup end). A staker-only change is not
+ *                               reported: the staker can never withdraw (CC437). It fires only when the wallet SIGNED
+ *                               (signed=yes), or could have signed through its program (signed=unproven); an instruction that
+ *                               merely lists the wallet raises nothing. One event per instruction. LIMIT: a getTransaction
+ *                               answer has no signer bits for inner instructions, so a wallet that signed the outer
+ *                               transaction and is listed in an inner hand-over is reported even if the program did not
+ *                               pass its signature on (CC437 S3, S4, S5a).
  *                               The Step Finance treasury takeover (2026-01-31) was this shape; the withdraw came 45 hours later.
  *                               signed=unproven counts only for a stake account the watch names (knownStake): anyone can
  *                               list a program address as an extra account of an inner instruction on his own stake account.
