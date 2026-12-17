@@ -138,3 +138,15 @@ describe('a lockup the wallet signs that is already over, with the custodian lef
     expect(stakeAuthorityChangesOf(WALLET, t)).toHaveLength(1);
   });
 });
+
+describe('Step Finance 01-15 shape: a SetLockup that resets the lockup to all zeros is not a hand-over (box run e134aa42)', () => {
+  const ZERO = '11111111111111111111111111111111';
+  it('unix 0 and the all-zero custodian, with or without epoch 0: nothing', () => {
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(0)), none, some(keyBytes(ZERO))])))).toEqual([]);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(0)), some(Buffer.alloc(8)), some(keyBytes(ZERO))])))).toEqual([]);
+  });
+  it('controls: the all-zero custodian with a future lock freezes the stake and fires; a real custodian with a past lock fires', () => {
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), LOCK, none, some(keyBytes(ZERO))]))).map((e) => e.fields.to)).toEqual([ZERO]);
+    expect(stakeAuthorityChangesOf(WALLET, tx([WALLET], [STAKE, WALLET], Buffer.concat([u32(6), some(i64(0)), none, some(keyBytes(THIEF))])))).toHaveLength(1);
+  });
+});

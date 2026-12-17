@@ -125,7 +125,10 @@ function stakeAuthorityChangesOf(wallet, tx, o = {}) {
         // Custodian left as it was and every field it sets already over (a unix time at or before this transaction, epoch 0):
         // it cannot lock the stake longer than before, so it is not a hand-over. Without a transaction time it still fires.
         const unixOver = d.unixTimestamp === null || (tx.blockTime !== undefined && d.unixTimestamp <= BigInt(tx.blockTime));
-        if (d.custodian === null && unixOver && (d.epoch === null || d.epoch === 0n))
+        // The all-zero key as custodian with every lock field over is the lockup reset to its default (no lock, no custodian):
+        // nothing is handed over (Step Finance 2026-01-15, before a stake pool deposit). With a future lock it still fires.
+        const noCustodian = d.custodian === null || d.custodian === '11111111111111111111111111111111';
+        if (noCustodian && unixOver && (d.epoch === null || d.epoch === 0n))
             return;
         if (!(tx.signers ? d.signerSlots.includes(wallet) : d.currentAuthority === wallet))
             return;
