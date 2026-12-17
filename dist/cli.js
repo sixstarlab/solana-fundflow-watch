@@ -24,7 +24,7 @@ const incident_1 = require("./commands/incident");
 const realms_1 = require("./commands/realms");
 const pack_1 = require("./pack");
 const rpc_1 = require("./rpc");
-exports.VERSION = '0.1.3';
+exports.VERSION = '0.1.4';
 exports.HELP = `solana-fundflow-watch ${exports.VERSION}
 Read-only tools for following funds and control changes on Solana.
 It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
