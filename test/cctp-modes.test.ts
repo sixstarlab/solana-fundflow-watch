@@ -52,6 +52,11 @@ describe('an option the chosen way does not read is refused', () => {
     });
   }
 
+  it('--recent with a value and --sigs with none are refused, not run another way', async () => {
+    expect((await cli(['--recent', '5'])).out[0]).toBe('error: --recent takes no value');
+    expect((await cli(['--sigs'])).out[0]).toBe('error: --sigs takes 1 to 10 signatures');
+  });
+
   it('each way still runs with the options it reads (control: refused only by the dead node, not by the arguments)', async () => {
     for (const args of [['--sigs', SIG, '--iris', '1'], ['--recent', '--limit', '5', '--iris', '1'], ['--from', FROM, '--to', TO, '--min-usdc', '5', '--max-tx', '5', '--iris', '1']]) {
       const r = await cli(args);
