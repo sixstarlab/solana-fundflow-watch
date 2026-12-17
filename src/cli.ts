@@ -82,8 +82,9 @@ Options:
   --also <a>,<a>     replay window: up to 20 more addresses whose transactions in the window are read too, such as
                      a protocol's admin key.
   --stake <a>,<a>    replay incident: up to 20 stake accounts that belong to a watched wallet. A wallet that is a
-                     program address (a Squads vault, a DAO treasury) can sign only through its program, which the
-                     answer does not mark, so its stake alerts (SA-617, SA-618) count only for stake accounts named here.
+                     program address (a Squads vault, a DAO treasury) signs only through its program, and the
+                     transaction does not show that signature, so its stake alerts (SA-617, SA-618) count only for
+                     stake accounts named here.
   --max-pages <n>    replay window: pages of 1000 signatures read per address (default 20, at most 200).
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
   --help             This text.

@@ -178,3 +178,19 @@ A nineteenth set was signed 2026-12-17 at 07:13:42 UTC, for version 0.1.4.
 |---|---|---|
 | TO-3402 | Version 0.1.4 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3403 | The v0.1.4 release notes | GitHub release `v0.1.4` |
+
+A twentieth set was signed 2026-12-17 at 08:04:14 UTC, for `--stake` and the stricter options.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3417 | The `--stake` usage line and help text | `src/cli.ts` |
+| TO-3418 | The three `--stake` usage errors | `src/cli.ts` |
+| TO-3419 | The ` stake=` ending of the WATCH line | `src/commands/incident.ts` |
+| TO-3420 | The error for an option a command does not use | `src/cli.ts` |
+| TO-3421 | The `--stake` sentence in the README | `README.md` |
+| TO-3422 | The replay cctp errors for one way to run | `src/cli.ts` |
+| TO-3423 | The error for an option given twice | `src/cli.ts` |
+| TO-3424 | The count errors for `--limit`, `--max-tx` and `--max-pages` | `src/cli.ts` |
+| TO-3425 | The `--recent` STOP line | `src/commands/cctp.ts` |
+| TO-3426 | The help lines for `--sigs`, `--recent` and `--limit` | `src/cli.ts` |
+| TO-3427 | The `--recent` sentence in the README | `README.md` |
