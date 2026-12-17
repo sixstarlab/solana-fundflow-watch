@@ -212,3 +212,22 @@ describe('replay incident', () => {
     expect(firstOf([], 100).lead).toBeNull();
   });
 });
+
+describe('replay cctp --recent says when it stops', () => {
+  const recent = async (extra: string[]) => {
+    const out: string[] = [];
+    await run(['replay', 'cctp', '--rpc', 'https://node.invalid', '--recent', ...extra], { say: (l) => out.push(l), fetch: (async () => { throw new Error('no fetch'); }) as never, stdinLine: async () => '', makeRpc: () => cctpChain() });
+    return out;
+  };
+  it('prints a STOP line once 3 burns are shown and signatures are left unread', async () => {
+    const out = await recent(['--limit', '100']);
+    expect(out.filter((l) => l.startsWith('BURN ')).length).toBe(3);
+    expect(out).toContain('STOP --recent shows at most 3 burns: 3 shown after reading 3 of 4 signatures');
+  });
+  it('help and README say what --limit counts', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    expect(HELP).toContain('--limit <n>        With --recent: how many of the newest signatures to read, 1 to 1000 (default 100). It is not the number of burns shown.');
+    expect(readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')).toContain('`--recent` reads the newest `--limit` signatures (default 100) and shows at most the first 3 burns among them.');
+  });
+});
