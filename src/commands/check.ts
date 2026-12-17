@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
-import { squadsMultisigConfig } from '../decode';
+import { type SquadsMultisigConfig, squadsMultisigConfig } from '../decode';
 import { type Rpc, accountBytes } from '../rpc';
 import { weakCouncilReasons } from '../rules';
+import { SQUADS_V3_PROGRAM, parseSquadsV3Ms } from './program';
+
+/** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
+function squadsV3Config(owner: unknown, bytes: Uint8Array): SquadsMultisigConfig | null {
+  if (owner !== SQUADS_V3_PROGRAM) return null;
+  const v3 = parseSquadsV3Ms(bytes);
+  return v3 ? { threshold: v3.threshold, voters: v3.members.length, members: v3.members.length, timeLock: 0, configAuthority: null } : null;
+}
 
 /**
- * `check multisig <address...>`: each Squads v4 multisig's settings as they are NOW, judged by the weak council rule
+ * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
  * (rules.ts `weakCouncilReasons`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
  * could not be read (a read failure is never reported as healthy).
  */
@@ -15,15 +23,17 @@ export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rp
   for (const a of addresses) {
     try {
       const acct = await accountBytes(io.rpc, a);
-      const c = acct ? squadsMultisigConfig(acct.owner, Uint8Array.from(acct.bytes)) : null;
+      const v4 = acct ? squadsMultisigConfig(acct.owner, Uint8Array.from(acct.bytes)) : null;
+      const v3 = acct && !v4 ? squadsV3Config(acct.owner, Uint8Array.from(acct.bytes)) : null;
+      const c = v4 ?? v3;
       if (!c) {
         unread += 1;
-        io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 multisig` : 'no account'})`);
+        io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
         continue;
       }
       const reasons = weakCouncilReasons(c);
       if (reasons.length > 0) weak += 1;
-      io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}`);
+      io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
     } catch (e) {
       unread += 1;
       io.say(`MULTISIG ${a} NOT-READ (${e instanceof Error ? e.message : String(e)})`);

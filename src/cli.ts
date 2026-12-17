@@ -51,7 +51,7 @@ Commands:
                      signature. Pass the operator's public key with --public-key to check it was their key.
   realms proposal    A Realms (SPL Governance) proposal and every instruction it stores, with the money or
                      control each one moves, and "not read" for instructions this tool does not decode.
-  check multisig     Squads v4 multisig settings, flagged when there is no time lock and fewer than half of
+  check multisig     Squads v4 or v3 multisig settings, flagged when there is no time lock and fewer than half of
                      the voters (or one) can act, or when one real key can change the settings alone.
                      Exit code 1 when one is flagged, 2 when one could not be read.
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),

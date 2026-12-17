@@ -11,7 +11,7 @@ inputs:
     description: An https URL of a Solana JSON-RPC node you choose. Keep it in a repository secret if it carries a key.
     required: true
   multisigs:
-    description: Squads v4 multisig addresses to check, separated by spaces or new lines.
+    description: Squads v4 or v3 multisig addresses to check, separated by spaces or new lines.
     required: false
     default: ''
   programs:

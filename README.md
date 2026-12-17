@@ -25,7 +25,7 @@ The last command prints `VERIFY ok` when every file in the pack is unchanged and
 | `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as harmless. |
 | `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. |
 | `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |
-| `check multisig` | A Squads v4 multisig's settings, flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. |
+| `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone. |
 | `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. |
 
 There is also a GitHub Action that runs the two checks on a schedule or on push.
