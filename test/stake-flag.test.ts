@@ -49,4 +49,36 @@ describe('--stake', () => {
     const bad = await cli(['replay', 'incident', 'drift', '--stake', 'notanaddress', '--rpc', 'https://node.invalid']);
     expect([bad.code, bad.out[0]]).toEqual([2, 'error: --stake takes 1 to 20 stake account addresses, comma separated']);
   });
+
+  it('is refused for a case that watches no wallet, and for all, before any read', async () => {
+    const want = 'error: --stake works with one incident that watches a wallet: bonkdao-bip76, raydium, loopscale';
+    for (const name of ['drift', 'wormhole', 'mango', 'all']) {
+      const r = await cli(['replay', 'incident', name, '--stake', STAKE, '--rpc', 'https://node.invalid']);
+      expect([name, r.code, r.out[0]]).toEqual([name, 2, want]);
+    }
+  });
+
+  it('the README names --stake', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    expect(readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')).toContain('--stake <a>,<a>');
+  });
+});
+
+describe('an option a command does not use is refused, never ignored', () => {
+  const cases: [string[], string][] = [
+    [['pack', 'verify', 'x', '--stake', STAKE], 'error: --stake does not work with pack verify'],
+    [['pack', 'verify', 'x', '--rpc', 'https://node.invalid'], 'error: --rpc does not work with pack verify'],
+    [['check', 'multisig', STAKE, '--from', '2026-04-01T16:00:00Z', '--rpc', 'https://node.invalid'], 'error: --from does not work with check multisig'],
+    [['check', 'program', STAKE, '--min-usdc', '5', '--rpc', 'https://node.invalid'], 'error: --min-usdc does not work with check program'],
+    [['realms', 'proposal', STAKE, '--iris', '1', '--rpc', 'https://node.invalid'], 'error: --iris does not work with realms proposal'],
+    [['replay', 'window', '--program', STAKE, '--from', '2026-04-01T16:00:00Z', '--to', '2026-04-01T17:00:00Z', '--limit', '5', '--rpc', 'https://node.invalid'], 'error: --limit does not work with replay window'],
+    [['replay', 'incident', 'drift', '--max-tx', '5', '--rpc', 'https://node.invalid'], 'error: --max-tx does not work with replay incident'],
+  ];
+  for (const [args, line] of cases) {
+    it(args.slice(0, 2).join(' ') + ' ' + line.split(' ')[1], async () => {
+      const r = await cli(args);
+      expect([r.code, r.out[0]]).toEqual([2, line]);
+    });
+  }
 });
