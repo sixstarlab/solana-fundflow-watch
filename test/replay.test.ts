@@ -231,3 +231,21 @@ describe('replay cctp --recent says when it stops', () => {
     expect(readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')).toContain('`--recent` reads the newest `--limit` signatures (default 100) and shows at most the first 3 burns among them.');
   });
 });
+
+describe('replay cctp --recent stops at the third burn, inside a transaction too', () => {
+  it('three transactions of two burns each give 3 BURN lines, 3 in MEASURE, and a STOP line', async () => {
+    const burner = key('two-burns burner');
+    const ix = (n: number) => ({ program: TMM_V2, accounts: v2Accounts(burner), data: v2Burn({ amount: BigInt(n) * 1000000n, domain: 0, minFinality: 2000, recipient: evm(0xaa) }) });
+    const t = (i: number) => txJson({ signer: burner, blockTime: FROM + i, instructions: [ix(10 + i), ix(20 + i)] });
+    const txs: Record<string, Record<string, unknown>> = { [sig('d1')]: t(1), [sig('d2')]: t(2), [sig('d3')]: t(3) };
+    const rpc = fakeRpc({
+      getSignaturesForAddress: () => ['d3', 'd2', 'd1'].map((s, i) => ({ signature: sig(s), slot: 3 - i, blockTime: FROM, err: null })),
+      getTransaction: ([s]) => txs[s as string] ?? null,
+    });
+    const out: string[] = [];
+    await run(['replay', 'cctp', '--rpc', 'https://node.invalid', '--recent'], { say: (l) => out.push(l), fetch: (async () => { throw new Error('no fetch'); }) as never, stdinLine: async () => '', makeRpc: () => rpc });
+    expect(out.filter((l) => l.startsWith('BURN ')).length).toBe(3);
+    expect(out.some((l) => l.startsWith('MEASURE cctp: mode=recent burns=3 '))).toBe(true);
+    expect(out).toContain('STOP --recent shows at most 3 burns: 3 shown after reading 2 of 3 signatures');
+  });
+});
