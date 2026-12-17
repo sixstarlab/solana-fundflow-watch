@@ -22,6 +22,10 @@ inputs:
     description: '"true" fails the job when a multisig or program is flagged weak. A check that could not read always fails the job.'
     required: false
     default: 'true'
+  wait-floor:
+    description: 'Seconds. A waiting time shorter than this counts as no waiting time when judging weak control. "0" (the default) counts only no waiting time at all; we suggest "3600", one hour.'
+    required: false
+    default: '0'
 outputs:
   weak:
     description: '"true" when at least one multisig or program was flagged weak.'
@@ -40,5 +44,6 @@ runs:
         MULTISIGS: ${{ inputs.multisigs }}
         PROGRAMS: ${{ inputs.programs }}
         FAIL_ON_WEAK: ${{ inputs.fail-on-weak }}
+        WAIT_FLOOR: ${{ inputs.wait-floor }}
         CLI: ${{ github.action_path }}/dist/cli.js
       run: bash "${{ github.action_path }}/scripts/action-check.sh"

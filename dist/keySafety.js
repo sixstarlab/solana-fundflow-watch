@@ -107,7 +107,13 @@ function gradeOf(path) {
     return evalPath(path, 0);
 }
 const WEAK_GRADES = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window', 'pda_other', 'unknown']);
-/** True when control is weak (one key, few keys with no wait, unproven controller, or unknown). */
-function isWeakControl(g) {
-    return g.unproven || WEAK_GRADES.has(g.grade);
+/**
+ * True when control is weak (one key, few keys with no wait, unproven controller, or unknown). `waitFloor` (seconds,
+ * `--wait-floor`, default 0): few keys with a wait under it are weak too, as few keys with no wait are. The grade and its
+ * reason are unchanged, so the line still names the real wait.
+ */
+function isWeakControl(g, waitFloor = 0) {
+    if (g.unproven || WEAK_GRADES.has(g.grade))
+        return true;
+    return g.grade === 'few_keys_with_window' && waitFloor > 0 && (g.windowSeconds ?? 0) < waitFloor;
 }

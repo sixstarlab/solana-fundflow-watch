@@ -25,7 +25,7 @@ The last command prints `VERIFY ok` when every file in the pack is unchanged and
 | `realms proposal` | A Realms (SPL Governance) proposal and every instruction it stores, with the funds or control each one would move. An instruction this tool does not decode is printed as "not read". It is never counted as harmless. |
 | `replay incident` | Runs this repository's rules over the real transactions of six past incidents (Drift, BonkDAO BIP-76, Wormhole, Raydium, Loopscale, Mango). It keeps the incidents where the rules give no warning. For BonkDAO BIP-76, Raydium and Loopscale, `--stake <a>,<a>` names up to 20 stake accounts of the watched wallet. |
 | `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |
-| `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone, directly or through a config authority that is a program address. Exit code 1 when one is flagged, 2 when one could not be read. |
+| `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone, directly or through a config authority that is a program address. With `--wait-floor <seconds>`, a time lock shorter than that counts as none (we suggest 3600, one hour). Exit code 1 when one is flagged, 2 when one could not be read. |
 | `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. Exit code 2 when one could not be checked; with `--fail-on-weak`, 1 when one has weak or unproven control. |
 | `pack verify` | Re-hashes every file of an evidence pack written by `replay incident --pack` and checks its signature. Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad signature. `--quiet` leaves out the line for each matching file. |
 
@@ -113,7 +113,7 @@ jobs:
           programs: <your program id>
 ```
 
-The job fails when a multisig or program is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
+The job fails when a multisig or program is flagged weak (set `fail-on-weak: 'false'` to only print), or when a check could not read. Set `wait-floor: '3600'` to also flag a waiting time shorter than one hour; the default, `'0'`, flags only no waiting time at all. Keep the node URL in a repository secret. The action passes it to the tool on standard input.
 
 ## Evidence pack format
 

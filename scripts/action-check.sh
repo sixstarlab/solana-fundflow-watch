@@ -26,13 +26,19 @@ valid() {
   done
 }
 
+wait_floor="${WAIT_FLOOR:-0}"
+if ! printf '%s' "$wait_floor" | grep -Eq '^[0-9]{1,7}$'; then
+  echo "error: wait-floor must be a whole number of seconds" >&2
+  exit 2
+fi
+
 failed=0
 weak=false
 
 mapfile -t ms < <(addresses "${MULTISIGS:-}")
 if [ "${#ms[@]}" -gt 0 ]; then
   valid "${ms[@]}" || exit 2
-  printf '%s\n' "$RPC_URL" | node "$CLI" check multisig "${ms[@]}" --rpc -
+  printf '%s\n' "$RPC_URL" | node "$CLI" check multisig "${ms[@]}" --rpc - --wait-floor "$wait_floor"
   code=$?
   if [ "$code" -eq 1 ]; then
     weak=true
@@ -45,7 +51,7 @@ fi
 mapfile -t ps < <(addresses "${PROGRAMS:-}")
 if [ "${#ps[@]}" -gt 0 ]; then
   valid "${ps[@]}" || exit 2
-  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc - --fail-on-weak
+  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc - --fail-on-weak --wait-floor "$wait_floor"
   code=$?
   if [ "$code" -eq 1 ]; then
     weak=true

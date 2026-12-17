@@ -11,10 +11,10 @@ import { SQUADS_V3_PROGRAM, parseSquadsV3Ms, readControl } from './program';
  * A v4 config authority that is a program address is followed the way `check program` follows it (readControl): to another
  * Squads multisig, a DAO, or nothing it can prove. It is weak when check program would call that path weak or unproven.
  */
-async function programAddressAuthorityWeak(rpc: Rpc, multisig: string): Promise<boolean> {
+async function programAddressAuthorityWeak(rpc: Rpc, multisig: string, waitFloor: number): Promise<boolean> {
   const r = await readControl(rpc, multisig);
   const cfg = r && r.root.kind === 'multisig' ? r.root.configAuthority ?? null : null;
-  return cfg === null ? true : isWeakControl(gradeOf(cfg));
+  return cfg === null ? true : isWeakControl(gradeOf(cfg), waitFloor);
 }
 
 /** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
@@ -29,7 +29,7 @@ function squadsV3Config(owner: unknown, bytes: Uint8Array): SquadsMultisigConfig
  * (rules.ts `weakCouncilReasons`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
  * could not be read (a read failure is never reported as healthy).
  */
-export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void }): Promise<0 | 1 | 2> {
+export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void; waitFloor?: number }): Promise<0 | 1 | 2> {
   let weak = 0;
   let unread = 0;
   for (const a of addresses) {
@@ -43,8 +43,8 @@ export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rp
         io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
         continue;
       }
-      const reasons = weakCouncilReasons(c);
-      if (v4 && c.configAuthority !== null && isOnCurve(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a))) reasons.push('authority');
+      const reasons = weakCouncilReasons(c, io.waitFloor ?? 0);
+      if (v4 && c.configAuthority !== null && isOnCurve(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0))) reasons.push('authority');
       if (reasons.length > 0) weak += 1;
       io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
     } catch (e) {

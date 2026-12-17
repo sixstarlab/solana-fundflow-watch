@@ -95,10 +95,13 @@ export const SHARED_PROGRAMS: ReadonlySet<string> = new Set(Object.values(PROGRA
 /**
  * Why a multisig's settings are weak, [] when they are not. `few`: no time lock, and one approval or FEWER than half of the
  * voting members can act. `authority`: the config authority is a real key (on the curve), so one wallet can change it alone.
+ * `waitFloor` (seconds, `--wait-floor`, default 0): a time lock under it counts as none, so a council whose wait is one
+ * second is judged like one with no wait. With 0, only a time lock of exactly 0 counts, as before.
  */
-export function weakCouncilReasons(c: SquadsMultisigConfig): ('few' | 'authority')[] {
+export function weakCouncilReasons(c: SquadsMultisigConfig, waitFloor = 0): ('few' | 'authority')[] {
   const out: ('few' | 'authority')[] = [];
-  if (c.timeLock === 0 && c.threshold >= 1 && (c.threshold === 1 || c.threshold * 2 < c.voters)) out.push('few');
+  const noRealWait = c.timeLock === 0 || c.timeLock < waitFloor;
+  if (noRealWait && c.threshold >= 1 && (c.threshold === 1 || c.threshold * 2 < c.voters)) out.push('few');
   if (c.configAuthority !== null && isOnCurve(c.configAuthority) === true) out.push('authority');
   return out;
 }

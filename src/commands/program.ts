@@ -417,7 +417,7 @@ function rowLine(r: PathRow): string {
 }
 
 /** `check program <address...>`: exit 0 when every address was checked, 1 when --fail-on-weak flags a weak control, 2 when one did not read or does not exist. */
-export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void; failOnWeak?: boolean }): Promise<0 | 1 | 2> {
+export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void; failOnWeak?: boolean; waitFloor?: number }): Promise<0 | 1 | 2> {
   let unread = 0;
   let weak = 0;
   for (const a of addresses) {
@@ -432,7 +432,7 @@ export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc
       for (const row of r.rows) io.say(rowLine(row));
       for (const n of r.searches) io.say(`SEARCH address=${n.address} signatures=${n.signatures} complete=${n.complete ? 'yes' : 'no'} transactions=${n.transactions} found=none`);
       const g = gradeOf(r.root);
-      if (isWeakControl(g)) weak += 1;
+      if (isWeakControl(g, io.waitFloor ?? 0)) weak += 1;
       io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);
     } catch (e) {
       unread += 1;

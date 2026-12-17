@@ -13,10 +13,10 @@ const program_1 = require("./program");
  * A v4 config authority that is a program address is followed the way `check program` follows it (readControl): to another
  * Squads multisig, a DAO, or nothing it can prove. It is weak when check program would call that path weak or unproven.
  */
-async function programAddressAuthorityWeak(rpc, multisig) {
+async function programAddressAuthorityWeak(rpc, multisig, waitFloor) {
     const r = await (0, program_1.readControl)(rpc, multisig);
     const cfg = r && r.root.kind === 'multisig' ? r.root.configAuthority ?? null : null;
-    return cfg === null ? true : (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)(cfg));
+    return cfg === null ? true : (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)(cfg), waitFloor);
 }
 /** A Squads v3 multisig as settings: every member votes, there is no time lock and no config authority. */
 function squadsV3Config(owner, bytes) {
@@ -44,8 +44,8 @@ async function checkMultisigs(addresses, io) {
                 io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
                 continue;
             }
-            const reasons = (0, rules_1.weakCouncilReasons)(c);
-            if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a)))
+            const reasons = (0, rules_1.weakCouncilReasons)(c, io.waitFloor ?? 0);
+            if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0)))
                 reasons.push('authority');
             if (reasons.length > 0)
                 weak += 1;

@@ -442,7 +442,7 @@ async function checkPrograms(addresses, io) {
             for (const n of r.searches)
                 io.say(`SEARCH address=${n.address} signatures=${n.signatures} complete=${n.complete ? 'yes' : 'no'} transactions=${n.transactions} found=none`);
             const g = (0, keySafety_1.gradeOf)(r.root);
-            if ((0, keySafety_1.isWeakControl)(g))
+            if ((0, keySafety_1.isWeakControl)(g, io.waitFloor ?? 0))
                 weak += 1;
             io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);
         }

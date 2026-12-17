@@ -38,8 +38,8 @@ Usage:
   solana-fundflow-watch replay window --program <address> --rpc <url> --from <utc> --to <utc> [--also <address>,<address>] [--max-pages <n>]
   solana-fundflow-watch pack verify <folder> [--public-key <file>] [--quiet]
   solana-fundflow-watch realms proposal <address> --rpc <url>
-  solana-fundflow-watch check multisig <address> [<address>...] --rpc <url>
-  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak]
+  solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
+  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak] [--wait-floor <seconds>]
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
@@ -98,6 +98,9 @@ Options:
                      stake accounts named here.
   --max-pages <n>    replay window: pages of 1000 signatures read per address (default 20, at most 200).
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
+  --wait-floor <s>   check multisig and check program: treat a waiting time shorter than s seconds as no waiting
+                     time when judging weak control (default 0: only no waiting time at all counts). We suggest
+                     3600, one hour: a wait of a few seconds gives no one time to step in.
   --help             This text.
   --version          The version.
 `;
@@ -126,8 +129,10 @@ function parseArgs(argv) {
     }
     return { words, opts };
 }
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'wait-floor', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
 const WINDOW_ONLY = ['program', 'also', 'max-pages'];
+/** --wait-floor's largest value: 30 days, in seconds. */
+const WAIT_FLOOR_MAX = 2_592_000;
 /** Every option each command reads. Any other known option is refused, so nothing a user types is silently ignored. */
 const USES = {
     'pack verify': ['public-key', 'quiet'],
@@ -135,8 +140,8 @@ const USES = {
     'replay incident': ['rpc', 'pack', 'key', 'node-label', 'stake'],
     'replay window': ['rpc', 'program', 'also', 'max-pages', 'from', 'to'],
     'realms proposal': ['rpc'],
-    'check multisig': ['rpc'],
-    'check program': ['rpc', 'fail-on-weak'],
+    'check multisig': ['rpc', 'wait-floor'],
+    'check program': ['rpc', 'fail-on-weak', 'wait-floor'],
 };
 function refuseUnused(cmd, opts) {
     const uses = USES[cmd] ?? [];
@@ -356,12 +361,12 @@ async function run(argv, io) {
             if (rest.length === 0 || rest.length > 20)
                 throw new UsageError('check program takes 1 to 20 addresses');
             requireKeys('check program', rest);
-            return await (0, program_1.checkPrograms)(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}) });
+            return await (0, program_1.checkPrograms)(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
         }
         if (rest.length === 0 || rest.length > 50)
             throw new UsageError('check multisig takes 1 to 50 multisig addresses');
         requireKeys('check multisig', rest);
-        return await (0, check_1.checkMultisigs)(rest, { rpc, say });
+        return await (0, check_1.checkMultisigs)(rest, { rpc, say, waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
     }
     catch (e) {
         if (e instanceof UsageError || e instanceof pack_1.PackError || (e instanceof Error && e.name === 'RpcError')) {
