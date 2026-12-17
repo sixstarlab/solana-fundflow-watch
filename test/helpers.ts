@@ -47,8 +47,9 @@ export interface Ix {
 }
 
 /** A `getTransaction` answer in the json encoding, built from instructions. `inner` holds inner instructions per top index. */
-export function txJson(o: { slot?: number; blockTime?: number | null; err?: unknown; signer?: string; instructions: readonly Ix[]; inner?: Readonly<Record<number, readonly Ix[]>>; meta?: Record<string, unknown> }): Record<string, unknown> {
-  const keys: string[] = [o.signer ?? key('fee-payer')];
+export function txJson(o: { slot?: number; blockTime?: number | null; err?: unknown; signer?: string; signers?: readonly string[]; instructions: readonly Ix[]; inner?: Readonly<Record<number, readonly Ix[]>>; meta?: Record<string, unknown> }): Record<string, unknown> {
+  const signerList: readonly string[] = o.signers ?? [o.signer ?? key('fee-payer')];
+  const keys: string[] = [...signerList];
   const at = (k: string): number => {
     let i = keys.indexOf(k);
     if (i < 0) {
@@ -63,7 +64,7 @@ export function txJson(o: { slot?: number; blockTime?: number | null; err?: unkn
   return {
     slot: o.slot ?? 1000,
     blockTime: o.blockTime === undefined ? 1775059200 : o.blockTime,
-    transaction: { message: { accountKeys: keys, instructions }, signatures: ['x'] },
+    transaction: { message: { header: { numRequiredSignatures: signerList.length, numReadonlySignedAccounts: 0, numReadonlyUnsignedAccounts: 0 }, accountKeys: keys, instructions }, signatures: ['x'] },
     meta: { err: o.err ?? null, innerInstructions, ...(o.meta ?? {}) },
   };
 }
