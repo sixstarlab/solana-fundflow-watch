@@ -70,7 +70,7 @@ exports.txVersionLine = txVersionLine;
 /**
  * The line for a node that did NOT refuse a newer transaction but handed it over anyway (it ignored
  * maxSupportedTransactionVersion). The answer is never decoded, since its layout is not known to this tool.
- * Draft words TV-12 (grant thread break pass o1, 2026-12-18), unsigned: sheet owed before the public push.
+ * TO-3584, signed 2026-12-18 (grant thread break pass o1).
  */
 const txVersionHandedLine = (method, version) => `${method} was handed a version ${version} transaction it did not ask for: this tool reads up to version ${exports.MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (the node did not refuse it)`;
 exports.txVersionHandedLine = txVersionHandedLine;
