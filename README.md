@@ -136,6 +136,10 @@ Read these before you rely on a result.
 * **Squads v4 batches and buffers.** A batch keeps each of its transactions in its own account, added with `batch_add_transaction`, and a large proposal can be written into a transaction buffer first and made with `vault_transaction_create_from_buffer`. The replays do not read either yet, so an upgrade or authority change inside a batch or a buffer is not reported. Plain vault and config proposals are read.
 * **Programs from lookup tables.** When a proposal takes its program from a lookup table entry the tool cannot read (the table is gone, or the entry is added later), that instruction is not reported.
 
+## Track record
+
+The dated detail behind each result is in `docs/TRACK_RECORD.md`.
+
 ## Where it comes from
 
 This code was cut from the watch that SixStar Lab runs, then reduced to the read-only parts. The account layouts follow the public program sources (Squads v3 and v4, SPL Governance, the Stake program, the CCTP programs and the upgradeable loader). The source files say which.
