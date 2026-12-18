@@ -30,7 +30,7 @@ A busy public node sometimes answers "not found" for a transaction it holds, and
 
 What `attack=` marks in each incident: BonkDAO BIP-76, the treasury transfer. Wormhole, the signature check. Raydium, one example drain transaction; the attacker first used the pool owner key about four hours earlier. Loopscale, the first of four drain transactions. Mango, the attacker's first funding.
 
-A wallet outflow alert (SA-210) fires on every outflow from a watched wallet, so a busy wallet gets many alerts that are not the attack: Loopscale's vault had 409 before the first drain. No lead time is claimed from them. A busy wallet needs a size floor before this alert is useful.
+A wallet outflow alert (SA-210) fires on every outflow from a watched wallet, so a busy wallet gets many alerts: Loopscale's vault had 409 before the first drain. No lead time is claimed from them. A busy wallet needs a size floor before this alert is useful.
 
 * Loopscale (`incident-loopscale.txt`): the four drain transactions alert in the second they happen. They are among 418 wallet outflow alerts that day. 409 come before the first drain, all USDC outflows from the vault, from 0.00023 to 237,018.53 USDC (median 1.56 USDC, three of 100,000 or more); 5 more come after it. We did not judge each one. The `lead=` on the FIRST line is the time from the first of these outflows, not a warning.
 * Raydium (`incident-raydium.txt`): 13 wallet outflow alerts, each a rent-sized SOL outflow (0.002 to 0.004 SOL). The first, at 10:11:58Z, is the attacker's own first transaction with the pool owner key (as CertiK's write-up of the attack names it), 4 hours 2 minutes before the example drain transaction. These are the attacker's own steps, not a warning before the attack began.
