@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from
 import path from 'node:path';
 import { isKey, isSignature } from './base58';
 import { checkMultisigs } from './commands/check';
+import { checkNode } from './commands/node';
 import { checkPrograms } from './commands/program';
 import { type CctpArgs, type StateStore, replayCctp } from './commands/cctp';
 import { type DriftCase, replayDrift } from './commands/drift';
@@ -30,6 +31,7 @@ Usage:
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
   solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak [--wait-floor <seconds>]]
+  solana-fundflow-watch check node --rpc <url>
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
@@ -59,6 +61,9 @@ Commands:
                      or a DAO on an allow-listed governance program. Prints each step of that path, then a
                      grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
                      could not be checked.
+  check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
+                     its transaction versions, and says what a reader that asks for an older version would miss.
+                     Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
 
 Options:
   --rpc <url>        An https URL of a Solana JSON-RPC node. Required; there is no default.
@@ -137,6 +142,7 @@ const USES: Readonly<Record<string, readonly string[]>> = {
   'realms proposal': ['rpc'],
   'check multisig': ['rpc', 'wait-floor'],
   'check program': ['rpc', 'fail-on-weak', 'wait-floor'],
+  'check node': ['rpc'],
 };
 
 function refuseUnused(cmd: string, opts: Map<string, string | true>): void {
@@ -245,7 +251,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       for (const l of r.lines) if (!(opts.has('quiet') && l.startsWith('OK '))) say(l);
       return r.ok ? 0 : 1;
     }
-    if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
+    if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program', 'check node'].includes(cmd)) throw new UsageError(`unknown command: ${cmd}`);
     for (const k of WINDOW_ONLY) if (opts.has(k) && cmd !== 'replay window') throw new UsageError(`--${k} works with replay window only`);
     if (opts.has('quiet')) throw new UsageError('--quiet works with pack verify only');
     if (opts.has('stake') && cmd !== 'replay incident') throw new UsageError('--stake works with replay incident only');
@@ -324,6 +330,10 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       if (rest.length !== 1) throw new UsageError('realms proposal takes one proposal address');
       requireKeys('realms proposal', rest);
       return (await realmsProposal(rest[0]!, { rpc, say })) ? 0 : 1;
+    }
+    if (cmd === 'check node') {
+      if (rest.length > 0) throw new UsageError('check node takes no address');
+      return await checkNode({ rpc, say });
     }
     if (cmd === 'check program') {
       if (rest.length === 0 || rest.length > 20) throw new UsageError('check program takes 1 to 20 addresses');

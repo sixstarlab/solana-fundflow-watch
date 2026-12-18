@@ -27,6 +27,7 @@ The last command prints `VERIFY ok` when every file in the pack is unchanged and
 | `replay window` | The same control replay as the Drift incident, for any upgradeable program and time window you choose. It finds who controls the program on the chain, reads their transactions in the window, and prints the alerts with the base rules only and with the durable nonce and Squads rules added. |
 | `check multisig` | A Squads v4 or v3 multisig's settings (a v3 line ends `squads=v3`), flagged when there is no time lock and fewer than half of the voters (or one) can act, or when one real key can change the settings alone, directly or through a config authority that is a program address. With `--wait-floor <seconds>`, a time lock shorter than that counts as none (we suggest 3600, one hour). Exit code 1 when one is flagged, 2 when one could not be read. |
 | `check program` | Who can take control of a program: one key, a Squads multisig with its threshold and time lock, or a DAO on an allow-listed governance program. Prints each step and a grade with a reason. Exit code 2 when one could not be checked; with `--fail-on-weak`, 1 when one has weak or unproven control. |
+| `check node` | Whether this tool can still read what Solana carries. It reads one recent block, counts its transaction versions, and says what a reader that asks for an older version would miss (a node refuses such a reader the whole block). Exit code 2 when the block holds a version newer than this tool reads, or could not be read. When any command meets a transaction newer than it reads, it says so in plain words and never counts it as nothing happened. |
 | `pack verify` | Re-hashes every file of an evidence pack written by `replay incident --pack` and checks its signature. Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad signature. `--quiet` leaves out the line for each matching file. |
 
 There is also a GitHub Action that runs the two checks on a schedule or on push.
@@ -71,6 +72,7 @@ node dist/cli.js replay incident all --rpc <your-rpc-url>
 node dist/cli.js replay window --program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --also H7PiGqqUaanBovwKgEtreJbKmQe6dbq6VTrw6guy7ZgL,2LW6PSEjp81xSEttWwXDB6Etb1eKdhYPbFEojYbyhx88 --rpc <your-rpc-url> --from 2026-04-01T16:00:00Z --to 2026-04-01T17:00:00Z
 node dist/cli.js check multisig 2LW6PSEjp81xSEttWwXDB6Etb1eKdhYPbFEojYbyhx88 --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js check program dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH --rpc https://api.mainnet-beta.solana.com
+node dist/cli.js check node --rpc https://api.mainnet-beta.solana.com
 node dist/cli.js --help
 ```
 

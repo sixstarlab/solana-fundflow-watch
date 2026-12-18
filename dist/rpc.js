@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
+exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
+exports.refusedTxVersion = refusedTxVersion;
 exports.rpcUrl = rpcUrl;
 exports.post = post;
 exports.readOnlyRpc = readOnlyRpc;
@@ -29,6 +30,13 @@ class RpcError extends Error {
     rateLimited = false;
     /** The node's Retry-After, in milliseconds, when it sent one. */
     retryAfterMs = null;
+    /** The node's JSON-RPC error code, when it answered one. */
+    code = null;
+    /**
+     * The transaction version the node refused to hand over (-32015), when that was the refusal. Such a read never mends
+     * by waiting, so it is not retried, and its message says this tool must be updated.
+     */
+    txVersion = null;
     constructor(message) {
         super(message);
         this.name = 'RpcError';
@@ -43,6 +51,21 @@ exports.RATE_LIMIT_TRIES = 8;
  * number skips real transactions; every getTransaction and getBlock passes this one value.
  */
 exports.MAX_TX_VERSION = 1;
+/** The JSON-RPC code a node answers when a transaction is newer than the reader's maxSupportedTransactionVersion. */
+exports.TX_VERSION_REFUSED_CODE = -32015;
+/**
+ * The version a -32015 refusal names ("Transaction version (N) is not supported ..."), or MAX_TX_VERSION + 1 when the
+ * node gives the code without those words; null for any other error.
+ */
+function refusedTxVersion(code, message) {
+    if (code !== exports.TX_VERSION_REFUSED_CODE)
+        return null;
+    const m = /Transaction version \((\d{1,3})\) is not supported/.exec(String(message ?? ''));
+    return m ? Number(m[1]) : exports.MAX_TX_VERSION + 1;
+}
+/** The line every read prints when a node refused a transaction for its version (draft TV-1, until signed). */
+const txVersionLine = (method, version) => `${method} was refused a version ${version} transaction: this tool reads up to version ${exports.MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (node code ${exports.TX_VERSION_REFUSED_CODE})`;
+exports.txVersionLine = txVersionLine;
 /** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */
 exports.PROGRESS_EVERY = 100;
 const limited = (e, retryAfter) => {
@@ -84,7 +107,17 @@ async function post(url, fetchImpl, method, params) {
         throw res.status === 429 ? limited(e, retryAfter) : e;
     }
     if (isRecord(body) && isRecord(body.error)) {
+        const v = refusedTxVersion(body.error.code, body.error.message);
+        if (v !== null) {
+            // A newer transaction format: named in plain words and never retried, since waiting does not mend it.
+            const t = new RpcError((0, exports.txVersionLine)(method, v));
+            t.code = exports.TX_VERSION_REFUSED_CODE;
+            t.txVersion = v;
+            throw t;
+        }
         const e = new RpcError((0, exports.scrub)(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+        if (typeof body.error.code === 'number')
+            e.code = body.error.code;
         throw res.status === 429 || body.error.code === 429 || body.error.code === -32429 ? limited(e, retryAfter) : e;
     }
     if (res.status === 429)
@@ -98,7 +131,8 @@ async function post(url, fetchImpl, method, params) {
 /**
  * A read-only RPC with patience for a public node: a pause before each call, and up to `tries` attempts with a growing
  * wait (1, 2, 4, 8 s). A node that says it is rate limiting gets up to RATE_LIMIT_TRIES attempts with longer waits
- * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried.
+ * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried, and
+ * neither is a transaction the node refuses for its version.
  */
 function readOnlyRpc(url, fetchImpl, pauseMs = 150, tries = 5, wait = sleep, onBusy) {
     return async (method, params) => {
@@ -112,6 +146,8 @@ function readOnlyRpc(url, fetchImpl, pauseMs = 150, tries = 5, wait = sleep, onB
             }
             catch (e) {
                 last = e;
+                if (e instanceof RpcError && e.txVersion !== null)
+                    break;
                 const rl = e instanceof RpcError && e.rateLimited;
                 const most = rl ? Math.max(tries, exports.RATE_LIMIT_TRIES) : tries;
                 if (i + 1 >= most)

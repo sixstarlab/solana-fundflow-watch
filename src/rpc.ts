@@ -25,6 +25,13 @@ export class RpcError extends Error {
   rateLimited = false;
   /** The node's Retry-After, in milliseconds, when it sent one. */
   retryAfterMs: number | null = null;
+  /** The node's JSON-RPC error code, when it answered one. */
+  code: number | null = null;
+  /**
+   * The transaction version the node refused to hand over (-32015), when that was the refusal. Such a read never mends
+   * by waiting, so it is not retried, and its message says this tool must be updated.
+   */
+  txVersion: number | null = null;
   constructor(message: string) {
     super(message);
     this.name = 'RpcError';
@@ -40,6 +47,22 @@ export const RATE_LIMIT_TRIES = 8;
  * number skips real transactions; every getTransaction and getBlock passes this one value.
  */
 export const MAX_TX_VERSION = 1;
+/** The JSON-RPC code a node answers when a transaction is newer than the reader's maxSupportedTransactionVersion. */
+export const TX_VERSION_REFUSED_CODE = -32015;
+
+/**
+ * The version a -32015 refusal names ("Transaction version (N) is not supported ..."), or MAX_TX_VERSION + 1 when the
+ * node gives the code without those words; null for any other error.
+ */
+export function refusedTxVersion(code: unknown, message: unknown): number | null {
+  if (code !== TX_VERSION_REFUSED_CODE) return null;
+  const m = /Transaction version \((\d{1,3})\) is not supported/.exec(String(message ?? ''));
+  return m ? Number(m[1]) : MAX_TX_VERSION + 1;
+}
+
+/** The line every read prints when a node refused a transaction for its version (draft TV-1, until signed). */
+export const txVersionLine = (method: string, version: number): string =>
+  `${method} was refused a version ${version} transaction: this tool reads up to version ${MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (node code ${TX_VERSION_REFUSED_CODE})`;
 /** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */
 export const PROGRESS_EVERY = 100;
 
@@ -81,7 +104,16 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
     throw res.status === 429 ? limited(e, retryAfter) : e;
   }
   if (isRecord(body) && isRecord(body.error)) {
+    const v = refusedTxVersion(body.error.code, body.error.message);
+    if (v !== null) {
+      // A newer transaction format: named in plain words and never retried, since waiting does not mend it.
+      const t = new RpcError(txVersionLine(method, v));
+      t.code = TX_VERSION_REFUSED_CODE;
+      t.txVersion = v;
+      throw t;
+    }
     const e = new RpcError(scrub(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+    if (typeof body.error.code === 'number') e.code = body.error.code;
     throw res.status === 429 || body.error.code === 429 || body.error.code === -32429 ? limited(e, retryAfter) : e;
   }
   if (res.status === 429) throw limited(new RpcError(`${method} was rate limited (HTTP 429)`), retryAfter);
@@ -93,7 +125,8 @@ export async function post(url: string, fetchImpl: FetchLike, method: string, pa
 /**
  * A read-only RPC with patience for a public node: a pause before each call, and up to `tries` attempts with a growing
  * wait (1, 2, 4, 8 s). A node that says it is rate limiting gets up to RATE_LIMIT_TRIES attempts with longer waits
- * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried.
+ * (its Retry-After when it sends one, else 2, 4, 8 ... s, each at most a minute). A refused method is never retried, and
+ * neither is a transaction the node refuses for its version.
  */
 export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tries = 5, wait: (ms: number) => Promise<void> = sleep, onBusy?: (line: string) => void): Rpc {
   return async (method, params) => {
@@ -105,6 +138,7 @@ export function readOnlyRpc(url: string, fetchImpl: FetchLike, pauseMs = 150, tr
         return await post(url, fetchImpl, method, params);
       } catch (e) {
         last = e;
+        if (e instanceof RpcError && e.txVersion !== null) break;
         const rl = e instanceof RpcError && e.rateLimited;
         const most = rl ? Math.max(tries, RATE_LIMIT_TRIES) : tries;
         if (i + 1 >= most) break;

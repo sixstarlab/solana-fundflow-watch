@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+import { MAX_TX_VERSION, type Rpc, RpcError } from '../rpc';
+
+/**
+ * `check node`: can this tool still read what the chain carries? It reads one recent finalized block with every
+ * transaction's accounts at MAX_TX_VERSION and counts the transaction versions in it. A node that refuses the block for a
+ * transaction's version (-32015) means the chain carries a format newer than this tool reads, so every other command would
+ * miss transactions: that is exit code 2, never a pass. It also says what an older reader would get from the same block,
+ * because a node refuses a whole block to a reader that asks for a lower version than one transaction in it.
+ *
+ * Every line here is draft (TV-4 to TV-8, TV-11) until signed.
+ */
+
+/** How far behind the newest finalized slot the block is read, so the node surely still holds it. */
+export const NODE_BEHIND = 64;
+/** Slots tried in all, going back one at a time, when a slot was skipped or its block is not available. */
+export const NODE_SLOTS_TRIED = 4;
+/** Node codes for a slot with no block (skipped) or a block the node does not hold yet or any more. */
+const NO_BLOCK_CODES = new Set([-32004, -32007, -32009]);
+
+export interface NodeIo {
+  readonly rpc: Rpc;
+  readonly say: (line: string) => void;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Counts by version: legacy, then each number. A transaction with no version field is counted as unknown. */
+export function versionCounts(block: unknown): { total: number; legacy: number; byVersion: Map<number, number>; unknown: number } {
+  const txs = isRecord(block) && Array.isArray(block.transactions) ? block.transactions : null;
+  if (txs === null) throw new RpcError('getBlock answered no transaction list');
+  const byVersion = new Map<number, number>();
+  let legacy = 0;
+  let unknown = 0;
+  for (const t of txs) {
+    const v = isRecord(t) ? t.version : undefined;
+    if (v === 'legacy') legacy += 1;
+    else if (typeof v === 'number' && Number.isInteger(v) && v >= 0) byVersion.set(v, (byVersion.get(v) ?? 0) + 1);
+    else unknown += 1;
+  }
+  return { total: txs.length, legacy, byVersion, unknown };
+}
+
+export async function checkNode(io: NodeIo): Promise<number> {
+  const { rpc, say } = io;
+  const newest = Number(await rpc('getSlot', [{ commitment: 'finalized' }]));
+  if (!Number.isInteger(newest) || newest <= NODE_BEHIND) throw new RpcError('getSlot answered no slot');
+  for (let i = 0; i < NODE_SLOTS_TRIED; i += 1) {
+    const slot = newest - NODE_BEHIND - i;
+    let block: unknown;
+    try {
+      block = await rpc('getBlock', [slot, { encoding: 'json', transactionDetails: 'accounts', rewards: false, maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'finalized' }]);
+    } catch (e) {
+      if (e instanceof RpcError && e.txVersion !== null) {
+        say(`NODE slot=${slot} REFUSED: the block holds a version ${e.txVersion} transaction and this tool reads up to version ${MAX_TX_VERSION}`);
+        say('NODE every command of this tool would miss such transactions; update solana-fundflow-watch');
+        say('CHECK node: not read (a newer transaction version)');
+        return 2;
+      }
+      if (e instanceof RpcError && e.code !== null && NO_BLOCK_CODES.has(e.code)) continue;
+      throw e;
+    }
+    if (block === null) continue;
+    const c = versionCounts(block);
+    const newer = [...c.byVersion.entries()].filter(([v]) => v > MAX_TX_VERSION).reduce((n, [, k]) => n + k, 0);
+    const parts = [`legacy=${c.legacy}`, ...[...c.byVersion.entries()].sort((a, b) => a[0] - b[0]).map(([v, k]) => `version-${v}=${k}`)];
+    if (c.unknown > 0) parts.push(`no-version=${c.unknown}`);
+    say(`NODE slot=${slot} transactions=${c.total} ${parts.join(' ')} reads-up-to=version-${MAX_TX_VERSION}`);
+    // What a reader that asks for a lower version would get: the node refuses it the whole block when one transaction
+    // in it is newer than it asked for (measured on mainnet 2026-12-18).
+    for (let v = MAX_TX_VERSION - 1; v >= 0; v -= 1) {
+      const above = [...c.byVersion.entries()].filter(([k]) => k > v).reduce((n, [, k]) => n + k, 0);
+      if (above > 0) say(`NODE a reader that asks for up to version ${v} is refused this block (${above} of ${c.total} transactions are newer)`);
+    }
+    if (c.byVersion.size > 0) say(`NODE a reader that asks for no version is refused this block (${c.total - c.legacy - c.unknown} of ${c.total} transactions are not legacy)`);
+    if (newer > 0 || c.unknown > 0) {
+      say(`CHECK node: not read (${newer + c.unknown} of ${c.total} transactions this tool cannot place)`);
+      return 2;
+    }
+    say(`CHECK node: read, every transaction in the block is version ${MAX_TX_VERSION} or older`);
+    return 0;
+  }
+  say(`CHECK node: not read (no block in ${NODE_SLOTS_TRIED} slots from ${newest - NODE_BEHIND})`);
+  return 2;
+}

@@ -17,6 +17,7 @@ const node_fs_1 = require("node:fs");
 const node_path_1 = __importDefault(require("node:path"));
 const base58_1 = require("./base58");
 const check_1 = require("./commands/check");
+const node_1 = require("./commands/node");
 const program_1 = require("./commands/program");
 const cctp_1 = require("./commands/cctp");
 const drift_1 = require("./commands/drift");
@@ -40,6 +41,7 @@ Usage:
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
   solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak [--wait-floor <seconds>]]
+  solana-fundflow-watch check node --rpc <url>
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
@@ -69,6 +71,9 @@ Commands:
                      or a DAO on an allow-listed governance program. Prints each step of that path, then a
                      grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
                      could not be checked.
+  check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
+                     its transaction versions, and says what a reader that asks for an older version would miss.
+                     Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
 
 Options:
   --rpc <url>        An https URL of a Solana JSON-RPC node. Required; there is no default.
@@ -142,6 +147,7 @@ const USES = {
     'realms proposal': ['rpc'],
     'check multisig': ['rpc', 'wait-floor'],
     'check program': ['rpc', 'fail-on-weak', 'wait-floor'],
+    'check node': ['rpc'],
 };
 function refuseUnused(cmd, opts) {
     const uses = USES[cmd] ?? [];
@@ -255,7 +261,7 @@ async function run(argv, io) {
                     say(l);
             return r.ok ? 0 : 1;
         }
-        if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program'].includes(cmd))
+        if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program', 'check node'].includes(cmd))
             throw new UsageError(`unknown command: ${cmd}`);
         for (const k of WINDOW_ONLY)
             if (opts.has(k) && cmd !== 'replay window')
@@ -356,6 +362,11 @@ async function run(argv, io) {
                 throw new UsageError('realms proposal takes one proposal address');
             requireKeys('realms proposal', rest);
             return (await (0, realms_1.realmsProposal)(rest[0], { rpc, say })) ? 0 : 1;
+        }
+        if (cmd === 'check node') {
+            if (rest.length > 0)
+                throw new UsageError('check node takes no address');
+            return await (0, node_1.checkNode)({ rpc, say });
         }
         if (cmd === 'check program') {
             if (rest.length === 0 || rest.length > 20)
