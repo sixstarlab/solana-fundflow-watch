@@ -166,7 +166,9 @@ function parseGovernanceTimes(b) {
 function signaturesToRead(raw) {
     if (!Array.isArray(raw))
         throw new ReadFailed('the signature list did not read');
-    const all = raw.filter((s) => isRecord(s) && typeof s.signature === 'string');
+    if (!raw.every((s) => isRecord(s) && typeof s.signature === 'string'))
+        throw new ReadFailed('the signature list holds a row that is not in the expected shape');
+    const all = raw;
     const ok = all.filter((s) => s.err === null || s.err === undefined).map((s) => s.signature);
     const picked = [];
     for (const s of [...ok].reverse().slice(0, exports.LIMITS.oldest))
@@ -187,7 +189,10 @@ async function signatureList(rpc, target) {
         const raw = await rpc('getSignaturesForAddress', [target, { limit: exports.LIMITS.pageSize, commitment: 'confirmed', ...(before === undefined ? {} : { before }) }]);
         if (!Array.isArray(raw))
             throw new ReadFailed('the signature list did not read');
-        const got = raw.filter((s) => isRecord(s) && typeof s.signature === 'string');
+        // A row not in the shape is a list that did not read whole, never a shorter list (grant break g3 sibling, 2026-12-18).
+        if (!raw.every((s) => isRecord(s) && typeof s.signature === 'string'))
+            throw new ReadFailed('the signature list holds a row that is not in the expected shape');
+        const got = raw;
         rows.push(...got);
         if (got.length < exports.LIMITS.pageSize)
             return { rows, complete: true };
@@ -408,7 +413,7 @@ function reasonOf(grade, keys, windowSeconds, unproven, note) {
         few_keys_with_window: `${k} keys can take control, ${wait}.`,
         council_no_window: `${k} keys are needed to take control, with no waiting time.`,
         council_with_window: `${k} keys are needed to take control, ${wait}.`,
-        dao_pda: `${windowSeconds === null ? 'A DAO vote controls it. The wait after the vote did not read.' : `A DAO vote controls it, then a wait of ${durationWords(windowSeconds)} before the change runs.`} Who can vote and how many votes it needs were not read.`,
+        dao_pda: windowSeconds !== null && windowSeconds > 0 ? `A DAO vote controls it, then a wait of ${durationWords(windowSeconds)} before the change runs. Who can vote and how many votes it needs were not read.` : `${windowSeconds === null ? 'A DAO vote controls it. The wait after the vote did not read.' : 'A DAO vote controls it, with no wait before the change runs.'} Who can vote and how many votes it needs were not read, so it counts as weak.`,
         pda_other: 'Another program controls it, and this check could not prove which one. Treat it as unknown.',
         unknown: 'Its control did not read. Treat it as unknown.',
     };

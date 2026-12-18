@@ -93,6 +93,7 @@ describe('the sibling sweep: every command that reads a transaction stops on a h
       : m === 'getBlock' ? { signatures: [sg], blockTime: T0 }
       : m === 'getFirstAvailableBlock' ? 0
       : m === 'getBlockTime' ? T0
+      : m === 'getAccountInfo' ? { context: { slot: 1 }, value: null }
       : null;
     return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }), text: async () => '' };
   };
@@ -102,9 +103,9 @@ describe('the sibling sweep: every command that reads a transaction stops on a h
     return { code, out };
   };
 
-  it('h5: replay incident stops (exit 1, as on a refusal) and never says SKIP for it', async () => {
+  it('h5: replay incident stops (exit 2, as on a refusal) and never says SKIP for it', async () => {
     const r = await cli(['replay', 'incident', 'wormhole']);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.out.join('\n')).toMatch(HANDED);
     expect(r.out.some((l) => l.startsWith('SKIP ') && /version/.test(l))).toBe(false);
   });

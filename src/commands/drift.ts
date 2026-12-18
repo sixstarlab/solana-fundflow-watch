@@ -282,7 +282,8 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     try {
       const r = await rpc('getProgramAccounts', [PROGRAMS.system, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 0, length: 8 }, filters: [{ dataSize: 80 }, { memcmp: { offset: 8, bytes: k } }] }]);
       if (!Array.isArray(r)) throw new Error('answered no list');
-      const found = (r as { pubkey?: unknown }[]).filter((row) => typeof row?.pubkey === 'string').map((row) => row.pubkey as string);
+      if (!(r as { pubkey?: unknown }[]).every((row) => typeof row?.pubkey === 'string')) throw new Error('a row is not in the expected shape');
+      const found = (r as { pubkey: string }[]).map((row) => row.pubkey);
       for (const n of found) nonceAccounts.add(n);
       say(`NONCE-SCAN council-key=${k} nonce-accounts-NOW=${found.length}${found.length > 0 ? ` ${found.sort().join(',')}` : ''}`);
     } catch (e) {

@@ -204,7 +204,11 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[] & {
   // H2, M1, 2026-12-18). `take` answers null for such a transaction, else the number of burns read in it and of burns that
   // did not read.
   let notRead = 0;
-  const take = async (sig: string, floor: bigint, cap = Infinity): Promise<{ burns: number; bad: number } | null> => {
+  // A transaction that read but not whole (its inner instructions were not recorded, or a burn in it did not decode) is
+  // counted as not read too, and `whole` is false so it is not kept as done in --state either: the next run with the same
+  // state reads it again and ends not read again (grant break g1, g2, 2026-12-18). A burn line already printed for it is
+  // not printed twice.
+  const take = async (sig: string, floor: bigint, cap = Infinity): Promise<{ burns: number; bad: number; whole: boolean } | null> => {
     let got;
     try {
       got = await getTx(rpc, sig);
@@ -220,13 +224,12 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[] & {
       say(`TX sig=${sig} not found`);
       return null;
     }
-    if (got.tx.innerUnread) {
-      notRead += 1;
-      say(innerUnreadLine(sig));
-    }
+    if (got.tx.innerUnread) say(innerUnreadLine(sig));
     const { burns, bad } = burnsIn(got.tx);
     badCount += bad.length;
     for (const m of bad) say(`MALFORMED sig=${sig} ${m}`);
+    const whole = !got.tx.innerUnread && bad.length === 0;
+    if (!whole) notRead += 1;
     for (const r of replacesIn(got.tx)) say(replaceLine(iso(got.blockTime), sig, r));
     for (const b of burns) {
       if (b.amount < floor) continue;
@@ -235,10 +238,11 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[] & {
         continue;
       }
       const line = burnLine(iso(got.blockTime), sig, b);
+      if (printed.some((p) => p.sig === sig && p.line === line)) continue;
       say(line);
       printed.push({ ...b, sig, line });
     }
-    return { burns: burns.length, bad: bad.length };
+    return { burns: burns.length, bad: bad.length, whole };
   };
   if (a.mode === 'recent') {
     const page = await rpc('getSignaturesForAddress', [TMM_V2, { limit: a.limit, commitment: 'confirmed' }]);
@@ -271,7 +275,8 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[] & {
       for (const d of saved.done) done.add(d);
       all = saved.all;
       read = saved.done.length;
-      badCount = saved.bad;
+      // Every transaction that did not read whole is left out of done and read again, so its malformed count comes back
+      // with it; the saved count is not added again.
       for (const p of saved.printed) printed.push(burnFromJson(p.sig, p.line, p.burn));
       say(`RESUME state read=${read} burns-at-or-above-${a.minUsdc}-USDC=${printed.length} before=${before}`);
       for (const p of printed) say(p.line!);
@@ -293,7 +298,7 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[] & {
           if (read >= a.maxTx) break;
           const n = await take(r.signature, floor);
           read += 1;
-          if (n === null) continue;
+          if (n === null || !n.whole) continue;
           all += n.burns;
           done.add(r.signature);
           if (read % STATE_EVERY === 0) save();

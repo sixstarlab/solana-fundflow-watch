@@ -129,6 +129,10 @@ const WEAK_GRADES = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window
 function isWeakControl(g, waitFloor = 0) {
     if (g.unproven || WEAK_GRADES.has(g.grade))
         return true;
+    // A DAO with no wait after the vote, or a wait that did not read: its voters are not read either, so nothing this tool
+    // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; DRAFT, words sheet BH-21).
+    if (g.grade === 'dao_pda' && (g.windowSeconds === null || g.windowSeconds <= 0))
+        return true;
     if (waitFloor <= 0)
         return false;
     // A DAO: its voters and thresholds are not read, so its hold-up is the only brake this tool can see. Under the floor, or

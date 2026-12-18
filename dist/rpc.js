@@ -120,10 +120,15 @@ function scrubFor(url, line) {
             return p;
         }
     })
-        .filter((p) => p.length >= 6)
+        .filter((p) => p.length >= 3)
         .sort((a, b) => b.length - a.length);
+    // The whole URL first, then each part: 6 characters or more wherever it stands, 3 to 5 only where it stands alone
+    // (between characters that cannot be part of a key), so a short key in a path or query is scrubbed too without
+    // rubbing out ordinary words (grant break, 2026-12-18).
+    out = out.split(url).join('[url]');
+    const esc = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const p of parts)
-        out = out.split(p).join('[url]');
+        out = p.length >= 6 ? out.split(p).join('[url]') : out.replace(new RegExp(`(?<![A-Za-z0-9_-])${esc(p)}(?![A-Za-z0-9_-])`, 'g'), '[url]');
     return out;
 }
 /** An https URL, or an error. Plain http is refused. */
@@ -234,7 +239,10 @@ async function windowOf(rpc, address, fromS, toS, maxPages, before, onPage) {
     let oldestSeen = null;
     for (let page = 1; page <= maxPages; page += 1) {
         const got = await rpc('getSignaturesForAddress', [address, { limit: 1000, commitment: 'confirmed', ...(cursor ? { before: cursor } : {}) }]);
-        if (!Array.isArray(got) || got.length === 0)
+        // An answer that is not a list is a listing that did not read, never an empty window (grant break g3, 2026-12-18).
+        if (!Array.isArray(got))
+            throw new RpcError(`getSignaturesForAddress answered no list for ${address}`);
+        if (got.length === 0)
             return end(page, page === 1 ? 'EMPTY' : 'ENDED');
         for (const g of got) {
             if (!isRecord(g) || typeof g.signature !== 'string' || typeof g.blockTime !== 'number') {
@@ -258,11 +266,19 @@ async function windowOf(rpc, address, fromS, toS, maxPages, before, onPage) {
     }
     return end(maxPages, 'PARTIAL');
 }
-/** An account's owner and bytes (base64 encoding), or null when it does not exist. */
+/**
+ * An account's owner and bytes (base64 encoding), or null when the node says it does not exist (value null). Any other
+ * answer that is not in the shape throws: it did not read, and is never taken as "no account" (grant break g3 sibling,
+ * 2026-12-18).
+ */
 async function accountBytes(rpc, address) {
     const r = await rpc('getAccountInfo', [address, { encoding: 'base64', commitment: 'confirmed' }]);
-    const v = isRecord(r) ? r.value : null;
-    if (!isRecord(v) || !Array.isArray(v.data) || typeof v.data[0] !== 'string' || typeof v.owner !== 'string')
+    if (!isRecord(r) || !('value' in r))
+        throw new RpcError(`getAccountInfo answered no value for ${address}`);
+    const v = r.value;
+    if (v === null)
         return null;
+    if (!isRecord(v) || !Array.isArray(v.data) || typeof v.data[0] !== 'string' || typeof v.owner !== 'string')
+        throw new RpcError(`getAccountInfo for ${address} is not in the expected shape`);
     return { owner: v.owner, bytes: Buffer.from(v.data[0], 'base64') };
 }

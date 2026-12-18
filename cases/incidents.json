@@ -49,7 +49,8 @@
         {
           "address": "AGkGWK1R669KDT4FCqgDgK7PgahGJPjD4J9xmVjuL9kn",
           "from": "2026-06-29T00:00:00Z",
-          "to": "2026-07-07T00:00:00Z"
+          "to": "2026-07-07T00:00:00Z",
+          "before": "35M6YhqrqKZEQmR6iUUTLoSZh66gqPh6ErA65PD9aWhGhJvUUiZBbghFY1641dy2gxNiETeNJUhE46odprSSnYMk"
         }
       ],
       "realmsProposal": "6wR1jdhhJ31bbdRNXva8MxqsgsNLKTxargcdAyZ7FcRj",
@@ -116,7 +117,8 @@
         {
           "address": "HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv",
           "from": "2022-12-15T00:00:00Z",
-          "to": "2022-12-16T15:00:00Z"
+          "to": "2022-12-16T15:00:00Z",
+          "before": "WYy1vt6WjPdNEoQa4EEX2WNvmFBTwnVQUhxYoLXQTWvGSK4aMbYvyDNgJ1KFCtUF9qtUm2y9dokivNNtbQDDWNo"
         }
       ]
     },
@@ -179,7 +181,8 @@
         {
           "address": "3uxNepDbmkDNq6JhRja5Z8QwbTrfmkKP8AKZV5chYDGG",
           "from": "2025-04-26T00:00:00Z",
-          "to": "2025-04-26T16:00:00Z"
+          "to": "2025-04-26T16:00:00Z",
+          "before": "3cTwSGaGowEQ3WxukgY38FWeyXSF4tEiYaj7hpNVsiugo2vvWTJUb1mXBmkRi7K1M3p935nVsXb6Zc5cKBXppaNL"
         }
       ]
     },

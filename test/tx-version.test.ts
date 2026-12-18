@@ -168,7 +168,7 @@ describe('the CLI', () => {
     expect(win.code).toBe(2);
     expect(win.out.join('\n')).toMatch(/error: .*was refused a version 2 transaction/);
     const inc = await cli(['replay', 'incident', 'wormhole', '--rpc', 'https://node.invalid'], refusing.fetch);
-    expect(inc.code).toBe(1);
+    expect(inc.code).toBe(2);
     expect(inc.out.join('\n')).toMatch(/stopped: .*was refused a version 2 transaction/);
     const cctp = await cli(['replay', 'cctp', '--recent', '--limit', '1', '--rpc', 'https://node.invalid'], refusing.fetch);
     expect(cctp.code).toBe(2);

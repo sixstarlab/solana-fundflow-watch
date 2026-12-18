@@ -37,7 +37,12 @@ export interface IncidentCase {
   readonly attack: string;
   readonly signatures: readonly { readonly label: string; readonly sig: string }[];
   readonly watch: { readonly wallets: readonly string[]; readonly programs: readonly string[]; readonly mints: readonly string[]; readonly multisigs: readonly string[]; readonly councilKeys: readonly string[] };
-  readonly windows: readonly { readonly address: string; readonly from: string; readonly to: string }[];
+  /**
+   * `before`: a signature from the first block after `to`, found once by block time (as replay cctp does) and kept here,
+   * so the listing starts at the window instead of today (a busy address's listing from today cannot reach a window a
+   * year back within 200 pages; grant break F1, 2026-12-18). Each run reads it and checks its block time is after `to`.
+   */
+  readonly windows: readonly { readonly address: string; readonly from: string; readonly to: string; readonly before?: string }[];
   readonly realmsProposal?: string;
   readonly note?: string;
 }
@@ -74,14 +79,14 @@ export function alertsOf(inc: IncidentCase, programData: Readonly<Record<string,
 }
 
 /** The alerts, and the instructions the rules could not read (printed as MALFORMED, never dropped; grant bug hunt L9). */
-export function judge(inc: IncidentCase, programData: Readonly<Record<string, string>>, tx: SolTransaction, knownStake?: ReadonlySet<string>): { alerts: { line: string; follow: string[] }[]; malformed: string[] } {
+export function judge(inc: IncidentCase, programData: Readonly<Record<string, string>>, tx: SolTransaction, knownStake?: ReadonlySet<string>): { alerts: { line: string; follow: string[]; amountUnread?: true }[]; malformed: string[] } {
   const watched: SolWatched = {
     programs: inc.watch.programs.filter((p) => programData[p]).map((p) => ({ program: p, programData: programData[p]! })),
     mints: inc.watch.mints,
     multisigs: inc.watch.multisigs,
     councilKeys: inc.watch.councilKeys,
   };
-  const out: { line: string; follow: string[] }[] = [];
+  const out: { line: string; follow: string[]; amountUnread?: true }[] = [];
   const judged = evaluateSolana({ watched, seen: new Set(), firedNonces: new Set(), transactions: [tx], options: RULES_AS_BUILT });
   const malformed = judged.malformed.map((m) => `sig=${m.signature} program=${m.programId} ${m.detail}`);
   for (const e of judged.events) {
@@ -90,7 +95,7 @@ export function judge(inc: IncidentCase, programData: Readonly<Record<string, st
   for (const wallet of inc.watch.wallets) {
     const events = walletEvents(wallet, tx, knownStake ? { knownStake } : {});
     const burns = events.some((e) => e.kind === 'WALLET_OUTFLOW') ? cctpBurnsBy(wallet, tx) : [];
-    events.forEach((e, i) => out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${fieldWords(e.fields)}`, follow: i === 0 ? burns.map((b) => burnLine(iso(tx.blockTime), tx.signature, b)) : [] }));
+    events.forEach((e, i) => out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${fieldWords(e.fields)}`, follow: i === 0 ? burns.map((b) => burnLine(iso(tx.blockTime), tx.signature, b)) : [], ...(e.fields.amount === 'not-read' ? { amountUnread: true as const } : {}) }));
   }
   return { alerts: out, malformed };
 }
@@ -120,12 +125,25 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
     for (const s of inc.signatures) sigs.set(s.sig, s.label);
     say(`READ ${inc.id} listed txs=${sigs.size} complete`);
     for (const win of inc.windows) {
-      const r = await windowOf(rpc, win.address, Date.parse(win.from) / 1000, Date.parse(win.to) / 1000, 200, undefined, (page, n, oldest) => say(`PROGRESS ${inc.id} signatures ${win.address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
+      const toS = Date.parse(win.to) / 1000;
+      if (win.before) {
+        // The start point must read, and be after the window's end, or the listing could start inside the window.
+        const b = await rpc('getTransaction', [win.before, { encoding: 'json', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }]);
+        const bt = b && typeof b === 'object' && typeof (b as { blockTime?: unknown }).blockTime === 'number' ? ((b as { blockTime: number }).blockTime as number) : null;
+        if (bt === null || bt <= toS) {
+          unread += 1;
+          say(`START ${inc.id} ${win.address} before=${win.before} not read${bt !== null ? ` (its block time ${iso(bt)} is not after ${win.to})` : ''}`);
+          continue;
+        }
+        say(`START ${inc.id} ${win.address} before=${win.before} time=${iso(bt)}`);
+      }
+      const r = await windowOf(rpc, win.address, Date.parse(win.from) / 1000, toS, 200, win.before, (page, n, oldest) => say(`PROGRESS ${inc.id} signatures ${win.address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
       const rows = [...r.rows].reverse();
       const capped = rows.length > io.maxTx;
       for (const row of rows.slice(0, io.maxTx)) if (!sigs.has(row.signature)) sigs.set(row.signature, win.address);
       say(`READ ${inc.id} ${win.address} txs=${Math.min(rows.length, io.maxTx)} ${capped ? 'CAP' : r.status}`);
-      if (r.status === 'PARTIAL' || r.status === 'UNTIMED') unread += 1;
+      // A window cut at the cap is not read whole either (grant break g7, 2026-12-18).
+      if (capped || r.status === 'PARTIAL' || r.status === 'UNTIMED') unread += 1;
     }
     const alerts: Alert[] = [];
     let attackS: number | null = null;
@@ -149,19 +167,20 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
         say(`SKIP ${inc.id} sig=${sig} ${e.message}`);
         continue;
       }
-      if (tx.innerUnread) {
-        txUnread += 1;
-        say(innerUnreadLine(sig));
-      }
+      if (tx.innerUnread) say(innerUnreadLine(sig));
       const t = tx.blockTime ?? null;
       if (label === inc.attack && t !== null) attackS = t;
       const j = judge(inc, programData, tx, io.knownStake);
+      // An alert whose amount did not read is printed (never silent) but earns no alert time, and an instruction the rules
+      // could not read (MALFORMED) or inner instructions the node did not record leave the transaction not read whole
+      // (grant break g2, g6, 2026-12-18).
       for (const a of j.alerts) {
-        alerts.push({ t, line: a.line });
-        say(`ALERT ${inc.id} ${iso(t)} ${a.line}`);
+        if (!a.amountUnread) alerts.push({ t, line: a.line });
+        say(`ALERT ${inc.id} ${iso(t)} ${a.line}${a.amountUnread ? ' (not counted: its amount did not read)' : ''}`);
         for (const f of a.follow) say(`FOLLOW ${inc.id} ${f}`);
       }
       for (const m of j.malformed) say(`MALFORMED ${inc.id} ${m}`);
+      if (tx.innerUnread || j.malformed.length > 0 || j.alerts.some((a) => a.amountUnread)) txUnread += 1;
     }
     if (inc.realmsProposal) {
       const a = await accountBytes(rpc, inc.realmsProposal);

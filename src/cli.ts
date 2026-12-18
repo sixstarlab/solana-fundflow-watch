@@ -44,8 +44,11 @@ Commands:
                      With --pack, one incident's run is also written as an evidence pack: every node answer it
                      relied on, byte for byte, the lines it printed, a SHA-256 manifest and an Ed25519 signature
                      over the manifest made with your own key file (--key, an Ed25519 private key in PEM).
-                     An incident with a transaction or an account that did not read ends "not read", and the
-                     exit code is 1.
+                     Each time window starts from a signature just after its end (kept in cases/incidents.json),
+                     printed on a START line; a start that does not read, or is not after the window, is not read.
+                     An incident with a transaction, an account, a start or a window that did not read ends
+                     "not read", and the exit code is 2. An alert whose amount did not read is printed with
+                     "(not counted: its amount did not read)" and earns no alert time.
   replay window      The control replay that replay incident drift runs, for any upgradeable program and time
                      window. It finds who controls the program on the chain (its upgrade authority, the Squads
                      multisigs named in their transactions and those multisigs' members), reads their transactions
@@ -67,8 +70,9 @@ Commands:
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
                      or a DAO on an allow-listed governance program. Prints each step of that path, then a
                      grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
-                     could not be checked. A DAO's voters are not read; with --wait-floor, a DAO whose wait
-                     after the vote is shorter, or did not read, counts as weak.
+                     could not be checked. A DAO's voters are not read, so a DAO with no wait after the
+                     vote, or a wait that did not read, counts as weak; with --wait-floor, so does a DAO
+                     whose wait is shorter than the floor.
   check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
                      its transaction versions, and says what a reader that asks for an older version would miss.
                      Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
@@ -331,7 +335,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         say(`PACK written files=${w.files} node-answers=${rec.snapshots.length} manifest-sha256=${w.manifestSha256}`);
         say('PACK check it with: solana-fundflow-watch pack verify <folder>');
       }
-      return ok === list.length ? 0 : 1;
+      // Not read is exit 2, as for every other command that could not read (grant break, 2026-12-18).
+      return ok === list.length ? 0 : 2;
     }
     if (cmd === 'replay window') {
       if (rest.length > 0) throw new UsageError('replay window takes no address; give the program with --program');

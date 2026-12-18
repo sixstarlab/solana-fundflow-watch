@@ -65,14 +65,14 @@ const windowChain = (tx: () => unknown, listed = sig('one')): Handlers => ({
 });
 
 describe('H1: replay incident never ends "done" when a transaction was not read', () => {
-  it('every listed transaction answers null: not read, exit 1', async () => {
+  it('every listed transaction answers null: not read, exit 2', async () => {
     const r = await cli(['replay', 'incident', 'wormhole'], { getAccountInfo: () => none, getTransaction: () => null });
     expect(r.out.filter((l) => l.startsWith('SKIP '))).toHaveLength(3);
     expect(r.out).not.toContain('INCIDENT R2 done');
     expect(r.out.some((l) => /^INCIDENT R2 not read: 3 of 3 transactions/.test(l))).toBe(true);
     expect(r.out.find((l) => l.startsWith('FIRST R2'))).toMatch(/ not-read=\d+$/);
     expect(r.out).toContain('RULES-REPLAY incidents: 0 of 1 read');
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
   });
 });
 
@@ -253,8 +253,10 @@ describe('M4: a DAO is weak under --wait-floor when its hold-up is shorter or di
     for (const hold of [0, 1, 3599]) expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: hold, votingSeconds: 1 }), 3600)).toBe(true);
     expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: null }), 3600)).toBe(true);
     expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: 3600 }), 3600)).toBe(false);
-    // No floor: unchanged, a DAO is not weak by itself.
-    expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: 0 }), 0)).toBe(false);
+    // No floor: a DAO with a wait is not weak by itself; with no wait, or a wait that did not read, it is (grant break g4).
+    expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: 1 }), 0)).toBe(false);
+    expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: 0 }), 0)).toBe(true);
+    expect(isWeakControl(gradeOf({ kind: 'dao_pda', address: key('treasury'), holdUpSeconds: null }), 0)).toBe(true);
   });
 
   it('check program --fail-on-weak --wait-floor 3600 on a one-member realm with no hold-up: weak, exit 1', async () => {
@@ -268,7 +270,7 @@ describe('M4: a DAO is weak under --wait-floor when its hold-up is shorter or di
       getSignaturesForAddress: () => [{ signature: sig('create-treasury'), slot: 5, blockTime: 1, err: null }],
       getTransaction: () => txJson({ instructions: [{ program: GOV, accounts: [key('realm'), governance, treasury], data: Buffer.from([25]) }] }),
     });
-    expect(r.out.find((l) => l.startsWith('CONTROL '))).toMatch(/Who can vote and how many votes it needs were not read\./);
+    expect(r.out.find((l) => l.startsWith('CONTROL '))).toMatch(/Who can vote and how many votes it needs were not read, so it counts as weak\./);
     expect(r.out.find((l) => l.startsWith('CHECK program'))).toMatch(/1 weak/);
     expect(r.code).toBe(1);
   });
@@ -464,6 +466,7 @@ describe('L9: replay incident prints what the rules could not read, never drops 
       { rpc: async (m) => (m === 'getTransaction' ? txJson({ instructions: [{ program: PROGRAMS.squadsV4, accounts: [multisig, key('t'), key('c'), key('p'), PROGRAMS.system], data: bad }] }) : null), say: (l) => out.push(l), maxTx: 10 },
     );
     expect(out.some((l) => l.startsWith(`MALFORMED L9 sig=${s} program=${PROGRAMS.squadsV4} `))).toBe(true);
-    expect(ok).toBe(true);
+    // ... and the transaction is then not read whole (grant break g2 sibling).
+    expect(ok).toBe(false);
   });
 });
