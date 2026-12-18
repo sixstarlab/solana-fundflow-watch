@@ -247,3 +247,10 @@ A twenty-fifth set was signed 2026-12-18 at 03:32:47 UTC: `--wait-floor` on `che
 | TO-3521 | The `check program` usage line (replaces TO-3513) | `src/cli.ts` |
 
 Signed with the same set, with no words of its own: `check program` and `check multisig` judge every way to take control and grade by the weakest, and `--wait-floor` applies to every one of those ways.
+
+A twenty-sixth set was signed 2026-12-18 at 03:34:47 UTC, for version 0.1.6.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3531 | Version 0.1.6 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3532 | The v0.1.6 release notes | GitHub release `v0.1.6` |
