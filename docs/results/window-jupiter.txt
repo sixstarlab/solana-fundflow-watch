@@ -1,7 +1,155 @@
 RUN replay window program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
 WINDOW 2026-11-29T00:00:00Z to 2026-12-10T00:00:00Z
-FOUND program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 programdata=4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT upgrade-authority-NOW=CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ last-deploy-slot-NOW=479821452
-COVERAGE programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT signatures=9725 pages=10 oldest-seen=2023-12-29T06:22:04Z complete
+FOUND program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 programdata=4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT upgrade-authority-NOW=CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ last-deploy-slot-NOW=482328545
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=1 in-window=998 oldest-seen=2026-12-01T16:52:12Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=2 in-window=1998 oldest-seen=2026-12-01T16:31:04Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=3 in-window=2998 oldest-seen=2026-12-01T16:11:27Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=4 in-window=3998 oldest-seen=2026-12-01T15:51:10Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=5 in-window=4998 oldest-seen=2026-12-01T15:35:34Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=6 in-window=5998 oldest-seen=2026-12-01T15:17:44Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=7 in-window=6998 oldest-seen=2026-12-01T15:07:49Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=8 in-window=7998 oldest-seen=2026-12-01T14:51:47Z
+PROGRESS signatures programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT page=9 in-window=8998 oldest-seen=2026-12-01T13:56:25Z
+COVERAGE programdata 4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT signatures=9725 pages=10 oldest-seen=2024-01-13T08:32:56Z complete
+PROGRESS transactions read=100 of 9725
+PROGRESS transactions read=200 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=300 of 9725
+PROGRESS transactions read=400 of 9725
+PROGRESS transactions read=500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=600 of 9725
+PROGRESS transactions read=700 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=800 of 9725
+PROGRESS transactions read=900 of 9725
+PROGRESS transactions read=1000 of 9725
+PROGRESS transactions read=1100 of 9725
+PROGRESS transactions read=1200 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1300 of 9725
+PROGRESS transactions read=1400 of 9725
+PROGRESS transactions read=1500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1600 of 9725
+PROGRESS transactions read=1700 of 9725
+PROGRESS transactions read=1800 of 9725
+PROGRESS transactions read=1900 of 9725
+PROGRESS transactions read=2000 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2100 of 9725
+PROGRESS transactions read=2200 of 9725
+PROGRESS transactions read=2300 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2400 of 9725
+PROGRESS transactions read=2500 of 9725
+PROGRESS transactions read=2600 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2700 of 9725
+PROGRESS transactions read=2800 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2900 of 9725
+PROGRESS transactions read=3000 of 9725
+PROGRESS transactions read=3100 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3200 of 9725
+PROGRESS transactions read=3300 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3400 of 9725
+PROGRESS transactions read=3500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3600 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3700 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3800 of 9725
+PROGRESS transactions read=3900 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=4000 of 9725
+PROGRESS transactions read=4100 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=4200 of 9725
+PROGRESS transactions read=4300 of 9725
+PROGRESS transactions read=4400 of 9725
+PROGRESS transactions read=4500 of 9725
+PROGRESS transactions read=4600 of 9725
+PROGRESS transactions read=4700 of 9725
+PROGRESS transactions read=4800 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=4900 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=5000 of 9725
+PROGRESS transactions read=5100 of 9725
+PROGRESS transactions read=5200 of 9725
+PROGRESS transactions read=5300 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=5400 of 9725
+PROGRESS transactions read=5500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=5600 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=5700 of 9725
+PROGRESS transactions read=5800 of 9725
+PROGRESS transactions read=5900 of 9725
+PROGRESS transactions read=6000 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=6100 of 9725
+PROGRESS transactions read=6200 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=6300 of 9725
+PROGRESS transactions read=6400 of 9725
+PROGRESS transactions read=6500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=6600 of 9725
+PROGRESS transactions read=6700 of 9725
+PROGRESS transactions read=6800 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=6900 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=7000 of 9725
+PROGRESS transactions read=7100 of 9725
+PROGRESS transactions read=7200 of 9725
+PROGRESS transactions read=7300 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=7400 of 9725
+PROGRESS transactions read=7500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=7600 of 9725
+PROGRESS transactions read=7700 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=7800 of 9725
+PROGRESS transactions read=7900 of 9725
+PROGRESS transactions read=8000 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=8100 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=8200 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=8300 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=8400 of 9725
+PROGRESS transactions read=8500 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=8600 of 9725
+PROGRESS transactions read=8700 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+PROGRESS transactions read=8800 of 9725
+PROGRESS transactions read=8900 of 9725
+PROGRESS transactions read=9000 of 9725
+PROGRESS transactions read=9100 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=9200 of 9725
+PROGRESS transactions read=9300 of 9725
+PROGRESS transactions read=9400 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=9500 of 9725
+PROGRESS transactions read=9600 of 9725
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=9700 of 9725
+PROGRESS transactions read=9725 of 9725
 COVERAGE upgrade-authority-NOW CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ signatures=6 pages=1 oldest-seen=2024-02-19T04:40:42Z complete
 SQUADS-PROGRAM v3 (NOT DECODED) SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu instructions=4
 NONCE-FIRST 2026-12-01T05:40:27Z sig=5sbt1uikzrcFJjmj1DDaKwFmpxbdAiuMZn3sKnettciT2aN6BDsSPEuSE1SW6SuxHt6kHPpDVnT9M8ZWt7Z6C1cM nonce=FeLXio19QChq1VBFHJz2M28YjXbzRk27FuMQKJLFKvyj watched=4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT programs=11111111111111111111111111111111,ComputeBudget111111111111111111111111111111,KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD,TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA,4oiDkFESK2eXA2QzWLtxo2js5jThQssAgzQEioZt6SyX,JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4,BiSoNHVpsVZW2F7rx2eQ59yQwKxzU5NvBcmKshCSUypi,whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc squads-multisigs=none
@@ -391,25 +539,225 @@ NONCE-FIRST 2026-12-03T06:17:07Z sig=3g8e7719wUr3eeFBwMqT4pb7F3CPMZdqDNMwwCN1SW1
 NONCE-FIRST 2026-12-03T06:18:28Z sig=4Hf1vb2dk3BanqBHoqKMqYFdmY8K3oaD4TSZDgc7diuC1nDunqTCNHTE2kaaM15vq9LqnrNxNU7gZXXNS22zFoeD nonce=2FM3QPM34brqqttzZdyA8Yra519WBdDoeKYdzY96C1jc watched=4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT programs=11111111111111111111111111111111,ComputeBudget111111111111111111111111111111,4oiDkFESK2eXA2QzWLtxo2js5jThQssAgzQEioZt6SyX,ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL,TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA,KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD,whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc,MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLByLd1k1Ms,JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4,SCoRcH8c2dpjvcJD6FiPbCSQyQgu3PcUAWj2Xxx3mqn,ojh19ojaKduoJZuaJADhcVGp4xt1TcdAvZmpVsCorch squads-multisigs=none
 NONCE-FIRST 2026-12-03T06:19:04Z sig=5oMaqFGcGrJZeWxJELwTvXsdBpUEE8pLLivmXFECDqLQUxQfiJhe315L7kDrkNX4om1opYHtup1By1JWE2hhWrdz nonce=EZa5DvCGPAqYBkEHWVCM61zbt2xyhRqtdcKTpYfg6ikn watched=4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT programs=11111111111111111111111111111111,ComputeBudget111111111111111111111111111111,4oiDkFESK2eXA2QzWLtxo2js5jThQssAgzQEioZt6SyX,ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL,TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA,KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD,JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4,SCoRcH8c2dpjvcJD6FiPbCSQyQgu3PcUAWj2Xxx3mqn,ojh19ojaKduoJZuaJADhcVGp4xt1TcdAvZmpVsCorch,whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc squads-multisigs=none
 COVERAGE nonce-account 2FM3QPM34brqqttzZdyA8Yra519WBdDoeKYdzY96C1jc signatures=886 pages=1 oldest-seen=2026-12-01T14:58:39Z ENDED
+PROGRESS transactions read=100 of 886
+PROGRESS transactions read=200 of 886
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=300 of 886
+PROGRESS transactions read=400 of 886
+PROGRESS transactions read=500 of 886
+PROGRESS transactions read=600 of 886
+PROGRESS transactions read=700 of 886
+PROGRESS transactions read=800 of 886
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=886 of 886
 COVERAGE nonce-account 3CpVsxu1Pme6K2j82eRDXMKXNkFHV8RhEUbKpLdNBTUF signatures=866 pages=1 oldest-seen=2026-12-01T14:58:43Z ENDED
+PROGRESS transactions read=100 of 866
+PROGRESS transactions read=200 of 866
+PROGRESS transactions read=300 of 866
+PROGRESS transactions read=400 of 866
+PROGRESS transactions read=500 of 866
+PROGRESS transactions read=600 of 866
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=700 of 866
+PROGRESS transactions read=800 of 866
+PROGRESS transactions read=866 of 866
 COVERAGE nonce-account 47PuBmX2Zcf8zHVG3huovtkxomjf7N2mHK5TifBuu7iU signatures=871 pages=1 oldest-seen=2026-12-01T14:58:44Z ENDED
+PROGRESS transactions read=100 of 871
+PROGRESS transactions read=200 of 871
+PROGRESS transactions read=300 of 871
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=400 of 871
+PROGRESS transactions read=500 of 871
+PROGRESS transactions read=600 of 871
+PROGRESS transactions read=700 of 871
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=800 of 871
+PROGRESS transactions read=871 of 871
 COVERAGE nonce-account 6YNVrommfaZGQrRwgarhHFT8mKy9WcmAZkjt462kTe7F signatures=870 pages=1 oldest-seen=2026-12-01T14:58:48Z ENDED
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=100 of 870
+PROGRESS transactions read=200 of 870
+PROGRESS transactions read=300 of 870
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=400 of 870
+PROGRESS transactions read=500 of 870
+PROGRESS transactions read=600 of 870
+PROGRESS transactions read=700 of 870
+PROGRESS transactions read=800 of 870
+PROGRESS transactions read=870 of 870
 COVERAGE nonce-account 7LupMJrGZNWV8UaqpqsrcySfcs9ZVJegWrdSn2efgeUb signatures=865 pages=1 oldest-seen=2026-12-01T14:58:42Z ENDED
+PROGRESS transactions read=100 of 865
+PROGRESS transactions read=200 of 865
+PROGRESS transactions read=300 of 865
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=400 of 865
+PROGRESS transactions read=500 of 865
+PROGRESS transactions read=600 of 865
+PROGRESS transactions read=700 of 865
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=800 of 865
+PROGRESS transactions read=865 of 865
 COVERAGE nonce-account 7njuU55mPbA5x3KhogoptxKjD9KpVq3E9X367JFzzh41 signatures=869 pages=1 oldest-seen=2026-12-01T14:58:48Z ENDED
+PROGRESS transactions read=100 of 869
+PROGRESS transactions read=200 of 869
+PROGRESS transactions read=300 of 869
+PROGRESS transactions read=400 of 869
+PROGRESS transactions read=500 of 869
+PROGRESS transactions read=600 of 869
+PROGRESS transactions read=700 of 869
+PROGRESS transactions read=800 of 869
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=869 of 869
 COVERAGE nonce-account 8SwtbUJAPaAU1MTG6Yr32tYBmT9sFTfWyv2thJMyqy8o signatures=867 pages=1 oldest-seen=2026-12-01T14:58:49Z ENDED
+PROGRESS transactions read=100 of 867
+PROGRESS transactions read=200 of 867
+PROGRESS transactions read=300 of 867
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=400 of 867
+PROGRESS transactions read=500 of 867
+PROGRESS transactions read=600 of 867
+PROGRESS transactions read=700 of 867
+PROGRESS transactions read=800 of 867
+PROGRESS transactions read=867 of 867
 COVERAGE nonce-account 98JYsRXUQgTWo5yknPit2x8BTQEKe486awy6q1zE3v2R signatures=877 pages=1 oldest-seen=2026-12-01T14:58:47Z ENDED
+PROGRESS transactions read=100 of 877
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=200 of 877
+PROGRESS transactions read=300 of 877
+PROGRESS transactions read=400 of 877
+PROGRESS transactions read=500 of 877
+PROGRESS transactions read=600 of 877
+PROGRESS transactions read=700 of 877
+PROGRESS transactions read=800 of 877
+PROGRESS transactions read=877 of 877
 COVERAGE nonce-account 9Jaqoe6xUmJ94yKj46tjZ8Nkw24BCcBaGnfmNSBZo7iY signatures=870 pages=1 oldest-seen=2026-12-01T14:58:40Z ENDED
+PROGRESS transactions read=100 of 870
+PROGRESS transactions read=200 of 870
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=300 of 870
+PROGRESS transactions read=400 of 870
+PROGRESS transactions read=500 of 870
+PROGRESS transactions read=600 of 870
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=700 of 870
+PROGRESS transactions read=800 of 870
+PROGRESS transactions read=870 of 870
 COVERAGE nonce-account 9Mx9eo781dTqNUs7VVBEpZq1ofhS24jLSUHK4ogAauTz signatures=876 pages=1 oldest-seen=2026-12-01T14:58:45Z ENDED
+PROGRESS transactions read=100 of 876
+PROGRESS transactions read=200 of 876
+PROGRESS transactions read=300 of 876
+PROGRESS transactions read=400 of 876
+PROGRESS transactions read=500 of 876
+PROGRESS transactions read=600 of 876
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=700 of 876
+PROGRESS transactions read=800 of 876
+PROGRESS transactions read=876 of 876
 COVERAGE nonce-account Ay7tavgiGAxh189iD6o35xK8NtLmvmsPRPudTnB6ZCgh signatures=876 pages=1 oldest-seen=2026-12-01T14:58:43Z ENDED
+PROGRESS transactions read=100 of 876
+PROGRESS transactions read=200 of 876
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=300 of 876
+PROGRESS transactions read=400 of 876
+PROGRESS transactions read=500 of 876
+PROGRESS transactions read=600 of 876
+PROGRESS transactions read=700 of 876
+PROGRESS transactions read=800 of 876
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=876 of 876
 COVERAGE nonce-account BUvQ9w3Ub49cwWmw2hkkZLvBp6edCpefi7javSc7KSjX signatures=883 pages=1 oldest-seen=2026-12-01T14:58:41Z ENDED
+PROGRESS transactions read=100 of 883
+PROGRESS transactions read=200 of 883
+PROGRESS transactions read=300 of 883
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=400 of 883
+PROGRESS transactions read=500 of 883
+PROGRESS transactions read=600 of 883
+PROGRESS transactions read=700 of 883
+PROGRESS transactions read=800 of 883
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=883 of 883
 COVERAGE nonce-account Bg45ShYjivFQuSaqBZ7hAUUJ2UKUQm2h6j36cCGB5UwP signatures=875 pages=1 oldest-seen=2026-12-01T14:58:50Z ENDED
+PROGRESS transactions read=100 of 875
+PROGRESS transactions read=200 of 875
+PROGRESS transactions read=300 of 875
+PROGRESS transactions read=400 of 875
+PROGRESS transactions read=500 of 875
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=600 of 875
+PROGRESS transactions read=700 of 875
+PROGRESS transactions read=800 of 875
+PROGRESS transactions read=875 of 875
 COVERAGE nonce-account EZa5DvCGPAqYBkEHWVCM61zbt2xyhRqtdcKTpYfg6ikn signatures=876 pages=1 oldest-seen=2026-12-01T14:58:46Z ENDED
+PROGRESS transactions read=100 of 876
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=200 of 876
+PROGRESS transactions read=300 of 876
+PROGRESS transactions read=400 of 876
+PROGRESS transactions read=500 of 876
+PROGRESS transactions read=600 of 876
+PROGRESS transactions read=700 of 876
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=800 of 876
+PROGRESS transactions read=876 of 876
+PROGRESS signatures nonce-account FeLXio19QChq1VBFHJz2M28YjXbzRk27FuMQKJLFKvyj page=1 in-window=1000 oldest-seen=2026-12-01T14:57:10Z
+PROGRESS signatures nonce-account FeLXio19QChq1VBFHJz2M28YjXbzRk27FuMQKJLFKvyj page=2 in-window=2000 oldest-seen=2026-12-01T14:26:07Z
+PROGRESS signatures nonce-account FeLXio19QChq1VBFHJz2M28YjXbzRk27FuMQKJLFKvyj page=3 in-window=3000 oldest-seen=2026-12-01T13:22:47Z
 COVERAGE nonce-account FeLXio19QChq1VBFHJz2M28YjXbzRk27FuMQKJLFKvyj signatures=3654 pages=4 oldest-seen=2026-11-30T17:40:40Z ENDED
+PROGRESS transactions read=100 of 3654
+PROGRESS transactions read=200 of 3654
+PROGRESS transactions read=300 of 3654
+PROGRESS transactions read=400 of 3654
+PROGRESS transactions read=500 of 3654
+PROGRESS transactions read=600 of 3654
+PROGRESS transactions read=700 of 3654
+PROGRESS transactions read=800 of 3654
+PROGRESS transactions read=900 of 3654
+PROGRESS transactions read=1000 of 3654
+PROGRESS transactions read=1100 of 3654
+PROGRESS transactions read=1200 of 3654
+PROGRESS transactions read=1300 of 3654
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1400 of 3654
+PROGRESS transactions read=1500 of 3654
+PROGRESS transactions read=1600 of 3654
+PROGRESS transactions read=1700 of 3654
+PROGRESS transactions read=1800 of 3654
+PROGRESS transactions read=1900 of 3654
+PROGRESS transactions read=2000 of 3654
+PROGRESS transactions read=2100 of 3654
+PROGRESS transactions read=2200 of 3654
+PROGRESS transactions read=2300 of 3654
+PROGRESS transactions read=2400 of 3654
+PROGRESS transactions read=2500 of 3654
+PROGRESS transactions read=2600 of 3654
+PROGRESS transactions read=2700 of 3654
+PROGRESS transactions read=2800 of 3654
+PROGRESS transactions read=2900 of 3654
+PROGRESS transactions read=3000 of 3654
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=3100 of 3654
+PROGRESS transactions read=3200 of 3654
+PROGRESS transactions read=3300 of 3654
+PROGRESS transactions read=3400 of 3654
+PROGRESS transactions read=3500 of 3654
+PROGRESS transactions read=3600 of 3654
+PROGRESS transactions read=3654 of 3654
 COVERAGE nonce-account HR9wUMoJjAGuZabVWFVfZVLvSyvd3TkvrEZxxT5YxESR signatures=877 pages=1 oldest-seen=2026-12-01T14:58:37Z ENDED
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=100 of 877
+PROGRESS transactions read=200 of 877
+PROGRESS transactions read=300 of 877
+PROGRESS transactions read=400 of 877
+PROGRESS transactions read=500 of 877
+PROGRESS transactions read=600 of 877
+PROGRESS transactions read=700 of 877
+PROGRESS transactions read=800 of 877
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=877 of 877
 ALERT off 2026-11-30T14:54:17Z SA-202 SOL_PROGRAM_UPGRADED sig=2SmHRxnZMyYfKsics3MGgi2bLaaGxqo4f6QcFaVZJPpF8hEaTfpxvxysbjSDZJKshBQeTpxNRgAizikw7FhjH3cm authority=CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
 FIRST off SOL_PROGRAM_UPGRADED 2026-11-30T14:54:17Z
 ALERT on 2026-11-30T14:54:17Z SA-202 SOL_PROGRAM_UPGRADED sig=2SmHRxnZMyYfKsics3MGgi2bLaaGxqo4f6QcFaVZJPpF8hEaTfpxvxysbjSDZJKshBQeTpxNRgAizikw7FhjH3cm authority=CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEjH7fK58jtipQ program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
 FIRST on SOL_PROGRAM_UPGRADED 2026-11-30T14:54:17Z
 REPLAY window: transactions=9730 failed=16114 multisigs=0 council-keys=0 alerts-off=1 alerts-on=1 nonce-scan-transactions=7034
 RUN replay window done
-CALLS node=682 cap=20000 refused-at-cap=0 iris=0 methods=getTransaction=650,getSignaturesForAddress=30,getAccountInfo=2

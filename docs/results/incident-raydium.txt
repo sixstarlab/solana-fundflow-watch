@@ -1,0 +1,167 @@
+INCIDENT R3 Raydium pool owner key (2022-12-16)
+WATCH R3 wallets=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv programs=675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8 mints=none
+PROGRAMDATA R3 675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8 A7ZG7ByDi8DpzT9Ab7CiXhvgYTJQmaDPJkMDoPitaCQV
+READ R3 listed txs=1 complete
+START R3 HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv before=WYy1vt6WjPdNEoQa4EEX2WNvmFBTwnVQUhxYoLXQTWvGSK4aMbYvyDNgJ1KFCtUF9qtUm2y9dokivNNtbQDDWNo time=2022-12-16T15:00:01Z
+PROGRESS R3 signatures HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv page=1 in-window=1000 oldest-seen=2022-12-16T12:33:52Z
+READ R3 HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv txs=1203 complete
+ALERT R3 2022-12-16T10:11:58Z SA-210 WALLET_OUTFLOW sig=5gjJdnFHzZzv8ar27YHvJYYHZ1ZQkinpd8dEERApm5fseVh2CDYhXJj9jHHNfhQSrtoeDzsmmRemSu7xnjnSbnay amount=0.00407856 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+ALERT R3 2022-12-16T11:29:51Z SA-210 WALLET_OUTFLOW sig=4PWWYkGJAyrkzJV9zTKCJJhtSZpVnv9S1JbMvDy4LYsAwiNRdt7Z1ghBR339W3sZpMvqRBEfrsec3w5p7YY3ys9w amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+ALERT R3 2022-12-16T11:45:51Z SA-210 WALLET_OUTFLOW sig=4ymYujX789GRzzcUFy833LLJka6Ku8dDu11zpf96eSyrEfzvhq58Uu1R7hknX8CCsrRdCaKcrqfQDV6EyJyxEje7 amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+ALERT R3 2022-12-16T12:07:58Z SA-210 WALLET_OUTFLOW sig=5EAFEEvXqx8Pr3GM8Cv7E6eBib4HsMsZJntpTjHdRRbJS5T3iKK6YJ9nwtHkrqcxWkVP5Fdvp37JFDaojKTHeXdf amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+ALERT R3 2022-12-16T12:08:43Z SA-210 WALLET_OUTFLOW sig=61dPoQuMoaJ62inxp4hjhbcCtYuSfQzYKGkUcsqoyd4dHy7J4aCJCoKyaSV34WQ1pBxKiho2wspJsYpiDtTGYLRk amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+ALERT R3 2022-12-16T12:09:14Z SA-210 WALLET_OUTFLOW sig=4DyvETjMhUNZSBoNSegWFQUGA9o2ctqMZyk5YD9REUVVRdKoPx5awjdXqyjHwGhdiiv1prNfYwhomMtxtBHMtYQw amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+ALERT R3 2022-12-16T12:11:00Z SA-210 WALLET_OUTFLOW sig=5Q81gBG5wZTtVhZxAaweArukVqHyU3jAywoQrUzqA2mcc7FawNrwMGu9pWnFracGfop47HTrL2qV8Dg1aQcT4Rij amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+ALERT R3 2022-12-16T12:12:08Z SA-210 WALLET_OUTFLOW sig=5buYShjh8UyVc5MNLrcu4xgT2qY9koM6LMZqDtN8CPzPQZrpN7GCuKH1daSBNBxpf5eiLaRzAYWa3ijDwgrri3yt amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+ALERT R3 2022-12-16T12:12:43Z SA-210 WALLET_OUTFLOW sig=35u9grdD9UAvNS5HZpefihF9TbMz6hPnf3vWryWrZDMHmNinUkXQGkKgZfjCGZhD4TFcLzevwQkjsgkgCgzucz2z amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=100 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=200 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=300 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=400 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=500 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=600 of 1203
+ALERT R3 2022-12-16T13:41:30Z SA-210 WALLET_OUTFLOW sig=4Tq8sfzqJHc1MDCPb9o9WEG3RyDXKPPeEER9WJ3eEq6qUmZJafyUT8g2Dx8jq9VkDtbLuN6udWJr1mEdByMXZ27i amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+ALERT R3 2022-12-16T13:52:27Z SA-210 WALLET_OUTFLOW sig=39APHrEPR4enPVVdVnroVhXozMUhu3fMVkhXsvJJxPzT6EWDGceizcRPaDRrRjZPggP9wmgnFKvXUB6wU6yioayq amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=700 of 1203
+ALERT R3 2022-12-16T14:00:58Z SA-210 WALLET_OUTFLOW sig=3A4gFbPwwqX5wS4PDhK5LpfGmrh1Z98aB7TvKQt4hknvdCCpJHzECp57VYbDhYZpGDu8WiBS3MgU2VGecUimhPY7 amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+ALERT R3 2022-12-16T14:05:04Z SA-210 WALLET_OUTFLOW sig=4Lb7eAHvghpuEVGidyswQtdUgTTEzmCVoaUWWgWx5NGTVbenCthKFKsQLDmhSpfoUZ4HgYUs4tDRGMhgaSVnCbBu amount=0.00203928 asset=SOL wallet=HggGrUeg4ReGvpPMLJMFKV69NTXL1r4wQ9Pk9Ljutwyv
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=800 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=900 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=1000 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=1100 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS R3 transactions read=1200 of 1203
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+FIRST R3 attack=2022-12-16T14:13:59Z first-alert=2022-12-16T10:11:58Z lead=14521 alerts=13 before-attack=13
+INCIDENT R3 done
+RULES-REPLAY incidents: 1 of 1 read

@@ -3,6 +3,7 @@ WINDOW 2026-03-20T00:00:00Z to 2026-04-03T00:00:00Z
 FOUND program=dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH programdata=7dLgmtcTavcguNoynVimF9ZNVb13FvhXVRfj2HyrDGaP upgrade-authority-NOW=8jj7zJgdr5bDndc7evM74FMGwzLPmd4u4QxNzFi1BMai last-deploy-slot-NOW=429731225
 COVERAGE programdata 7dLgmtcTavcguNoynVimF9ZNVb13FvhXVRfj2HyrDGaP signatures=8 pages=1 oldest-seen=2022-11-04T14:27:49Z complete
 COVERAGE upgrade-authority-NOW 8jj7zJgdr5bDndc7evM74FMGwzLPmd4u4QxNzFi1BMai signatures=0 pages=1 oldest-seen=2026-06-24T16:03:28Z ENDED
+HISTORY-AFTER-WINDOW upgrade-authority-NOW 8jj7zJgdr5bDndc7evM74FMGwzLPmd4u4QxNzFi1BMai first-seen=2026-06-24T16:03:28Z: this address has no history in the window. If another address held this role then, name it with --also.
 FOUND multisig=E44y4Gm693AFdGXk4zir5D3ivHn7jns9aWkm8c5q1NDQ threshold-NOW=3 of 5 time-lock-NOW=0s
 FOUND multisig=BBC5gSPh71YB2eUXdCqvkmL6kj6YDkUQJpX997qXUt2Q threshold-NOW=3 of 5 time-lock-NOW=0s
 FOUND multisig=Er82vnftZhA2YrRZyuGpw1an3Ho585eYCAxNv2U9F2uY threshold-NOW=3 of 5 time-lock-NOW=0s
@@ -40,6 +41,7 @@ NONCE-SCAN council-key=8GyLXWePLLwVDzoPmt8peTWCxp2ypbz2SuZHWNAraF8Z nonce-accoun
 NONCE-SCAN council-key=BW9BDDXug3btfGHydLi6R78VJJB2xNrd3Qvve1vj3sjx nonce-accounts-NOW=0
 NONCE-SCAN council-key=HC6BxMvDLfefSZE16FRRktLHD7JVFLuLKvNRidGzH7iH nonce-accounts-NOW=0
 NONCE-SCAN council-key=HgjySRE1j9T2NwFrGbK2hXk4Przoz31xdciedmt6CHF6 nonce-accounts-NOW=0
+WAIT the node is busy (HTTP 429) on getProgramAccounts, trying again in 10 s (try 2 of 8)
 NONCE-SCAN council-key=MK6bTjdEsvrBGjbm4s2UmeBKL6yRp1UeiUoXKyAzgf2 nonce-accounts-NOW=0
 COVERAGE nonce-account 41zpDnNbCMJRzUrtBd9oXfaYYDvmovsqQeFXMfC9bhgH signatures=1 pages=1 oldest-seen=2026-03-24T01:16:59Z ENDED
 COVERAGE nonce-account 7s7s6saC5LHZoLyBXLM3pCjpWaA7meyQdP8NiH9ktAeC signatures=2 pages=1 oldest-seen=2026-03-24T01:22:06Z ENDED
@@ -91,4 +93,3 @@ FIRST on SOL_UPGRADE_AUTHORITY_CHANGED 2026-03-29T17:17:00Z
 FIRST on SOL_NONCE_TX_ON_WATCHED 2026-04-01T16:05:18Z
 REPLAY window: transactions=188 failed=8 multisigs=5 council-keys=11 alerts-off=8 alerts-on=22 nonce-scan-transactions=3
 RUN replay window done
-CALLS node=226 cap=2000 refused-at-cap=0 iris=0 methods=getTransaction=183,getSignaturesForAddress=21,getAccountInfo=11,getProgramAccounts=11

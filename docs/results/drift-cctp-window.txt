@@ -1,100 +1,40 @@
 MODE window WINDOW 2026-04-01T16:00:00Z to 2026-04-02T14:00:00Z min-usdc=1000000
-WAIT the node is busy (HTTP 429) on getBlockTime, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getBlockTime, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getBlockTime, trying again in 10 s (try 2 of 8)
-BEFORE slot=410545452 time=2026-04-02T14:00:00Z sig=5gPxsHuoYNcXH2gdvFwe6h9yyvVjzKYRWSvv16nP9tT91etHUXvETK62zNsyNMA5wovH8svE4qffhMMFuj573FQm
+BEFORE slot=410545454 time=2026-04-02T14:00:01Z sig=43orhAStrKZqQqXF13aw7x8AVJf7k8cVPU3zzqN3xjP9PYK97AKr8h9GGJpi31PCsKogCW5oFxTDxL4dcmPmALNj
+PROGRESS signatures v1 CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3 page=1 in-window=1000 oldest-seen=2026-04-01T19:12:41Z
 COVERAGE v1 CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3 pages=2 in-window=1086 complete
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+TX sig=5urHG2y3W4ymRP5LJ9sYizzh5L7MhHBgfyVHSA97gbgBgiKZgA8kAakfrJmgfik7h9gf9uzcvgREXYfWosETruuB not found
+PROGRESS transactions read=100 burns-all=51
 BURN 2026-04-01T19:03:27Z v1 sig=FUyCV853MLsSk5gDRS8r8BpCa4NWQxYgCUrkshcbYM8nPY4EWV8cxftmkQwsbvVQ8Sgs1nSjEeX1tGCvtF8MMpA burner=9eLmSbNthkdJuXgo54XZqtXzexZD28HojTrf2N2g7g4 amount=1000000 domain=0 (Ethereum) recipient=0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:16:08Z v1 sig=5vGicVkhT2nmVxa8MQ8DvC1FeFBRtCNqdxpd9HqgS1eanxRPhxeTBiMy1bVXiXRMxvSWmog71JbAXesWM2sme8v3 burner=9eLmSbNthkdJuXgo54XZqtXzexZD28HojTrf2N2g7g4 amount=1000000 domain=1 (Avalanche) recipient=0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=200 burns-all=96
 BURN 2026-04-01T20:36:00Z v1 sig=4Sda4ApMnNWx478HMWB6XR8KQ37KNuTY2gLmRs4c8YPv9DYiY38FKt4WfeKCMd9CjsQ2uZAwmKC6H8UKpgwybDst burner=9eLmSbNthkdJuXgo54XZqtXzexZD28HojTrf2N2g7g4 amount=1000000 domain=1 (Avalanche) recipient=0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=300 burns-all=144
+TX sig=4kjwixi5sjzUnBSCU1jkGiMWHeVPnLVtuCLFjUF2VYns652DdwfFUHXCD81SgZUhRJquM9vMkmfRgiC8vo5tQdS5 not found
+PROGRESS transactions read=400 burns-all=194
 BURN 2026-04-01T23:36:09Z v1 sig=281ma7qVvu8ReiGV52tjpYtU8cnsP3yH8Vizqpp77oeXcLfG2XYhwcbzpGBFET9MR9p5WrvRoa3WZqXAua7NhxWh burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
 BURN 2026-04-01T23:38:10Z v1 sig=4P9GEMYfAqNPh7tvLtufQW6rdSycTNhP5859nvYmvmqnkuWSc9EhwJFNLVbMxTGV4e2eTetwRgcKDxujuEfCwSe2 burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
 BURN 2026-04-01T23:40:04Z v1 sig=2dhuEXRHd32ogKPDabjUXT2Uv5vRAHZ84cKJ486jW5DXcgJgr7wJ99tL9uoL3fHFJ2tDGjdSZCsqd95NAEJLUxxK burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T23:41:52Z v1 sig=66Sxe1xo8g9BptWb5DUGWdW5cjh9E7WdJkFkcXUP7UmFkPWTze4DN4Ce36wEYLadXTRJXw1irfhpdUAuQMmpihgx burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
 BURN 2026-04-01T23:45:05Z v1 sig=515CHhtcR3B2EraW4Ld6hJJNM1178bpank2Pvem4tb29k9aFKwHJUBNFC5Z3V5xCLNya2DMhXtnyY4ZfL4mWhrL5 burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T23:53:20Z v1 sig=f6zkQwUDXz8iWx8uxpqXi3QNgUY3pBLSum16Bjya8ropzNDxzh2Df86L7CzTtfEPdss6nD4BsoU1EsTFBdU75Sn burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T23:58:38Z v1 sig=2gCiNWpqqTq1cfmY8y9NgTDyEa2CURKnKmZK4Q2VYf4FCDoXTkyPbCtSqP83h88f2zsRxiGgyMbvVYkn2bLhe1gC burner=29KnJ9mtSMbxAFExns4H8e5Tv9AqSb1Qazy1HhHdUbNH amount=1000000 domain=0 (Ethereum) recipient=0xc468315a2df54f9c076bd5cfe5002ba211f74ca6 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=500 burns-all=245
+PROGRESS transactions read=600 burns-all=299
+BURN 2026-04-02T02:22:12Z v1 sig=4q7awPAuiysjh7JsLRHMeokEtGcum5D89nNR651UUMQHqGnTsnPNWQkUb9bjnPSBQm3tR1zfBWd2niZ8wTnDKyga burner=Hmw6UY4SNhoZ228WVbcQKSRxv95tzey68MD4Wc4SUT5 amount=1000000 domain=0 (Ethereum) recipient=0x68e7e72938db36a5cbbca7b52c71dbbaadfb8264 finality-asked=n/a
+PROGRESS transactions read=700 burns-all=356
 BURN 2026-04-02T07:22:18Z v1 sig=5BaE4o9BBre4m9Kn6qhXZkhE9UBzbfJ3ePmB7ykezq23gCocGqwbrstFi2e5ZhDfEUHoJdg3TfkFu1TvK88R1c7b burner=9eLmSbNthkdJuXgo54XZqtXzexZD28HojTrf2N2g7g4 amount=1000000 domain=1 (Avalanche) recipient=0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 finality-asked=n/a
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-02T07:27:48Z v1 sig=4s3TTVfpJu71RaezVi8SH1HaStipK9wWSnzxN4wVVXhUQhsE3eguuqDXzKWyommZxgTviVTBLByotFqXJxwiAojS burner=9eLmSbNthkdJuXgo54XZqtXzexZD28HojTrf2N2g7g4 amount=1000000 domain=1 (Avalanche) recipient=0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 finality-asked=n/a
+PROGRESS transactions read=800 burns-all=413
+PROGRESS transactions read=900 burns-all=467
+TX sig=3dXF6Sf75weiVfXStPS3ZWfk6D8pwci7uypJKkhTxsZFqFDtMryB2tXuuX6a6JvRPcFRzh7nmA5WhVtTX9d9YKtQ not found
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1000 burns-all=524
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -104,44 +44,25 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS signatures v2 CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe page=1 in-window=1000 oldest-seen=2026-04-01T23:28:17Z
 COVERAGE v2 CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe pages=2 in-window=1760 complete
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1100 burns-all=575
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:27:38Z v2 sig=3iRu6ckX7j9BCQbhqJYUxxw8PCFgAZNpALUU9WbytUVNXwHDsZ6qkqMKcThBcEiAT2tdu4Sa7PYYTz5QTPtkNMXS burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=3374037.257897 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 BURN 2026-04-01T16:28:37Z v2 sig=3kxxHxdhq6EX8ZpL8oi3mA9p47gLMtHmDNH6NDoYPhmkjJXHaJXCwTszNFjPYaZBVsWiu4PEzQGseiK7QbQ7vLdr burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=5061055.886847 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:31:45Z v2 sig=2TE1GaqqWZ1Y3DcfrK5Fga4DJMitDM2AVmTagqyqP66ZcpUUXj9sHfs1SzPT5gec5PuAQvhP9tY1MZvCVF98bHM4 burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1030527.943424 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:33:51Z v2 sig=26Yi4PyVCdnEZaoCH3tVQmeNw5MYe66yX7oasMp9h1zYTEPMNyZ1MhvH3iw9HBf1wQnzAoW8P8WxvNWrQ6eB9vNE burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=5992368.014144 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
-BURN 2026-04-01T16:35:10Z v2 sig=2uE2MAidyiZBDprXxP5WmHnPc9a5KiggRNr8E3NDPTYXteq1x4TipL5xFtsgFKYkTwzQHr2LQdeaj6q477nH3Zof burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=7998092.003536 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T16:35:10Z v2 sig=2uE2MAidyiZBDprXxP5WmHnPc9a5KiggRNr8E3NDPTYXteq1x4TipL5xFtsgFKYkTwzQHr2LQdeaj6q477nH3Zof burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=7998092.003536 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 BURN 2026-04-01T16:37:30Z v2 sig=2FW5PPwstatAyWWM56M4BePy5MK9hSXdX7yyjxe6THuj2rjffCMqJANpFUNWfcGubEJ5UVQxwxErK4Mugw4V4CVF burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1999523.000884 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:39:35Z v2 sig=21QK9qiFbBcvzVsYsVfb7QZSLFAJntSs3CoDNfpg3qbHT7Tm8sBGiHxyRL1zNrbMUEtdgcxuiR26VqDLqs5gjHfp burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=4500119.252279 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 BURN 2026-04-01T16:40:15Z v2 sig=2aR9BPHBo1wf7LQsbu54afTNTnU1CSHcxsFaKjs9zQRytWwsv2joYes64wyx8up4G2fUNHQystEupBBSUtGxZcA8 burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=6750178.878418 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:41:05Z v2 sig=dVTqLRdAEiYyGqjCALxc8dCpZm4weMa6TEr4pZkmPT65Ho1vJeCpT5Tkuvvf3t6VnWLJeG5FuQbL5kZVCgR5ReC burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=6750178.878419 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:45:56Z v2 sig=3C8yJGrKVb7ow6BDpAxHE4UfHqWKrdZ8hwquZXBYLHaXZaAWePxeJmLR8jn4NpfHi9ThuAbV9Hk2vbnDQJRpcjuo burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=4000000 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T16:55:08Z v2 sig=41cLdodx3eGHxbcWexbNMtbLveZCXW7dHXQZSknNfYV2CaokPSaiKL1JVXzHYME3q6XN7kBg69TTVc3c2ZNtVzDQ burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=2004429.231724 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
@@ -152,11 +73,12 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 BURN 2026-04-01T17:15:29Z v2 sig=5LzXXm5EXNSMo1i1tsBwSYcHEdX2hbu1vNmYPGyBjuook7cjn9MuAfxbnLM1zC3DrERmdq38SUs7grgxeZmPCqms burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=2626490.941416 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 BURN 2026-04-01T17:16:45Z v2 sig=4gTiWUAEakVhLEfbtX42JedfyRqXy6fNhMRhdPRczi9snN76Ua2VpNWXPNn6G2jPYPgsqDAf9yJEF65jhm5yho2U burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=2626490.941416 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1200 burns-all=639
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T17:26:50Z v2 sig=ZUVSgpvTL4fMD5di3V7MUQXKYgAASAJgw3Sa8zydfK2yVk9wDkPA7rEDibTwpUy2fMNy7NHodYuoWB5jYwycbts burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1357514.590344 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T17:31:18Z v2 sig=5pzsUH8ZjhsFuxUDCvqT3iqK76VVrX6hSz28XbjwFRrV2o95E1dFP42gsXoNcP76RoK282oWh6o1SCU4qN7CxNSf burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1357575.439968 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 BURN 2026-04-01T17:32:25Z v2 sig=59p3DaDCXWf3K677ZMn8bqS4kz7mFD3hztyk9RH6FCL6Pb7FCw67ytcccZPKp22UZ7xLayfZJ594MV7crkXSbdJw burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=2622048.358851 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T17:34:06Z v2 sig=2KKaqzXQTWTgqePXa4TfPjCzd7YuJYdMN1W2ZZnjrNfsPc3eEdVGv8cc7CDKkHeaeVhDzEPTZPbmDTv39FEDa3UW burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1847350.650794 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T17:38:06Z v2 sig=3RsGmfbtAe9ytvnKqBWJuTjo8WTRitJMfd5KwkbTwSF7PrCs6J3PGQ5a2hLe1Yn1resYSG5nebPE5tZUAtg6AgKZ burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw amount=1176337.664027 domain=0 (Ethereum) recipient=0xfcc47866bd2bd3066696662dbd1c89c882105643 finality-asked=fast
@@ -164,52 +86,55 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T17:59:11Z v2 sig=4FdcEZD3qVbf5ohXmcAeY4NuJCXFRyPUPJmCXvDgsuUX9xa1d9SjJHMxM2aykoNxmywMcaeLnezkPUgU4f2PYKf8 burner=8KkRLvHzui96ZHNMWEYx3wnoq2s6qe3YbUsnxczMR64R amount=4202369.62688 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:05:06Z v2 sig=3RackDNagZXDeUisgqFLmam8Y1MrJyoaCgr7zrcQ3P5pVw32enhXAhEFNzMufY8icfLgfS1hW8gvJkxDetxUm19 burner=AM1CRaoKJGg6G73tCXksEtJGnVfjMaqoidZi2JpoML3R amount=4510941.627813 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:09:37Z v2 sig=4eezpX3Tc2uxiK3eQiJQniP2BW6EK8rGbsjHEznd9wiH3KcwCtBWU6smDr7oncYJKYnrbZ1ByPJqTLjSqTHZRDhE burner=wvmCAHQSGktiAs29zoQxUxhMCvhEZYjBvMgUd9hb2ZT amount=1259563.440776 domain=0 (Ethereum) recipient=0xae2924ce982f0f1b502148dfac2bd6467a23680c finality-asked=fast
-BURN 2026-04-01T18:10:36Z v2 sig=5Se86SWC8mb1J5oqFGAjockHFDnkEMpMWM4E7KdV2JeFm5u46cYkffywRW3q81uvMuyvMtwmoh76f1woHdiDx5RJ burner=8UK1EwFQ9WXvXTV1Rak4aXEWdYD7muhjwwfRe3pkuNQz amount=2513312.357231 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T18:10:36Z v2 sig=5Se86SWC8mb1J5oqFGAjockHFDnkEMpMWM4E7KdV2JeFm5u46cYkffywRW3q81uvMuyvMtwmoh76f1woHdiDx5RJ burner=8UK1EwFQ9WXvXTV1Rak4aXEWdYD7muhjwwfRe3pkuNQz amount=2513312.357231 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
 BURN 2026-04-01T18:12:01Z v2 sig=wDEE8LvZCphg7UnASCUKAbYy4K2N2sKTKE1Qy3y5agMte6ugjtakyXe9yommtqHbn4xUt77VnZQ839jV28VUKbm burner=wvmCAHQSGktiAs29zoQxUxhMCvhEZYjBvMgUd9hb2ZT amount=1259563.440777 domain=0 (Ethereum) recipient=0xae2924ce982f0f1b502148dfac2bd6467a23680c finality-asked=fast
 BURN 2026-04-01T18:12:29Z v2 sig=3jWdqnUGXJZAHV4dSJyEBZ9yFYnzoMQJxTvTcuyYkH1rMZ8uVZqA3eGFyWzZfiYcZBaQLmnfUvoUDg3FVigH5LhE burner=srLMQbuj2BoenRH7RhHdbfPaYySMevtQj4ARqA8NSNG amount=2717222.818353 domain=0 (Ethereum) recipient=0x4c08810bf271b1838266340e5992ff346e50b6bb finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-BURN 2026-04-01T18:19:32Z v2 sig=5zhnUatwPgbtW3TPmYSFssBnNPfUFabXGQXEggiWUeoio446PFhYjq92SjwBXbcbr7EQGGpUwQU7L9LTFbDrJb3T burner=5AdpmBc6P7u2Ce2dr7kTpVQBkUYrPiLwVuMhrRQ6Kx7a amount=1677479.827857 domain=0 (Ethereum) recipient=0x54d439f542057d3bcf125619e0bb05f7cbd762ba finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1300 burns-all=694
+BURN 2026-04-01T18:19:32Z v2 sig=5zhnUatwPgbtW3TPmYSFssBnNPfUFabXGQXEggiWUeoio446PFhYjq92SjwBXbcbr7EQGGpUwQU7L9LTFbDrJb3T burner=5AdpmBc6P7u2Ce2dr7kTpVQBkUYrPiLwVuMhrRQ6Kx7a amount=1677479.827857 domain=0 (Ethereum) recipient=0x54d439f542057d3bcf125619e0bb05f7cbd762ba finality-asked=fast
 BURN 2026-04-01T18:21:57Z v2 sig=2L3HRMvgk8Lf6cHoAEhFDi37j4S5xW5ZJVLpHW32kqGADLb6Seqn277RyJDDELTjXYECB2cawGJ6pDT32AgED25h burner=5AdpmBc6P7u2Ce2dr7kTpVQBkUYrPiLwVuMhrRQ6Kx7a amount=1677104.032586 domain=0 (Ethereum) recipient=0x54d439f542057d3bcf125619e0bb05f7cbd762ba finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:27:23Z v2 sig=5qPBYWwWLsXtnQJzkS9naScxPJXixkwcSHMguWiubXRVgJeHtgALdHrUAsBK5YQ1xexdAY4ctNdKVofYAY7Nwij4 burner=9WEwGKXP2rzQt8JbiQRspcb5ziunsxAgB8oJZfH39peT amount=1000000 domain=0 (Ethereum) recipient=0x3b02453060c086bdc6d75f46a3edeafb4d1236c0 finality-asked=fast
 BURN 2026-04-01T18:28:10Z v2 sig=FGLAceauf5v6rDYLnf3FYK8v2tPXoAYpKsVaSWr3K75GLNaZog9hVm1vJFLMTZAGZXtce2itE8xGemouVAjKLrq burner=CqksikMsMdKoGDjBzzM3hBg3P5NZD1ZzoD8rdt7T1oVq amount=4905706.83648 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:29:57Z v2 sig=2s9PPu7bTHCK6orNEqhnVEgHXhknQMpfR8xPPxcUgZ6EFaGbTSVcNW8cD21aM2f2bhC8ZJZjLmLTSAxDSkwzxxKE burner=9WEwGKXP2rzQt8JbiQRspcb5ziunsxAgB8oJZfH39peT amount=2000000 domain=0 (Ethereum) recipient=0x3b02453060c086bdc6d75f46a3edeafb4d1236c0 finality-asked=fast
 BURN 2026-04-01T18:31:25Z v2 sig=3bFfSAkiiP5Pbmv8YxJdNZcKYSrEYQB11NWnBamKTvWZRxCQkFVyjaEZEnRC911FG1GQ8wmBrDjFSSKVPh8TKLRR burner=9WEwGKXP2rzQt8JbiQRspcb5ziunsxAgB8oJZfH39peT amount=2000000.360097 domain=0 (Ethereum) recipient=0x3b02453060c086bdc6d75f46a3edeafb4d1236c0 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:33:09Z v2 sig=4Tbjuh8UVpptBZZ8AmgiaxdSWyAfUkDYnFbDXJRPnQRTZDBu8hoFrAgi5ZrjGVhFNV6HaUe1R4hPx7A7rs1wLa5X burner=HeiyTyGWFVfoxGNEBCTgHpByLqQ4nQmXHcGCxWJ8Pkkp amount=4000000 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:35:32Z v2 sig=oxRahXq715sVXfuUzHL38xTPNKsQs84xeF1BPW5X2SXeqK3uitCo9H85uMk3HDZ1hich5aR39FSQFTHSnCtV8bh burner=9WEwGKXP2rzQt8JbiQRspcb5ziunsxAgB8oJZfH39peT amount=2000000 domain=0 (Ethereum) recipient=0x3b02453060c086bdc6d75f46a3edeafb4d1236c0 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:44:46Z v2 sig=4Ug7xLGCBqtQQ7RUvqcsq7yxp8ntgnWD1Jkn5t89GK9TRc8sQwYbrBeCwc9CNa2MQg33NLFKKLVV5iZL9AdG7SNd burner=HDUGxbsJSCebSh6N64BhVx6WtPgtFyJeeXxZKF8LuNF6 amount=1141561.692925 domain=0 (Ethereum) recipient=0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741 finality-asked=fast
 BURN 2026-04-01T18:45:35Z v2 sig=2e3b9L8eoSxHHJLfjMKg5dhkLX4EfSqKao1hg6zuSALEw3grUk3rMoW3QUV6633hLUwxPcLYMdsMBJpSez21RVE5 burner=Ed7MtWkRTrc8Su4R2we7mnoEtetpoqReJiupFinrc29y amount=1022907.719167 domain=0 (Ethereum) recipient=0xc953ea39413b74da58375aea9dbfefc408316e11 finality-asked=fast
-BURN 2026-04-01T18:48:26Z v2 sig=557gEFRApWr3CeZMNYqqcBnxvKNbppwbUvrtsBxdPfTAi7ZoxiGAKMkP3J5agBs5nMkYiAV567rj9DqJDpQ7ZWGJ burner=Ed7MtWkRTrc8Su4R2we7mnoEtetpoqReJiupFinrc29y amount=1507718.679021 domain=0 (Ethereum) recipient=0xc953ea39413b74da58375aea9dbfefc408316e11 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T18:48:26Z v2 sig=557gEFRApWr3CeZMNYqqcBnxvKNbppwbUvrtsBxdPfTAi7ZoxiGAKMkP3J5agBs5nMkYiAV567rj9DqJDpQ7ZWGJ burner=Ed7MtWkRTrc8Su4R2we7mnoEtetpoqReJiupFinrc29y amount=1507718.679021 domain=0 (Ethereum) recipient=0xc953ea39413b74da58375aea9dbfefc408316e11 finality-asked=fast
 BURN 2026-04-01T18:54:36Z v2 sig=5dBZpj34dCkhHYyosz7bDoZXG48gh34mPfp8VBN58vRzhjBqE8mSwvfYdkEx4vKf5HsAz1dbavsXixkpvUzQk6L3 burner=A91HLchoVeNKfXzffWMVnHhbbqtDi5vHEcL1TZfCMaJs amount=2009865.71861 domain=0 (Ethereum) recipient=0xb75b4dc40a4e3c9d988aa96da8baedcaad5c6654 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T18:55:41Z v2 sig=3Dn1ZGNWESa8YA5Mn5n45uFYahd4zeTivjy67EA9iFSZ7cmEZL6f1EZc1HPB2eKjjJ7tSTww986mMb5WW38PGDKs burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1673718.568001 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T18:56:50Z v2 sig=51bYDWaZQLTVb3TwYyhF7LXiSumApZmQhDzC31ghGnitT6ybgUswXMxpj4QbvnUe1RUQjrN9T8fwrXYebjkAVVkJ burner=A91HLchoVeNKfXzffWMVnHhbbqtDi5vHEcL1TZfCMaJs amount=2158099.873902 domain=0 (Ethereum) recipient=0xb75b4dc40a4e3c9d988aa96da8baedcaad5c6654 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:01:29Z v2 sig=245K3xhu2s4QyqhqmHmbSVmz6keV6JmVgXa61K4Ga4BWF27ydohLaunz5VuYYTP73AC3QneteTRB1iChSrbjyJ25 burner=Df5DLoLtWByBpPVmv2ECWWunj2ohHKMGk73iU9P7xHaR amount=1754931.663773 domain=0 (Ethereum) recipient=0x4f4a4557a1d1db7dc43ea4042f8a5702ddf986cd finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1400 burns-all=757
 BURN 2026-04-01T19:20:53Z v2 sig=3TfpyDDGQywZB8p2BAgNPXwtXsQcs4CMnTNWW6JNxYuKUDg7Za5MbDuade8N9z9EhRfLn6GUi2NHtJLsTQz5KZmg burner=Df5DLoLtWByBpPVmv2ECWWunj2ohHKMGk73iU9P7xHaR amount=1637625.515348 domain=0 (Ethereum) recipient=0x4f4a4557a1d1db7dc43ea4042f8a5702ddf986cd finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:23:39Z v2 sig=3aFi1cWdQE6PrjPEZjGah8BF8ixD7nSqJwibQSi6MV6K6THiPgJrLsbbWpbYtsxbY17qwbDTpDDGSXAgXJynPdoE burner=Df5DLoLtWByBpPVmv2ECWWunj2ohHKMGk73iU9P7xHaR amount=1634839.990304 domain=0 (Ethereum) recipient=0x4f4a4557a1d1db7dc43ea4042f8a5702ddf986cd finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:44:05Z v2 sig=37VssXWycYrUadamyzBdaZfkTHgbvp8r57C2BbNLQecFFutY1G1kVSS8886NCQTM8wNPUVM4KSvT2zihYdnz1gdo burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2720886.499134 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:45:24Z v2 sig=5wuZ8KovMXt3c4bDGU6EGho2umhsybP2LViX5oP9L5D2PKnHMuXjFWvuL6SL6wx7R1jDRJkoLbxs4LaTX6zkd4Qx burner=9grGce5fDqHqfVafyRtZd4ARPZgLWzC3Mi3fheBTJ3bc amount=1930000.99593 domain=0 (Ethereum) recipient=0xc47daea4bde090ea376aec14f9512bb7f45418bb finality-asked=fast
-BURN 2026-04-01T19:49:28Z v2 sig=2p6NF2mQJ8NogQDKtMvYvr9ZtD3bWKqRLNP5kKiRNGifTr4sZDXfk7RmYxB8hzbx2mdeKEmRPTzNdg8BHuiXgXmy burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1357002.233071 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T19:49:28Z v2 sig=2p6NF2mQJ8NogQDKtMvYvr9ZtD3bWKqRLNP5kKiRNGifTr4sZDXfk7RmYxB8hzbx2mdeKEmRPTzNdg8BHuiXgXmy burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1357002.233071 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T19:50:44Z v2 sig=4dNgVch1JWy24cynVcn9o1KGB7sWbwcciUYEmvajq7e6iFi4vCrzvLnX8LhGSYJrHJt3qRVszrjsaPHQdq9s3xXM burner=9grGce5fDqHqfVafyRtZd4ARPZgLWzC3Mi3fheBTJ3bc amount=1972269.095995 domain=0 (Ethereum) recipient=0xc47daea4bde090ea376aec14f9512bb7f45418bb finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T19:52:23Z v2 sig=VypJ9zAf28TtaZiuXZ9QKBFc9UifjHYdpS6AY5h7go4SEn768uH15oNRbt4HZoVi9j3L5so85WXfqhJ6rbEff9e burner=6dYbMZ5aFVPmERbCAizkcv1epDPJDAZkP4cn8wVFpQ4A amount=2502498.07891 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
@@ -223,14 +148,15 @@ BURN 2026-04-01T20:04:46Z v2 sig=3sREJ1Te2BVeYNQSYbExh2eahg16iC1SXxCyoR5dYHgS7tB
 BURN 2026-04-01T20:04:57Z v2 sig=2CzzEjZ74erWTUbtoMfxYi9oceGMHRRAQRmSyZ48ZyM25i6zoRbBnF5LAgmSdDpDArvRWrEJH3mPQX6eMEXmgsYV burner=D919K4GDS9sbwpk64RaWffQxKy4uPcG2mxNiWthocfRP amount=1935129.502233 domain=0 (Ethereum) recipient=0xa251a3f2395bb53711095d2fc2890ae16a4d4387 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:06:01Z v2 sig=3vHD4bRq33JwgKEPnN9j4aE5iQsJiXwbtiAkRSx3jHLtYtDmvp1MPrV4hfGDVYuA1ZZjMk1wMBgjp2KzLUTuMmzD burner=DwhAk6RWSd3EFM1saTnE8v58n4BtttwXdRyPU8nUcm5 amount=1814199.196085 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
+PROGRESS transactions read=1500 burns-all=837
 BURN 2026-04-01T20:10:16Z v2 sig=2iGdSDdoRscrm6rgTNV5y8gjJ79evJh2crHnSnaQJ6fUCMZrWhTszweQY4fy3estVoyqhaCzL3uDFYjX7Eg6pq9m burner=D919K4GDS9sbwpk64RaWffQxKy4uPcG2mxNiWthocfRP amount=1942115.383974 domain=0 (Ethereum) recipient=0xa251a3f2395bb53711095d2fc2890ae16a4d4387 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:13:42Z v2 sig=mznfqrdCxVpwiqrFhSJWoD1zFHs1jHTRnTzAvAYMMK7pbd1bbNQpF2aey6UkEL55iydQjbMkZ8TJA5MaBsHeAb6 burner=3fBuFC3drAiEeuZiPLniQKXY6snrjLJVcep1UMfLnvTP amount=2470660.174631 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:14:54Z v2 sig=5MWLbk4YA3fXoVJt1ka8YCe9651USZkKVC35wqjWn6sj2H5NhJjo4jUMfmPiAbarujDSapNPnUBgFtRfe8NMzx8q burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2237814.780074 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T20:15:46Z v2 sig=2VFfXBjH9AY1J9h1foAEH1N4ZNfjYK7iPJsqRK4gm67weC6J23rkYtMfGJ7efovCZGLq7L55xGcPfECXPkrSXNLi burner=3fBuFC3drAiEeuZiPLniQKXY6snrjLJVcep1UMfLnvTP amount=2466172.947827 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
-BURN 2026-04-01T20:19:21Z v2 sig=2ia4pVFdMgHXeaD5L9dMpLZajZEU1vT3MYk67XnFDZEnP6SFy568tVkADyk4VFe89C7UBvDbMLSyyUfAUvjJ6bLK burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2063604.44971 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T20:19:21Z v2 sig=2ia4pVFdMgHXeaD5L9dMpLZajZEU1vT3MYk67XnFDZEnP6SFy568tVkADyk4VFe89C7UBvDbMLSyyUfAUvjJ6bLK burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2063604.44971 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T20:22:05Z v2 sig=4hyNtRyUiySVHVQ6tyAGpDRfZ7YHekZB7xx56wu1GJ4s4VL7T18NEhvFXoypBV6hE9btZgeMUPB5UbFWHgxzyi93 burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1322112.895124 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:29:31Z v2 sig=5crZHA2fk7JgW5f7ieLb9nz5CZc6rNLAA68f3diPucF4dMeJ9tVGjaeW1TaLw591bk27MCKwav1EocW1Lqj4zaCM burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2477111.094899 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
@@ -238,31 +164,33 @@ BURN 2026-04-01T20:29:39Z v2 sig=5NmgeTwS9BV3WHiCcMrjTuSaKq5gGgSFf5j83o3n68dyrng
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:32:35Z v2 sig=3Jbpg1R4tdvFEfp7fM86paQnjezyA6vxCr81uPuQneSE637DDaRsbD82zJdS4bHH6mBCYGNs1SAsjvyux8DKJa95 burner=3fBuFC3drAiEeuZiPLniQKXY6snrjLJVcep1UMfLnvTP amount=1000000 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 BURN 2026-04-01T20:33:19Z v2 sig=55a2M5H5f5sDJSwYpf35N7WLstHcN8RJomcN5Qhr3UaVPt9T2Upm3LK9N6qEHTYHUpnCcQLQiceh2CQKVoVhY8Cz burner=3fBuFC3drAiEeuZiPLniQKXY6snrjLJVcep1UMfLnvTP amount=1099594.040281 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:33:26Z v2 sig=3EC9M54uFpRdt8Dq6LHAbN7sqyKMGnUQVQgom4Qnb5SFQxL5F9DrkDdGZHnaxhZpLMKvSHoLL6oWtiFWmpXKmcGy burner=2A1KzY1c2afp93YCkBYPb9uDfjx8APYNUQfTxaHuGmf7 amount=1928353.042008 domain=0 (Ethereum) recipient=0x7bf64e4c86a22a1d89b5cd237a0737f1d9342323 finality-asked=fast
-BURN 2026-04-01T20:35:42Z v2 sig=3KmxrBAhcfQRQCERYmfdUdYh8H2absxpRRMTk8BXwpUm7soisNaK3xZV3YikCtiAzWTNqsLyDs1WM56XjgQxuqW4 burner=2A1KzY1c2afp93YCkBYPb9uDfjx8APYNUQfTxaHuGmf7 amount=1930186.741353 domain=0 (Ethereum) recipient=0x7bf64e4c86a22a1d89b5cd237a0737f1d9342323 finality-asked=fast
-BURN 2026-04-01T20:36:51Z v2 sig=2arb93FV9CkDxeCsKKsBE8Uk6n9LdscswtMnAvi8RF37bbc2DLKdr9DsuW8Tipn3rLCotSzBNHfUGEZQe5FXBSNC burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2055916.610434 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+BURN 2026-04-01T20:35:42Z v2 sig=3KmxrBAhcfQRQCERYmfdUdYh8H2absxpRRMTk8BXwpUm7soisNaK3xZV3YikCtiAzWTNqsLyDs1WM56XjgQxuqW4 burner=2A1KzY1c2afp93YCkBYPb9uDfjx8APYNUQfTxaHuGmf7 amount=1930186.741353 domain=0 (Ethereum) recipient=0x7bf64e4c86a22a1d89b5cd237a0737f1d9342323 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T20:36:51Z v2 sig=2arb93FV9CkDxeCsKKsBE8Uk6n9LdscswtMnAvi8RF37bbc2DLKdr9DsuW8Tipn3rLCotSzBNHfUGEZQe5FXBSNC burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2055916.610434 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T20:41:04Z v2 sig=2nDiGBPekMuRQsVP1vrq8L1K2D8mHS7akUWynxs5xD3AEEsySqj6Gn6RmjtXr4quT3diciwm5miQQRRqQuVXNmWZ burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2051986.050309 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:45:59Z v2 sig=4MRuzanVf9qhmMdB45m9Hb4c6V1jDbjmZwx7xkmwmpA1REegtDGAoNJZ1oLmA7P7L6hMRWHx8ZhbwgwSxY1Mfst4 burner=2A1KzY1c2afp93YCkBYPb9uDfjx8APYNUQfTxaHuGmf7 amount=1910628.080484 domain=0 (Ethereum) recipient=0x7bf64e4c86a22a1d89b5cd237a0737f1d9342323 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:54:18Z v2 sig=5ZNM2GSUGNLnssitVwS4JDnQzwjV5YfXWg5fPwKRNNN9htV6wUfuHcSx4FyT9oKUXz5RRwgApeqdricqTtGtRcTm burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2065551.936211 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:56:24Z v2 sig=4v6Cf62psoW2DyLAkT2ykGUS9vxi2ZUZX3qRbSjc8LA3TLvo4t5TvTZFQdoV3opYxuc1rmCQoVyDmz6wiPPbPySs burner=12x9E1abM4HNuV1TWFG79EpjhicZrzcUCUZgWPg5u2Fn amount=1931066.051279 domain=0 (Ethereum) recipient=0x61ee5c5b5d57920b7e747ac81c6e0860f983dbca finality-asked=fast
+PROGRESS transactions read=1600 burns-all=899
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T20:59:05Z v2 sig=t4ViSxHUg8fLHQK9JQJS69na4upfPRNFjx1XDLdKMKUwejENnAz6a96tQ54UuZbFsWehESH13VjZF6cAMM8e1Hn burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2061866.379156 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:02:09Z v2 sig=41ny9hbpo392vEDkwwWydcpPG8VjP8vgxUcCijNiRseFqPrJcXK2Wa5Y9kYZ39zR6LzduDSxA8aR9AFQ94e328yu burner=12x9E1abM4HNuV1TWFG79EpjhicZrzcUCUZgWPg5u2Fn amount=1928234.543817 domain=0 (Ethereum) recipient=0x61ee5c5b5d57920b7e747ac81c6e0860f983dbca finality-asked=fast
-BURN 2026-04-01T21:04:01Z v2 sig=4gG91usU2JBPQpAKUNXtL2BGmbBryQxvPJBh5dmcRnosJ4QPoVkPMXLCGdq1WDj1NAibnwV9RX1TFnrj7wTmWFvC burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1930658.056318 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T21:04:01Z v2 sig=4gG91usU2JBPQpAKUNXtL2BGmbBryQxvPJBh5dmcRnosJ4QPoVkPMXLCGdq1WDj1NAibnwV9RX1TFnrj7wTmWFvC burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=1930658.056318 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T21:05:24Z v2 sig=5pjAbiXtPqqX6sTqzNLXrPxCYDLBANdU2dbxkYsET2LFm9F7aGf3EySzq88N4KnK52ex9Nc2Fd8nWeoqN7BYGXdU burner=12x9E1abM4HNuV1TWFG79EpjhicZrzcUCUZgWPg5u2Fn amount=1648246.910648 domain=0 (Ethereum) recipient=0x61ee5c5b5d57920b7e747ac81c6e0860f983dbca finality-asked=fast
 BURN 2026-04-01T21:08:01Z v2 sig=ENBhgRf8rKtm9YmG2vAcwSpusFXCAqm2abkqqLzaNmxNLYZ5KwzWKU2t2PWEDEKBwXEvpJXcTHxrNZGeZXuCGWf burner=12x9E1abM4HNuV1TWFG79EpjhicZrzcUCUZgWPg5u2Fn amount=1088025.081531 domain=0 (Ethereum) recipient=0x61ee5c5b5d57920b7e747ac81c6e0860f983dbca finality-asked=fast
-BURN 2026-04-01T21:08:19Z v2 sig=3bsCH2MCw4ksqhrnT1KWntYUKp4UovbpzjbCVMCb8Q1dLQfxkT41EsLxeZz3Gn1zYgKYj5iFusdVhJDMBXzUc4i8 burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=3273921.535706 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T21:08:19Z v2 sig=3bsCH2MCw4ksqhrnT1KWntYUKp4UovbpzjbCVMCb8Q1dLQfxkT41EsLxeZz3Gn1zYgKYj5iFusdVhJDMBXzUc4i8 burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=3273921.535706 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 BURN 2026-04-01T21:10:10Z v2 sig=3LcF9B8K9fCBdNX7P237tUx99WAbVEnjxuABoEXFHAvp6Vzy9oR4Ba15mn3rciLvRWUujNLcUFx1PZYxE4YpfLXC burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=3275304.881771 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 BURN 2026-04-01T21:12:15Z v2 sig=34kLLqeJrvH773FfuLFaA1cg74Hj9hLw1VjdwbwncXKgTKrj7ekhQqsNPSdzdqprrbFy1k9P1zih272XejvQgu5a burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=4089717.622355 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
-BURN 2026-04-01T21:14:08Z v2 sig=5V9BJ3WiAfrV8xuMFc7x7T2KYgh53i8RMNPq5XbAK7DSa1M2jeyQpLM3GPYsGr6uwEcTQPgcupdYJujPuRfkCxAS burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=3266784.661639 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-01T21:14:08Z v2 sig=5V9BJ3WiAfrV8xuMFc7x7T2KYgh53i8RMNPq5XbAK7DSa1M2jeyQpLM3GPYsGr6uwEcTQPgcupdYJujPuRfkCxAS burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=3266784.661639 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 BURN 2026-04-01T21:15:47Z v2 sig=bx9jjY2yNPrivi1Nyv27tN9Ggu9wCTQ6pKY4xibM7Jb3QH9A2N1b6v67yiFpCAJiiQM2KXQoHEVH4EjheZaezNb burner=81fLiNwZ4pLHAvh8YNJCK4G4PZ6ZkjKa61Dsq9PNgEZa amount=1894753.0352 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:20:41Z v2 sig=4qa6Upf6uEUTj3RMSG2dAGc3bXd36biLugmMfisbPCaWBnwZZJ41GQ62xzjxPvDgLKFQLcJ22PCcyjC7Ti2SBWJN burner=FiEFFrhmAMBA77zxXfPEsATep1cnPQZA4qxBZWMLe3NP amount=1969234.072549 domain=0 (Ethereum) recipient=0x674a38c3194c587f266b8ae4d06048b1756bcc48 finality-asked=fast
@@ -273,25 +201,26 @@ BURN 2026-04-01T21:29:55Z v2 sig=2VzZwWeS6H6qwDhMnnUiiauW3UMy92F1pRq48FFN65bihzm
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:31:34Z v2 sig=5ix7otWSVp1BqvijF9Mx99rrBmjnBoUQbJvRxs34NDJFDnsaVorTz7w9LEmwNKt7ShFHwpGD82geLduQTheX7D7L burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2465056.189139 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T21:31:34Z v2 sig=4xhdz2sUFMGsxzbwxK69TJvdziiDanWRt8MaBHi94QPqVDwXcwjQChfeYTULv5q1Z1fNw3BbkGzCweedMHEaJ4b9 burner=Hg4wwgiJ4NExP3JRqY1tNRbdwsypskLxQufq4ZmDK8Em amount=4094972.111632 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:33:30Z v2 sig=5GpeVF2ohX543YotuhY4pMv9WfAPxheewe1iCR23BnHt6u4aMFxj2AYkBvi36UF2as1qeeF4VtQs1YmpHB7TZis9 burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2462342.522533 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T21:34:34Z v2 sig=KWzq9VdDnhejQxZtmn3yZMx4KHHXMXZsBs4CPr5nf5A1hHZKRSnvohAoN7T7sy22XWPjmsbe2HzaT4JZWZ6q9Hr burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2459494.665473 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T21:35:03Z v2 sig=4jz5ggzRctjUkTN3ievQKdJDSPHzAxqbNz7XkjwuJWmjWGT9bKwFtWrauwcyJ65YcnAFzZ5TWrzJXTDUEcupNfjt burner=Hg4wwgiJ4NExP3JRqY1tNRbdwsypskLxQufq4ZmDK8Em amount=4072756.687872 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:35:22Z v2 sig=4n9iwsCmRqPwcjzj3uEEGezqhrC8w6eHCHUGJ8tDHNftiZYqBQmx2STKZ75Sccy9ZGa9T5Ft1ZngmW9QgEfE9kQp burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2451642.547436 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:38:26Z v2 sig=2fja5S2hZyNntwxbSNAeeMJdayKVKWBKQWYrKLW3FaPAE6PtkjgUJ1SocrnKHoaTB31Bpx4tJmMo74fcDetU86Qp burner=Hg4wwgiJ4NExP3JRqY1tNRbdwsypskLxQufq4ZmDK8Em amount=4061791.212429 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
+PROGRESS transactions read=1700 burns-all=960
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:43:27Z v2 sig=2pEc1X95naZamqNDQmZQgGoCQw5oYXM9VGw9w1ikPmERyydUUEt4E5KxoUHHdqUtf3UBx6aXcq2FGhvXg9zqDNmP burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2040124.859146 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:46:18Z v2 sig=45jgELY4bS92MeaFAVA6kxFpn4zz4jdVrk9pbSJ5vLGFc1TAyU4FmDVMrVJGrDXRGDDm7BA4QfF9Agbs6CrDj4e7 burner=Hg4wwgiJ4NExP3JRqY1tNRbdwsypskLxQufq4ZmDK8Em amount=4037467.272835 domain=0 (Ethereum) recipient=0xef4326f42f2eb656c58fabf8b1d3298dc2ab80c6 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:46:18Z v2 sig=3LoVML1xypxaMFbEFGCjnvYm3L3omjiDJUdFRcTgKzFgWXrZZRZw7y3YEzgco5Dbwez4kAkFwBPuCNn4ph1RFkN3 burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=4065087.877386 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:52:19Z v2 sig=5eU1kSzfiH1jrEC82Thb9pBmMvMLGXhNqhedwc3dCiarSUyzXZp1ST4fYKRRQPDNWY3x3BBwX3G3MyrubmqjRZ5y burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2033234.649538 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:54:34Z v2 sig=37p1N1bMqkknu2YAH4s7Rb4cV7iFMrrWT7tLVgh4EkWW7hGmQdVRQNDJoVm28MiNT9MuK8P61MhDoduomye9BaAm burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=4044216.828229 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
 BURN 2026-04-01T21:56:21Z v2 sig=2KtVNNiLfG6gKSRdwseskTN3xVZvjyQZdftxYgiGKjN2sNsLMz5djcjhZUw8ZZTtFgBWjfUnyTUQfx1Ke9ZtdnVD burner=FiEFFrhmAMBA77zxXfPEsATep1cnPQZA4qxBZWMLe3NP amount=1945108.425316 domain=0 (Ethereum) recipient=0x674a38c3194c587f266b8ae4d06048b1756bcc48 finality-asked=fast
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T21:59:21Z v2 sig=5vmimgTz9GTudqWSt28jTRxjzH4LZDLgfaJy6nXHv1tQrsAr3YKcdevk5GWE3mQAwj49hgFSBfC1ryyin33WNjkE burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2043990.609308 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T22:01:37Z v2 sig=Wcnn9xRNmNYVp259cXqBqb1YQzKsFP3CnDyB6tnL3orNfre5BXePLrU5iA86zai7FNxnYydAtACGANpbXpNX3Dg burner=FiEFFrhmAMBA77zxXfPEsATep1cnPQZA4qxBZWMLe3NP amount=1783232.306879 domain=0 (Ethereum) recipient=0x674a38c3194c587f266b8ae4d06048b1756bcc48 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-01T22:05:06Z v2 sig=2VGxv3MV7P8BFYFK2KWaahTGdkdaeC8QgBK9NpYyJZzUozH9m7vTmSWNzoFcHVdc7iGpwn8YrvqcEdchBn6dh1U9 burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu amount=2035743.562929 domain=0 (Ethereum) recipient=0xad383d6b3886b598f48c625437ccb4f8e84dbb48 finality-asked=fast
@@ -302,6 +231,7 @@ BURN 2026-04-01T22:09:34Z v2 sig=3tFsyTsQQDFRzFqsRD1usscpr4vzCrUaCuK1ubr4J8mqKA3
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1800 burns-all=1017
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -312,6 +242,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=1900 burns-all=1095
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -322,6 +253,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2000 burns-all=1153
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -332,7 +264,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2100 burns-all=1221
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 BURN 2026-04-02T02:27:21Z v2 sig=4Rrq5q7RqnvBharfEyug2Rn2ShxcbC5N9quXWt1rDyNDQvVTfEF9Rp5c4CrPGCWQDBxiEgXPXnP2TnT2nmzDXcaH burner=Bz3kkCakX4wocENVv5r519HN9G2KDvzVSXgvMEb3Nhfu amount=9390604.77912 domain=0 (Ethereum) recipient=0xed41a12ea862f31df054e9bd3af1dd59486c6029 finality-asked=fast
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -344,6 +276,8 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 3 of 8)
+PROGRESS transactions read=2200 burns-all=1278
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -354,6 +288,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2300 burns-all=1316
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -364,6 +299,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2400 burns-all=1349
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -374,6 +310,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2500 burns-all=1383
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -384,6 +321,7 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2600 burns-all=1421
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
@@ -394,25 +332,20 @@ WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2700 burns-all=1479
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+BURN 2026-04-02T13:09:59Z v2 sig=2PYGhcaVgThdDoaFy7qYTmyV9s2tMJU2UofaBgev131KMLPKArWkPhDWWYtBBv24D86yPneRgsSyi7H3RthFk9CF burner=14B3gpNG52fe8vveV7bQvwvUgT4rHTdjTMXFzXxdNxWt amount=1000000 domain=15 (Monad) recipient=0x363d1bc97415b2f12ea731df20d480d3c0d80b9e finality-asked=full
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+PROGRESS transactions read=2800 burns-all=1531
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
 WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-BURN 2026-04-02T13:09:59Z v2 sig=2PYGhcaVgThdDoaFy7qYTmyV9s2tMJU2UofaBgev131KMLPKArWkPhDWWYtBBv24D86yPneRgsSyi7H3RthFk9CF burner=14B3gpNG52fe8vveV7bQvwvUgT4rHTdjTMXFzXxdNxWt amount=1000000 domain=15 (CCTP domain 15) recipient=0x363d1bc97415b2f12ea731df20d480d3c0d80b9e finality-asked=full
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
-READ transactions=2846 of cap 12000 burns-all=1448 burns-at-or-above-1000000-USDC=117
+READ transactions=2846 of cap 12000 not-read=3, window NOT complete burns-all=1552 burns-at-or-above-1000000-USDC=118
 TOTAL burner=8ubo4HbWJHKyFJYJc2Gh74dxCP7bN7Fu2Pi13KZ9rGxw burns=19 amount=65078440.351991
 TOTAL burner=7Z73Wkgcfc5xWUhSLHu6McBZHhGEg7VZvunsvN21ipsu burns=26 amount=58622813.073272
 TOTAL burner=Hg4wwgiJ4NExP3JRqY1tNRbdwsypskLxQufq4ZmDK8Em burns=4 amount=16266987.284768
@@ -441,6 +374,7 @@ TOTAL burner=wvmCAHQSGktiAs29zoQxUxhMCvhEZYjBvMgUd9hb2ZT burns=2 amount=2519126.
 TOTAL burner=8UK1EwFQ9WXvXTV1Rak4aXEWdYD7muhjwwfRe3pkuNQz burns=1 amount=2513312.357231
 TOTAL burner=6dYbMZ5aFVPmERbCAizkcv1epDPJDAZkP4cn8wVFpQ4A burns=1 amount=2502498.07891
 TOTAL burner=HDUGxbsJSCebSh6N64BhVx6WtPgtFyJeeXxZKF8LuNF6 burns=1 amount=1141561.692925
+TOTAL burner=Hmw6UY4SNhoZ228WVbcQKSRxv95tzey68MD4Wc4SUT5 burns=1 amount=1000000
 TOTAL burner=14B3gpNG52fe8vveV7bQvwvUgT4rHTdjTMXFzXxdNxWt burns=1 amount=1000000
 TOTAL recipient=0:0xfcc47866bd2bd3066696662dbd1c89c882105643 burns=18 amount=63074318.934388
 TOTAL recipient=0:0xad383d6b3886b598f48c625437ccb4f8e84dbb48 burns=26 amount=58622813.073272
@@ -463,5 +397,6 @@ TOTAL recipient=0:0xc953ea39413b74da58375aea9dbfefc408316e11 burns=2 amount=2530
 TOTAL recipient=0:0xae2924ce982f0f1b502148dfac2bd6467a23680c burns=2 amount=2519126.881553
 TOTAL recipient=0:0x586d353d718b168c3891c9a8162dd2b523bed741 burns=1 amount=2004121.417603
 TOTAL recipient=0:0x6d42aab8b4efd1ad0c5454a040b59ae3c99440b5 burns=1 amount=1000000
+TOTAL recipient=0:0x68e7e72938db36a5cbbca7b52c71dbbaadfb8264 burns=1 amount=1000000
 TOTAL recipient=15:0x363d1bc97415b2f12ea731df20d480d3c0d80b9e burns=1 amount=1000000
-MEASURE cctp: mode=window burns=117 malformed=0
+MEASURE cctp: mode=window burns=118 malformed=0 not-read=3
