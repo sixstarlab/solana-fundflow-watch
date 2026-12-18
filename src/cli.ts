@@ -29,7 +29,7 @@ Usage:
   solana-fundflow-watch pack verify <folder> [--public-key <file>] [--quiet]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
-  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak] [--wait-floor <seconds>]
+  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak [--wait-floor <seconds>]]
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read

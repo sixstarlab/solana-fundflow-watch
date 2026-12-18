@@ -229,7 +229,7 @@ A twenty-fourth set was signed 2026-12-17 at 20:52:49 UTC, for the `--wait-floor
 | Ids | What | Where |
 |---|---|---|
 | TO-3512 | The `check multisig` usage line | `src/cli.ts` |
-| TO-3513 | The `check program` usage line | `src/cli.ts` |
+| TO-3513 | The `check program` usage line (retired 2026-12-18, replaced by TO-3521) | `src/cli.ts` |
 | TO-3514 | The `--wait-floor` help text | `src/cli.ts` |
 | TO-3515 | The `--wait-floor` sentence in the `check multisig` row | `README.md` |
 | TO-3516 | The `wait-floor` sentence in the Action section | `README.md` |
@@ -238,3 +238,12 @@ A twenty-fourth set was signed 2026-12-17 at 20:52:49 UTC, for the `--wait-floor
 | TO-3519 | The Action's error for a `wait-floor` value that is not a whole number | `scripts/action-check.sh` |
 
 Signed with the same set, with no words of its own: the default stays 0, so nothing changes for anyone who does not set the option; the `replay` commands keep the rule as it was.
+
+A twenty-fifth set was signed 2026-12-18 at 03:32:47 UTC: `--wait-floor` on `check program` works only with `--fail-on-weak`, and the tool now says so instead of ignoring it.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3520 | The error for `--wait-floor` on `check program` without `--fail-on-weak` | `src/cli.ts` |
+| TO-3521 | The `check program` usage line (replaces TO-3513) | `src/cli.ts` |
+
+Signed with the same set, with no words of its own: `check program` and `check multisig` judge every way to take control and grade by the weakest, and `--wait-floor` applies to every one of those ways.
