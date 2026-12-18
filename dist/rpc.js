@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
+exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionHandedLine = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
 exports.refusedTxVersion = refusedTxVersion;
+exports.unreadableTxVersion = unreadableTxVersion;
 exports.rpcUrl = rpcUrl;
 exports.post = post;
 exports.readOnlyRpc = readOnlyRpc;
@@ -66,6 +67,25 @@ function refusedTxVersion(code, message) {
 /** The line every read prints when a node refused a transaction for its version (TO-3571, signed 2026-12-18). */
 const txVersionLine = (method, version) => `${method} was refused a version ${version} transaction: this tool reads up to version ${exports.MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (node code ${exports.TX_VERSION_REFUSED_CODE})`;
 exports.txVersionLine = txVersionLine;
+/**
+ * The line for a node that did NOT refuse a newer transaction but handed it over anyway (it ignored
+ * maxSupportedTransactionVersion). The answer is never decoded, since its layout is not known to this tool.
+ * Draft words TV-12 (grant thread break pass o1, 2026-12-18), unsigned: sheet owed before the public push.
+ */
+const txVersionHandedLine = (method, version) => `${method} was handed a version ${version} transaction it did not ask for: this tool reads up to version ${exports.MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (the node did not refuse it)`;
+exports.txVersionHandedLine = txVersionHandedLine;
+/**
+ * The version an answer's `version` field names when this tool cannot read it: null for "legacy", for 0 to
+ * MAX_TX_VERSION, and for no field at all (an old node); a higher whole number as itself; any other value as
+ * MAX_TX_VERSION + 1, so an odd value is never read as a known layout.
+ */
+function unreadableTxVersion(v) {
+    if (v === undefined || v === 'legacy')
+        return null;
+    if (Number.isSafeInteger(v) && v >= 0 && v <= exports.MAX_TX_VERSION)
+        return null;
+    return Number.isSafeInteger(v) && v > exports.MAX_TX_VERSION ? v : exports.MAX_TX_VERSION + 1;
+}
 /** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */
 exports.PROGRESS_EVERY = 100;
 const limited = (e, retryAfter) => {

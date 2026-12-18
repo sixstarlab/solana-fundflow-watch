@@ -5,7 +5,7 @@ import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf }
 import { RULES_AS_BUILT, type SolWatched, evaluateSolana } from '../rules';
 import { decodeProposal } from '../realms/layout';
 import { base58Encode } from '../base58';
-import { type SolTransaction, TxReadError, readTransaction } from '../tx';
+import { type SolTransaction, TxReadError, TxVersionReadError, readTransaction } from '../tx';
 import { cctpBurnsBy, walletEvents } from '../wallet';
 
 /**
@@ -129,7 +129,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
       try {
         tx = readTransaction(sig, raw);
       } catch (e) {
-        if (!(e instanceof TxReadError)) throw e;
+        if (!(e instanceof TxReadError) || e instanceof TxVersionReadError) throw e;
         say(`SKIP ${inc.id} sig=${sig} ${e.message}`);
         continue;
       }

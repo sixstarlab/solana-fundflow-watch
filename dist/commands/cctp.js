@@ -170,7 +170,7 @@ async function replayCctp(a, io) {
             got = await getTx(rpc, sig);
         }
         catch (e) {
-            if (!(e instanceof tx_1.TxReadError))
+            if (!(e instanceof tx_1.TxReadError) || e instanceof tx_1.TxVersionReadError)
                 throw e;
             badCount += 1;
             say(`MALFORMED sig=${sig} ${e.message}`);

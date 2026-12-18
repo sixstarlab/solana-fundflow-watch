@@ -3,7 +3,7 @@
 import { base58Decode } from '../base58';
 import { type Burn, SOLANA_DOMAIN, TMM_V1, TMM_V2, burnLine, burnsIn, usdc } from '../cctp';
 import { type FetchLike, MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, iso, windowOf } from '../rpc';
-import { TxReadError, readTransaction } from '../tx';
+import { TxReadError, TxVersionReadError, readTransaction } from '../tx';
 
 /**
  * `replay cctp`: every CCTP burn on Solana in a window (both TokenMessengerMinter programs), each burn at or above a floor
@@ -200,7 +200,7 @@ export async function replayCctp(a: CctpArgs, io: CctpIo): Promise<Printed[]> {
     try {
       got = await getTx(rpc, sig);
     } catch (e) {
-      if (!(e instanceof TxReadError)) throw e;
+      if (!(e instanceof TxReadError) || e instanceof TxVersionReadError) throw e;
       badCount += 1;
       say(`MALFORMED sig=${sig} ${e.message}`);
       return 0;

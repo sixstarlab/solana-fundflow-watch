@@ -2,6 +2,7 @@
 // Copyright 2026 SixStar Lab
 import { base58Decode } from './base58';
 import type { RawInstruction } from './decode';
+import { txVersionHandedLine, unreadableTxVersion } from './rpc';
 
 /** One SPL token balance of `meta.preTokenBalances` or `meta.postTokenBalances`, in base units. */
 export interface SolTokenBalance {
@@ -44,6 +45,20 @@ export class TxReadError extends Error {
   }
 }
 
+/**
+ * A transaction the node handed over at a version this tool cannot read (it did not refuse it). Still a TxReadError,
+ * but no command may pass it over as one malformed transaction: every caller lets it through, so the command stops
+ * with a non-zero exit exactly as it does on a -32015 refusal.
+ */
+export class TxVersionReadError extends TxReadError {
+  readonly txVersion: number;
+  constructor(version: number) {
+    super(`version ${version}`);
+    this.message = txVersionHandedLine('getTransaction', version);
+    this.txVersion = version;
+  }
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isAmount = (v: unknown): v is string => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
 const isLamports = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
@@ -53,6 +68,10 @@ export function readTransaction(signature: string, r: unknown): SolTransaction {
   const bad = (what: string): never => {
     throw new TxReadError(what);
   };
+  if (isRecord(r)) {
+    const v = unreadableTxVersion(r.version);
+    if (v !== null) throw new TxVersionReadError(v);
+  }
   if (!isRecord(r) || !isRecord(r.transaction) || !isRecord(r.transaction.message) || !isRecord(r.meta) || !Number.isSafeInteger(r.slot)) return bad('shape');
   const message = r.transaction.message;
   if (!Array.isArray(message.accountKeys) || !message.accountKeys.every((k) => typeof k === 'string')) return bad('account keys');

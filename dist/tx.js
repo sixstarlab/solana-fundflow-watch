@@ -1,10 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TxReadError = void 0;
+exports.TxVersionReadError = exports.TxReadError = void 0;
 exports.readTransaction = readTransaction;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 const base58_1 = require("./base58");
+const rpc_1 = require("./rpc");
 class TxReadError extends Error {
     constructor(what) {
         super(`a transaction did not read: ${what}`);
@@ -12,6 +13,20 @@ class TxReadError extends Error {
     }
 }
 exports.TxReadError = TxReadError;
+/**
+ * A transaction the node handed over at a version this tool cannot read (it did not refuse it). Still a TxReadError,
+ * but no command may pass it over as one malformed transaction: every caller lets it through, so the command stops
+ * with a non-zero exit exactly as it does on a -32015 refusal.
+ */
+class TxVersionReadError extends TxReadError {
+    txVersion;
+    constructor(version) {
+        super(`version ${version}`);
+        this.message = (0, rpc_1.txVersionHandedLine)('getTransaction', version);
+        this.txVersion = version;
+    }
+}
+exports.TxVersionReadError = TxVersionReadError;
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isAmount = (v) => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
 const isLamports = (v) => Number.isSafeInteger(v) && v >= 0;
@@ -20,6 +35,11 @@ function readTransaction(signature, r) {
     const bad = (what) => {
         throw new TxReadError(what);
     };
+    if (isRecord(r)) {
+        const v = (0, rpc_1.unreadableTxVersion)(r.version);
+        if (v !== null)
+            throw new TxVersionReadError(v);
+    }
     if (!isRecord(r) || !isRecord(r.transaction) || !isRecord(r.transaction.message) || !isRecord(r.meta) || !Number.isSafeInteger(r.slot))
         return bad('shape');
     const message = r.transaction.message;

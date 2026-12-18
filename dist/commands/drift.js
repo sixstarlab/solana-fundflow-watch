@@ -158,7 +158,7 @@ async function replayDrift(cfg, io) {
                 into.set(row.signature, (0, tx_1.readTransaction)(row.signature, raw));
             }
             catch (e) {
-                if (!(e instanceof tx_1.TxReadError))
+                if (!(e instanceof tx_1.TxReadError) || e instanceof tx_1.TxVersionReadError)
                     throw e;
                 say(`MISSING ${row.signature} (${e.message})`);
             }

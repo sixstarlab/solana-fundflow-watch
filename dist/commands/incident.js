@@ -94,7 +94,7 @@ async function replayIncident(inc, io) {
                 tx = (0, tx_1.readTransaction)(sig, raw);
             }
             catch (e) {
-                if (!(e instanceof tx_1.TxReadError))
+                if (!(e instanceof tx_1.TxReadError) || e instanceof tx_1.TxVersionReadError)
                     throw e;
                 say(`SKIP ${inc.id} sig=${sig} ${e.message}`);
                 continue;

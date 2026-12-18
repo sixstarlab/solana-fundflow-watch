@@ -5,7 +5,7 @@ import { base58Encode } from '../base58';
 import { PROGRAMS, type SquadsMultisigConfig, lookupTableAddresses, squadsLookupTables, squadsMultisigConfig } from '../decode';
 import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, RULES_BASE, type SolEvent, evaluateSolana, weakCouncilReasons } from '../rules';
-import { type SolTransaction, TxReadError, readTransaction } from '../tx';
+import { type SolTransaction, TxReadError, TxVersionReadError, readTransaction } from '../tx';
 import { fieldWords } from './incident';
 
 /**
@@ -168,7 +168,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
       try {
         into.set(row.signature, readTransaction(row.signature, raw));
       } catch (e) {
-        if (!(e instanceof TxReadError)) throw e;
+        if (!(e instanceof TxReadError) || e instanceof TxVersionReadError) throw e;
         say(`MISSING ${row.signature} (${e.message})`);
       }
     }
