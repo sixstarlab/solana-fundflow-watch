@@ -13,7 +13,8 @@ const rpc_1 = require("../rpc");
  * miss transactions: that is exit code 2, never a pass. It also says what an older reader would get from the same block,
  * because a node refuses a whole block to a reader that asks for a lower version than one transaction in it.
  *
- * Every line here is draft (TV-4 to TV-8, TV-11) until signed.
+ * Its lines are signed: TO-3574 to TO-3577 and TO-3581 (2026-12-18); the usage, help and error lines are TO-3572,
+ * TO-3573 and TO-3578 in src/cli.ts.
  */
 /** How far behind the newest finalized slot the block is read, so the node surely still holds it. */
 exports.NODE_BEHIND = 64;

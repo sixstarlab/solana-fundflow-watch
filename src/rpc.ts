@@ -60,7 +60,7 @@ export function refusedTxVersion(code: unknown, message: unknown): number | null
   return m ? Number(m[1]) : MAX_TX_VERSION + 1;
 }
 
-/** The line every read prints when a node refused a transaction for its version (draft TV-1, until signed). */
+/** The line every read prints when a node refused a transaction for its version (TO-3571, signed 2026-12-18). */
 export const txVersionLine = (method: string, version: number): string =>
   `${method} was refused a version ${version} transaction: this tool reads up to version ${MAX_TX_VERSION}, so it cannot read it until solana-fundflow-watch is updated (node code ${TX_VERSION_REFUSED_CODE})`;
 /** A PROGRESS line every this many transactions, so a long run is never mistaken for a hang. */

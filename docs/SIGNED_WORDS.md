@@ -263,3 +263,21 @@ A twenty-seventh set was signed 2026-12-18 at 05:49:36 UTC: two limits the repla
 | TO-3530 | The "Programs from lookup tables" limit | `README.md` |
 
 Signed with the same set, with no words of its own: the tool does not read batches or buffers yet; that read may come in a later version.
+
+A twenty-eighth set was signed 2026-12-18 at 14:14:44 UTC: a transaction newer than this tool reads is said in plain words, and `check node` says whether the tool can still read what Solana carries.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3571 | The line for a transaction the node refused for its version | `src/rpc.ts` |
+| TO-3572 | The `check node` usage line | `src/cli.ts` |
+| TO-3573 | The `check node` help text | `src/cli.ts` |
+| TO-3574 | The `NODE` line with the version counts | `src/commands/node.ts` |
+| TO-3575 | The lines on what an older reader would miss | `src/commands/node.ts` |
+| TO-3576 | The lines for a block refused for its version | `src/commands/node.ts` |
+| TO-3577 | The `CHECK node` lines | `src/commands/node.ts` |
+| TO-3578 | The error for `check node` with an address | `src/cli.ts` |
+| TO-3579 | The `check node` row | `README.md` |
+| TO-3580 | The `check node` use line | `README.md` |
+| TO-3581 | The errors for a block or slot that answered no list or no slot | `src/commands/node.ts` |
+
+Signed with the same set, with no words of its own: a version refusal is never retried; the node code alone counts as one, the words alone under another code do not; the GitHub Action is unchanged.
