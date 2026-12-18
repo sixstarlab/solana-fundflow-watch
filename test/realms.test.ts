@@ -41,10 +41,10 @@ describe('Realms layouts', () => {
 });
 
 describe('realms proposal command', () => {
-  const lines = async (handlers: Parameters<typeof fakeRpc>[0]): Promise<{ ok: boolean; out: string[] }> => {
+  const lines = async (handlers: Parameters<typeof fakeRpc>[0]): Promise<{ ok: boolean; code: number; out: string[] }> => {
     const out: string[] = [];
-    const ok = await realmsProposal(BIP76, { rpc: fakeRpc(handlers), say: (l) => out.push(l) });
-    return { ok, out };
+    const code = await realmsProposal(BIP76, { rpc: fakeRpc(handlers), say: (l) => out.push(l) });
+    return { ok: code === 0, code, out };
   };
   const proposalAnswer = (address: unknown) => (address === BIP76 ? accountInfo(SPL_GOVERNANCE_PROGRAM, BIP76_PROPOSAL) : { context: { slot: 1 }, value: null });
 
@@ -75,15 +75,16 @@ describe('realms proposal command', () => {
     expect(out.at(-1)).toBe(`REALMS proposal=${BIP76} transactions=4 instructions=4 moves-read=1 not-read=3`);
   });
 
-  it('says a derived transaction is not found instead of skipping it', async () => {
-    const { out } = await lines({ getAccountInfo: ([a]) => proposalAnswer(a), getProgramAccounts: () => null });
+  it('says a derived transaction is not found instead of skipping it, counts it missing and exits 2', async () => {
+    const { code, out } = await lines({ getAccountInfo: ([a]) => proposalAnswer(a), getProgramAccounts: () => null });
     expect(out.filter((l) => / not found$/.test(l))).toHaveLength(4);
-    expect(out.at(-1)).toBe(`REALMS proposal=${BIP76} transactions=0 instructions=0 moves-read=0 not-read=0`);
+    expect(out.at(-1)).toBe(`REALMS proposal=${BIP76} transactions=0 instructions=0 moves-read=0 not-read=0 missing=4`);
+    expect(code).toBe(2);
   });
 
   it('stops, and says so, when the proposal does not read', async () => {
-    const { ok, out } = await lines({ getAccountInfo: () => ({ context: { slot: 1 }, value: null }) });
-    expect(ok).toBe(false);
+    const { code, out } = await lines({ getAccountInfo: () => ({ context: { slot: 1 }, value: null }) });
+    expect(code).toBe(2);
     expect(out.at(-1)).toMatch(/^REALMS stopped: the proposal .* did not read$/);
   });
 });

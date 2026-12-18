@@ -54,7 +54,11 @@ async function getTx(rpc, sig) {
         return null;
     return { tx: (0, tx_1.readTransaction)(sig, raw), blockTime: raw.blockTime ?? null };
 }
-/** A signature from the first block at or after `toS`, found by a binary search on block times. */
+/**
+ * A signature from the first block AFTER `toS`, found by a binary search on block times. The listing starts before it, so
+ * a burn in the second `toS` itself is in the window, as it is for replay window and replay incident (grant bug hunt L1,
+ * 2026-12-18: the block at `toS` was the start, so that second was left out while the window said complete).
+ */
 async function signatureAt(rpc, toS, say) {
     let lo = Number(await rpc('getFirstAvailableBlock', []));
     let hi = Number(await rpc('getSlot', [{ commitment: 'confirmed' }]));
@@ -74,7 +78,7 @@ async function signatureAt(rpc, toS, say) {
     while (hi - lo > 1) {
         const mid = Math.floor((lo + hi) / 2);
         const { slot, t } = await timeAt(mid);
-        if (t < toS)
+        if (t <= toS)
             lo = slot;
         else
             hi = mid;
@@ -164,6 +168,11 @@ async function replayCctp(a, io) {
     let badCount = 0;
     const done = new Set();
     let cut = 0;
+    // A transaction the node does not hand over, or that does not read, is NOT read: it is counted, never taken as "no burn",
+    // never kept as done in --state (so the same command tries it again), and the run's exit code is then 2 (grant bug hunt
+    // H2, M1, 2026-12-18). `take` answers null for such a transaction, else the number of burns read in it and of burns that
+    // did not read.
+    let notRead = 0;
     const take = async (sig, floor, cap = Infinity) => {
         let got;
         try {
@@ -173,17 +182,25 @@ async function replayCctp(a, io) {
             if (!(e instanceof tx_1.TxReadError) || e instanceof tx_1.TxVersionReadError)
                 throw e;
             badCount += 1;
+            notRead += 1;
             say(`MALFORMED sig=${sig} ${e.message}`);
-            return 0;
+            return null;
         }
         if (!got) {
+            notRead += 1;
             say(`TX sig=${sig} not found`);
-            return 0;
+            return null;
+        }
+        if (got.tx.innerUnread) {
+            notRead += 1;
+            say((0, tx_1.innerUnreadLine)(sig));
         }
         const { burns, bad } = (0, cctp_1.burnsIn)(got.tx);
         badCount += bad.length;
         for (const m of bad)
             say(`MALFORMED sig=${sig} ${m}`);
+        for (const r of (0, cctp_1.replacesIn)(got.tx))
+            say((0, cctp_1.replaceLine)((0, rpc_1.iso)(got.blockTime), sig, r));
         for (const b of burns) {
             if (b.amount < floor)
                 continue;
@@ -195,11 +212,13 @@ async function replayCctp(a, io) {
             say(line);
             printed.push({ ...b, sig, line });
         }
-        return burns.length;
+        return { burns: burns.length, bad: bad.length };
     };
     if (a.mode === 'recent') {
         const page = await rpc('getSignaturesForAddress', [cctp_1.TMM_V2, { limit: a.limit, commitment: 'confirmed' }]);
-        const sigs = Array.isArray(page) ? page.filter((r) => r.err === null) : [];
+        if (!Array.isArray(page))
+            throw new Error('getSignaturesForAddress answered no list');
+        const sigs = page.filter((r) => r.err === null);
         say(`COVERAGE v2 ${cctp_1.TMM_V2} recent=${sigs.length}`);
         let read = 0;
         for (const r of sigs) {
@@ -213,9 +232,11 @@ async function replayCctp(a, io) {
     }
     else if (a.mode === 'sigs') {
         say(`COVERAGE sigs=${a.sigs.length}`);
-        for (const sig of a.sigs)
-            if ((await take(sig, 0n)) === 0)
+        for (const sig of a.sigs) {
+            const n = await take(sig, 0n);
+            if (n !== null && n.burns === 0 && n.bad === 0)
                 say(`TX sig=${sig} holds no CCTP burn`);
+        }
     }
     else {
         const fromS = Date.parse(a.from) / 1000;
@@ -252,14 +273,19 @@ async function replayCctp(a, io) {
                 const w = await (0, rpc_1.windowOf)(rpc, program, fromS, toS, 100000, before, (page, n, oldest) => say(`PROGRESS signatures ${tag} ${program} page=${page} in-window=${n} oldest-seen=${(0, rpc_1.iso)(oldest)}`));
                 const ok = w.rows.filter((r) => !r.failed);
                 say(`COVERAGE ${program === cctp_1.TMM_V1 ? 'v1' : 'v2'} ${program} pages=${w.pages} in-window=${ok.length} ${w.status}`);
+                if (w.status === 'PARTIAL' || w.status === 'UNTIMED')
+                    notRead += 1;
                 for (const r of [...ok].reverse()) {
                     if (done.has(r.signature))
                         continue;
                     if (read >= a.maxTx)
                         break;
-                    all += await take(r.signature, floor);
-                    done.add(r.signature);
+                    const n = await take(r.signature, floor);
                     read += 1;
+                    if (n === null)
+                        continue;
+                    all += n.burns;
+                    done.add(r.signature);
                     if (read % STATE_EVERY === 0)
                         save();
                     if (read % rpc_1.PROGRESS_EVERY === 0)
@@ -274,17 +300,20 @@ async function replayCctp(a, io) {
             throw e;
         }
         save();
-        say(`READ transactions=${read} of cap ${a.maxTx}${read >= a.maxTx ? ' CAP REACHED, window NOT complete' : ''} burns-all=${all} burns-at-or-above-${a.minUsdc}-USDC=${printed.length}`);
+        say(`READ transactions=${read} of cap ${a.maxTx}${read >= a.maxTx ? ' CAP REACHED, window NOT complete' : ''}${notRead > 0 ? ` not-read=${notRead}, window NOT complete` : ''} burns-all=${all} burns-at-or-above-${a.minUsdc}-USDC=${printed.length}`);
         for (const [k, v] of totals(printed, (b) => b.burner))
             say(`TOTAL burner=${k} burns=${v.n} amount=${(0, cctp_1.usdc)(v.amount)}`);
         for (const [k, v] of totals(printed, (b) => `${b.domain}:${b.recipient}`))
             say(`TOTAL recipient=${k} burns=${v.n} amount=${(0, cctp_1.usdc)(v.amount)}`);
     }
+    let irisUnread = 0;
     for (const p of printed.slice(0, a.iris)) {
         const m = await iris(p.sig, io);
         if (m)
             say(irisAgreeLine(p.sig, p, m));
+        else
+            irisUnread += 1;
     }
-    say(`MEASURE cctp: mode=${a.mode} burns=${printed.length} malformed=${badCount}`);
-    return printed;
+    say(`MEASURE cctp: mode=${a.mode} burns=${printed.length} malformed=${badCount}${notRead > 0 ? ` not-read=${notRead}` : ''}${irisUnread > 0 ? ` iris-not-read=${irisUnread}` : ''}`);
+    return Object.assign(printed, { notRead: notRead + irisUnread });
 }

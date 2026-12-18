@@ -397,7 +397,7 @@ export function reasonOf(grade: Grade, keys: number | null, windowSeconds: numbe
     few_keys_with_window: `${k} keys can take control, ${wait}.`,
     council_no_window: `${k} keys are needed to take control, with no waiting time.`,
     council_with_window: `${k} keys are needed to take control, ${wait}.`,
-    dao_pda: windowSeconds === null ? 'A DAO vote controls it. The wait after the vote did not read.' : `A DAO vote controls it, then a wait of ${durationWords(windowSeconds)} before the change runs.`,
+    dao_pda: `${windowSeconds === null ? 'A DAO vote controls it. The wait after the vote did not read.' : `A DAO vote controls it, then a wait of ${durationWords(windowSeconds)} before the change runs.`} Who can vote and how many votes it needs were not read.`,
     pda_other: 'Another program controls it, and this check could not prove which one. Treat it as unknown.',
     unknown: 'Its control did not read. Treat it as unknown.',
   };

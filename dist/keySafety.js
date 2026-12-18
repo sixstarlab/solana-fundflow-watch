@@ -122,7 +122,8 @@ function gradeOf(path) {
 const WEAK_GRADES = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window', 'pda_other', 'unknown']);
 /**
  * True when control is weak (one key, few keys with no wait, unproven controller, or unknown). `waitFloor` (seconds,
- * `--wait-floor`, default 0): few keys with a wait under it are weak too, as few keys with no wait are. The grade and its
+ * `--wait-floor`, default 0): few keys with a wait under it are weak too, as few keys with no wait are, and so is a DAO
+ * whose hold-up is under it or did not read. The grade and its
  * reason are unchanged, so the line still names the real wait.
  */
 function isWeakControl(g, waitFloor = 0) {
@@ -130,6 +131,10 @@ function isWeakControl(g, waitFloor = 0) {
         return true;
     if (waitFloor <= 0)
         return false;
+    // A DAO: its voters and thresholds are not read, so its hold-up is the only brake this tool can see. Under the floor, or
+    // not read, it is weak like few keys (grant bug hunt M4, 2026-12-18: a one-member realm with no hold-up passed a floor).
+    if (g.grade === 'dao_pda')
+        return g.windowSeconds === null || g.windowSeconds < waitFloor;
     // Every way through, not only the one the grade names (x1, x2): few keys with a wait under the floor on ANY of them.
     const paths = g.paths ?? (g.keysToTake !== null ? [{ keys: g.keysToTake, windowSeconds: g.windowSeconds ?? 0 }] : []);
     return paths.some((p) => p.keys <= exports.FEW_KEYS_MAX && p.windowSeconds < waitFloor);

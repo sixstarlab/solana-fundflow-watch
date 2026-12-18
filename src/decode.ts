@@ -495,7 +495,9 @@ function parseVaultMessage(bytes: Uint8Array) {
     const readonly = c.list(c.u8('readonly length'), () => c.u8('readonly index'));
     return { table, writable, readonly };
   });
-  if (!c.done()) throw new SolDecodeError('MALFORMED', 'squads-v4 message: bytes left after the message');
+  // Bytes after the message are left, as the program leaves them: Squads v4 reads it with Borsh `deserialize` on a slice
+  // (vault_transaction_create.rs and VaultTransaction::size, Squads-Protocol/v4 main, read 2026-12-18), which does not
+  // refuse them. Refusing them here turned a proposal into a MALFORMED line, so SA-204 did not fire (grant bug hunt H4).
   return { keys, compiled, lookups };
 }
 

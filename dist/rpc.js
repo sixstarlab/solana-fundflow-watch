@@ -5,6 +5,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionHandedLine = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
 exports.refusedTxVersion = refusedTxVersion;
 exports.unreadableTxVersion = unreadableTxVersion;
+exports.scrubFor = scrubFor;
 exports.rpcUrl = rpcUrl;
 exports.post = post;
 exports.readOnlyRpc = readOnlyRpc;
@@ -97,6 +98,34 @@ const limited = (e, retryAfter) => {
 /** Every URL in a line replaced with [url], so a node address (which may carry a key) is never printed. */
 const scrub = (line) => String(line).replace(/https?:\/\/\S+/g, '[url]');
 exports.scrub = scrub;
+/**
+ * `scrub`, and also every part of the node's own URL that could carry a key: its host, each path part and each query
+ * value of 6 or more characters, wherever they appear without the scheme (grant bug hunt L7, 2026-12-18).
+ */
+function scrubFor(url, line) {
+    let out = (0, exports.scrub)(line);
+    let u;
+    try {
+        u = new URL(url);
+    }
+    catch {
+        return out;
+    }
+    const parts = [u.host, ...u.pathname.split('/'), ...[...u.searchParams.values()], u.username, u.password]
+        .map((p) => {
+        try {
+            return decodeURIComponent(p);
+        }
+        catch {
+            return p;
+        }
+    })
+        .filter((p) => p.length >= 6)
+        .sort((a, b) => b.length - a.length);
+    for (const p of parts)
+        out = out.split(p).join('[url]');
+    return out;
+}
 /** An https URL, or an error. Plain http is refused. */
 function rpcUrl(v) {
     if (typeof v !== 'string' || !/^https:\/\/[^\s/]+\S*$/.test(v))
@@ -115,7 +144,7 @@ async function post(url, fetchImpl, method, params) {
     }
     catch (e) {
         // The node is named by the flag that gave it, never by its URL: a node URL can carry a key.
-        throw new RpcError((0, exports.scrub)(`${method} could not reach the node given with --rpc: ${e instanceof Error ? e.message : 'the request threw'}. Check the URL and the network.`));
+        throw new RpcError(scrubFor(url, `${method} could not reach the node given with --rpc: ${e instanceof Error ? e.message : 'the request threw'}. Check the URL and the network.`));
     }
     const retryAfter = res.headers?.get('retry-after');
     let body;
@@ -135,7 +164,7 @@ async function post(url, fetchImpl, method, params) {
             t.txVersion = v;
             throw t;
         }
-        const e = new RpcError((0, exports.scrub)(`${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
+        const e = new RpcError(scrubFor(url, `${method} refused (HTTP ${res.status}): ${String(body.error.code)} ${String(body.error.message ?? '')}`).slice(0, 200));
         if (typeof body.error.code === 'number')
             e.code = body.error.code;
         throw res.status === 429 || body.error.code === 429 || body.error.code === -32429 ? limited(e, retryAfter) : e;
@@ -183,7 +212,8 @@ function readOnlyRpc(url, fetchImpl, pauseMs = 150, tries = 5, wait = sleep, onB
 }
 /** A whole UTC second, YYYY-MM-DDTHH:MM:SSZ, as seconds; anything else throws. */
 function utcSeconds(v, name) {
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v) || !Number.isFinite(Date.parse(v)))
+    // A date that does not exist (30 February, hour 24) is refused, never rolled over (grant bug hunt L3, 2026-12-18).
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v) || !Number.isFinite(Date.parse(v)) || new Date(Date.parse(v)).toISOString().replace('.000Z', 'Z') !== v)
         throw new RpcError(`${name} takes a UTC time like 2026-04-01T16:00:00Z, not ${JSON.stringify(v)}`);
     return Date.parse(v) / 1000;
 }
@@ -192,35 +222,41 @@ exports.iso = iso;
 /**
  * Signatures of `address` with block time in [fromS, toS], NEWEST first, paged back from `before`. `status`: complete
  * (the listing reached a signature older than the window), ENDED (it ran out first), EMPTY (no signature at all), or
- * PARTIAL (stopped at `maxPages`). An ENDED or EMPTY window is never read as a clean one.
+ * PARTIAL (stopped at `maxPages`), or UNTIMED (a listed row had no block time or was not in the shape, so it could not be
+ * placed in or out of the window; grant bug hunt L2, 2026-12-18). An ENDED, EMPTY or UNTIMED window is never read as a
+ * clean one.
  */
 async function windowOf(rpc, address, fromS, toS, maxPages, before, onPage) {
     const rows = [];
+    let untimed = 0;
+    const end = (pages, status) => ({ rows, pages, status: untimed > 0 && status !== 'PARTIAL' ? 'UNTIMED' : status, oldestSeen });
     let cursor = before;
     let oldestSeen = null;
     for (let page = 1; page <= maxPages; page += 1) {
         const got = await rpc('getSignaturesForAddress', [address, { limit: 1000, commitment: 'confirmed', ...(cursor ? { before: cursor } : {}) }]);
         if (!Array.isArray(got) || got.length === 0)
-            return { rows, pages: page, status: page === 1 ? 'EMPTY' : 'ENDED', oldestSeen };
+            return end(page, page === 1 ? 'EMPTY' : 'ENDED');
         for (const g of got) {
-            if (!isRecord(g) || typeof g.signature !== 'string')
+            if (!isRecord(g) || typeof g.signature !== 'string' || typeof g.blockTime !== 'number') {
+                untimed += 1;
                 continue;
-            const t = typeof g.blockTime === 'number' ? g.blockTime : null;
+            }
+            const t = g.blockTime;
             if (t !== null && t >= fromS && t <= toS)
                 rows.push({ signature: g.signature, slot: Number(g.slot), blockTime: t, failed: g.err !== null && g.err !== undefined });
         }
         const oldest = got[got.length - 1];
-        if (typeof oldest.blockTime === 'number')
+        if (isRecord(oldest) && typeof oldest.blockTime === 'number')
             oldestSeen = oldest.blockTime;
-        if (typeof oldest.blockTime === 'number' && oldest.blockTime < fromS)
-            return { rows, pages: page, status: 'complete', oldestSeen };
+        if (isRecord(oldest) && typeof oldest.blockTime === 'number' && oldest.blockTime < fromS)
+            return end(page, 'complete');
         if (got.length < 1000)
-            return { rows, pages: page, status: 'ENDED', oldestSeen };
+            return end(page, 'ENDED');
         // A full page and more to come: say so, so a long listing is never mistaken for a hang.
         onPage?.(page, rows.length, oldestSeen);
         cursor = String(oldest.signature);
     }
-    return { rows, pages: maxPages, status: 'PARTIAL', oldestSeen };
+    return end(maxPages, 'PARTIAL');
 }
 /** An account's owner and bytes (base64 encoding), or null when it does not exist. */
 async function accountBytes(rpc, address) {

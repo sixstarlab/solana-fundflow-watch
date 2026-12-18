@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TxVersionReadError = exports.TxReadError = void 0;
+exports.innerUnreadLine = exports.TxVersionReadError = exports.TxReadError = void 0;
 exports.readTransaction = readTransaction;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
@@ -30,6 +30,12 @@ exports.TxVersionReadError = TxVersionReadError;
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isAmount = (v) => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
 const isLamports = (v) => Number.isSafeInteger(v) && v >= 0;
+/**
+ * The line for a transaction whose inner instructions the node did not record. Each command that reads transactions
+ * prints it and counts the transaction as not read whole (grant bug hunt L8, 2026-12-18: `null` was read as "none").
+ */
+const innerUnreadLine = (sig) => `INNER-NOT-READ sig=${sig} the node did not record this transaction's inner instructions, so what other programs did in it is not judged`;
+exports.innerUnreadLine = innerUnreadLine;
 /** A `getTransaction` answer in the "json" encoding: keys resolved (lookup tables included), inner instructions flattened. */
 function readTransaction(signature, r) {
     const bad = (what) => {
@@ -83,8 +89,10 @@ function readTransaction(signature, r) {
     const required = header?.numRequiredSignatures;
     const signers = Number.isSafeInteger(required) && required >= 1 && required <= message.accountKeys.length ? message.accountKeys.slice(0, required) : undefined;
     const balances = readBalances(keys, r.meta);
+    const balancesUnread = !balances && (r.meta.preBalances !== undefined || r.meta.postBalances !== undefined);
+    const innerUnread = r.meta.innerInstructions === null;
     const blockTime = Number.isSafeInteger(r.blockTime) && r.blockTime > 0 ? r.blockTime : undefined;
-    return { signature, slot: r.slot, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, inner: isInner, ...(signers ? { signers } : {}), ...(balances ? { balances } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
+    return { signature, slot: r.slot, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, inner: isInner, ...(signers ? { signers } : {}), ...(balances ? { balances } : {}), ...(balancesUnread ? { balancesUnread: true } : {}), ...(innerUnread ? { innerUnread: true } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
 }
 function tokenBalances(raw, keyCount) {
     if (raw === undefined || raw === null)
@@ -101,16 +109,22 @@ function tokenBalances(raw, keyCount) {
     }
     return out;
 }
-/** The balances `meta` carries, or undefined when any part is not in the shape (nothing is then read from them). */
+/**
+ * The balances `meta` carries, or undefined when any part is not in the shape (nothing is then read from them). One
+ * balance at or above 2^53 lamports is not held exactly by a JSON number: that one balance is null and the rest are read
+ * (grant bug hunt M6, 2026-12-18: before, one such account anywhere in a transaction switched the outflow rule off).
+ */
 function readBalances(keys, meta) {
     const { fee, preBalances, postBalances } = meta;
     if (!isLamports(fee) || !Array.isArray(preBalances) || !Array.isArray(postBalances))
         return undefined;
-    if (preBalances.length !== keys.length || postBalances.length !== keys.length || !preBalances.every(isLamports) || !postBalances.every(isLamports))
+    const isWhole = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+    if (preBalances.length !== keys.length || postBalances.length !== keys.length || !preBalances.every(isWhole) || !postBalances.every(isWhole))
         return undefined;
+    const exact = (b) => (Number.isSafeInteger(b) ? BigInt(b) : null);
     const preTokens = tokenBalances(meta.preTokenBalances, keys.length);
     const postTokens = tokenBalances(meta.postTokenBalances, keys.length);
     if (!preTokens || !postTokens)
         return undefined;
-    return { keys: [...keys], fee: BigInt(fee), pre: preBalances.map((b) => BigInt(b)), post: postBalances.map((b) => BigInt(b)), preTokens, postTokens };
+    return { keys: [...keys], fee: BigInt(fee), pre: preBalances.map(exact), post: postBalances.map(exact), preTokens, postTokens };
 }

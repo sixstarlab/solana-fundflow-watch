@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli';
 import { rawPublicKey } from '../src/pack';
 import { type FetchLike, readOnlyRpc } from '../src/rpc';
-import { key, txJson } from './helpers';
+import { LOADER, programAccount, programDataAccount } from './fixtures/accounts';
+import { accountInfo, key, txJson } from './helpers';
 
 const NODE = 'https://node.invalid/secret-path-part';
 const now = () => new Date('2026-12-13T12:00:00.000Z');
@@ -42,7 +43,15 @@ function fakeNode(): { fetch: FetchLike; sent: string[] } {
     calls += 1;
     const asked = JSON.parse(init?.body ?? '{}') as { method: string };
     if (calls === 1) return { ok: false, status: 429, json: async () => ({}), text: async () => '{"error":"slow down"}', headers: { get: () => null } };
-    const result = asked.method === 'getTransaction' ? tx : asked.method === 'getSignaturesForAddress' ? [] : { value: null };
+    // The watched Mango program and its programdata read, so the incident is read whole (a programdata account that does
+    // not read makes the incident "not read" since the grant bug hunt H1, 2026-12-18).
+    const acct = (asked as { params?: unknown[] }).params?.[0];
+    const result =
+      asked.method === 'getTransaction' ? tx
+      : asked.method === 'getSignaturesForAddress' ? []
+      : acct === 'mv3ekLzLbnVPNxjSKvqBpU3ZeZXPQdEC3bp5MDEBG68' ? accountInfo(LOADER, programAccount(key('mango-programdata')))
+      : acct === key('mango-programdata') ? accountInfo(LOADER, programDataAccount(key('mango-authority')))
+      : { value: null };
     const text = JSON.stringify({ jsonrpc: '2.0', result, id: 1 });
     sent.push(text);
     return { ok: true, status: 200, json: async () => JSON.parse(text), text: async () => text, headers: { get: () => null } };
@@ -105,7 +114,7 @@ describe('evidence pack writer', () => {
     expect(readFileSync(path.join(dir, 'output.txt'), 'utf8')).toContain('RULES-REPLAY incidents: 1 of 1 read\n');
     const v = await cli(['pack', 'verify', dir, '--public-key', k.pubPem]);
     expect(v.code).toBe(0);
-    expect(v.out).toEqual(['OK output.txt', 'OK rpc/0001-getAccountInfo.json', 'OK rpc/0002-getTransaction.json', 'OK rpc/index.json', 'PACK-JSON matches', 'SIGNATURE ok key=from --public-key', 'VERIFY ok files=4']);
+    expect(v.out).toEqual(['OK output.txt', 'OK rpc/0001-getAccountInfo.json', 'OK rpc/0002-getTransaction.json', 'OK rpc/index.json', 'PACK-JSON matches', 'UNSIGNED pack.json pack.createdUtc, pack.tool, custody.signedUtc and incident (the signature covers MANIFEST.sha256 and the files it names)', 'SIGNATURE ok key=from --public-key', 'VERIFY ok files=4']);
     expect((await cli(['pack', 'verify', dir, '--public-key', k.pubRaw])).code).toBe(0);
   });
 

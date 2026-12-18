@@ -72,6 +72,9 @@ async function checkNode(io) {
         if (c.unknown > 0)
             parts.push(`no-version=${c.unknown}`);
         say(`NODE slot=${slot} transactions=${c.total} ${parts.join(' ')} reads-up-to=version-${rpc_1.MAX_TX_VERSION}`);
+        // A block with no transactions shows nothing about what the chain carries: the next slot is tried (grant bug hunt L4).
+        if (c.total === 0)
+            continue;
         // What a reader that asks for a lower version would get: the node refuses it the whole block when one transaction
         // in it is newer than it asked for (measured on mainnet 2026-12-18).
         for (let v = rpc_1.MAX_TX_VERSION - 1; v >= 0; v -= 1) {

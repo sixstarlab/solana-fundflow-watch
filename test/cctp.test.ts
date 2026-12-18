@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 import { describe, expect, it } from 'vitest';
-import { DEPOSIT_FOR_BURN_DISC, DEPOSIT_FOR_BURN_WITH_HOOK_DISC, TMM_V1, TMM_V2, burnLine, burnsIn, decodeBurn, domainName, evmAddressOf, usdc } from '../src/cctp';
+import { DEPOSIT_FOR_BURN_DISC, DEPOSIT_FOR_BURN_WITH_HOOK_DISC, TMM_V1, TMM_V2, USDC_MINT, burnLine, burnsIn, decodeBurn, domainName, evmAddressOf, usdc } from '../src/cctp';
 import { irisAgreeLine, totals } from '../src/commands/cctp';
 import { SolDecodeError } from '../src/decode';
 import { readTransaction } from '../src/tx';
@@ -13,12 +13,12 @@ const evm32 = (): Buffer => Buffer.concat([Buffer.alloc(12), Buffer.from(EVM, 'h
 export function v2Burn(o: { amount: bigint; domain: number; minFinality: number; recipient?: Buffer; caller?: Buffer }): Buffer {
   return Buffer.concat([DEPOSIT_FOR_BURN_DISC, u64(o.amount), u32(o.domain), o.recipient ?? evm32(), o.caller ?? Buffer.alloc(32), u64(0), u32(o.minFinality)]);
 }
-export const v2Accounts = (burner: string): string[] => Array.from({ length: 18 }, (_, i) => (i === 0 ? burner : i === 10 ? key('usdc-mint') : key(`acct-${i}`)));
+export const v2Accounts = (burner: string): string[] => Array.from({ length: 18 }, (_, i) => (i === 0 ? burner : i === 10 ? USDC_MINT : key(`acct-${i}`)));
 
 describe('decodeBurn', () => {
   it('reads a V2 burn: amount, destination, EVM recipient in lowercase, finality asked', () => {
     const b = decodeBurn({ programId: TMM_V2, accounts: v2Accounts(key('burner')), data: v2Burn({ amount: 2500000000000n, domain: 0, minFinality: 1000 }) });
-    expect(b).toMatchObject({ version: 'v2', burner: key('burner'), mint: key('usdc-mint'), amount: 2500000000000n, domain: 0, recipient: `0x${EVM}`, minFinality: 1000, anyoneMayRelay: true, withHook: false });
+    expect(b).toMatchObject({ version: 'v2', burner: key('burner'), mint: USDC_MINT, amount: 2500000000000n, domain: 0, recipient: `0x${EVM}`, minFinality: 1000, anyoneMayRelay: true, withHook: false });
     expect(burnLine('2026-04-01T16:27:38Z', 's', b!)).toBe(`BURN 2026-04-01T16:27:38Z v2 sig=s burner=${key('burner')} amount=2500000 domain=0 (Ethereum) recipient=0x${EVM} finality-asked=fast`);
   });
 

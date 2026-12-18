@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.fieldWords = void 0;
 exports.firstOf = firstOf;
 exports.alertsOf = alertsOf;
+exports.judge = judge;
 exports.programDataOf = programDataOf;
 exports.replayIncident = replayIncident;
 // SPDX-License-Identifier: Apache-2.0
@@ -27,6 +28,10 @@ function firstOf(times, attackS) {
 }
 /** The alerts this repository's rules make for one transaction. */
 function alertsOf(inc, programData, tx, knownStake) {
+    return judge(inc, programData, tx, knownStake).alerts;
+}
+/** The alerts, and the instructions the rules could not read (printed as MALFORMED, never dropped; grant bug hunt L9). */
+function judge(inc, programData, tx, knownStake) {
     const watched = {
         programs: inc.watch.programs.filter((p) => programData[p]).map((p) => ({ program: p, programData: programData[p] })),
         mints: inc.watch.mints,
@@ -34,7 +39,9 @@ function alertsOf(inc, programData, tx, knownStake) {
         councilKeys: inc.watch.councilKeys,
     };
     const out = [];
-    for (const e of (0, rules_1.evaluateSolana)({ watched, seen: new Set(), firedNonces: new Set(), transactions: [tx], options: rules_1.RULES_AS_BUILT }).events) {
+    const judged = (0, rules_1.evaluateSolana)({ watched, seen: new Set(), firedNonces: new Set(), transactions: [tx], options: rules_1.RULES_AS_BUILT });
+    const malformed = judged.malformed.map((m) => `sig=${m.signature} program=${m.programId} ${m.detail}`);
+    for (const e of judged.events) {
         out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${(0, exports.fieldWords)(e.fields)}`, follow: [] });
     }
     for (const wallet of inc.watch.wallets) {
@@ -42,7 +49,7 @@ function alertsOf(inc, programData, tx, knownStake) {
         const burns = events.some((e) => e.kind === 'WALLET_OUTFLOW') ? (0, wallet_1.cctpBurnsBy)(wallet, tx) : [];
         events.forEach((e, i) => out.push({ line: `${e.alertId} ${e.kind} sig=${e.signature} ${(0, exports.fieldWords)(e.fields)}`, follow: i === 0 ? burns.map((b) => (0, cctp_1.burnLine)((0, rpc_1.iso)(tx.blockTime), tx.signature, b)) : [] }));
     }
-    return out;
+    return { alerts: out, malformed };
 }
 /** A program account's programdata address (loader-v3 Program state: u32 2, then 32 bytes), or null. */
 async function programDataOf(rpc, program) {
@@ -58,11 +65,14 @@ async function replayIncident(inc, io) {
         const w = inc.watch;
         say(`WATCH ${inc.id} wallets=${w.wallets.join(',') || 'none'} programs=${w.programs.join(',') || 'none'} mints=${w.mints.join(',') || 'none'}${io.knownStake && io.knownStake.size > 0 ? ` stake=${[...io.knownStake].join(',')}` : ''}`);
         const programData = {};
+        let unread = 0;
         for (const p of w.programs) {
             const pd = await programDataOf(rpc, p);
             if (pd)
                 programData[p] = pd;
-            say(`PROGRAMDATA ${inc.id} ${p} ${pd ?? 'none'}`);
+            else
+                unread += 1;
+            say(`PROGRAMDATA ${inc.id} ${p} ${pd ?? 'not read (its program account is not an upgradeable program, or did not read)'}`);
         }
         const sigs = new Map();
         for (const s of inc.signatures)
@@ -76,16 +86,20 @@ async function replayIncident(inc, io) {
                 if (!sigs.has(row.signature))
                     sigs.set(row.signature, win.address);
             say(`READ ${inc.id} ${win.address} txs=${Math.min(rows.length, io.maxTx)} ${capped ? 'CAP' : r.status}`);
+            if (r.status === 'PARTIAL' || r.status === 'UNTIMED')
+                unread += 1;
         }
         const alerts = [];
         let attackS = null;
         let seen = 0;
+        let txUnread = 0;
         for (const [sig, label] of sigs) {
             if (seen > 0 && seen % rpc_1.PROGRESS_EVERY === 0)
                 say(`PROGRESS ${inc.id} transactions read=${seen} of ${sigs.size}`);
             seen += 1;
             const raw = await rpc('getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: rpc_1.MAX_TX_VERSION, commitment: 'confirmed' }]);
             if (!raw) {
+                txUnread += 1;
                 say(`SKIP ${inc.id} sig=${sig} not found`);
                 continue;
             }
@@ -96,18 +110,26 @@ async function replayIncident(inc, io) {
             catch (e) {
                 if (!(e instanceof tx_1.TxReadError) || e instanceof tx_1.TxVersionReadError)
                     throw e;
+                txUnread += 1;
                 say(`SKIP ${inc.id} sig=${sig} ${e.message}`);
                 continue;
+            }
+            if (tx.innerUnread) {
+                txUnread += 1;
+                say((0, tx_1.innerUnreadLine)(sig));
             }
             const t = tx.blockTime ?? null;
             if (label === inc.attack && t !== null)
                 attackS = t;
-            for (const a of alertsOf(inc, programData, tx, io.knownStake)) {
+            const j = judge(inc, programData, tx, io.knownStake);
+            for (const a of j.alerts) {
                 alerts.push({ t, line: a.line });
                 say(`ALERT ${inc.id} ${(0, rpc_1.iso)(t)} ${a.line}`);
                 for (const f of a.follow)
                     say(`FOLLOW ${inc.id} ${f}`);
             }
+            for (const m of j.malformed)
+                say(`MALFORMED ${inc.id} ${m}`);
         }
         if (inc.realmsProposal) {
             const a = await (0, rpc_1.accountBytes)(rpc, inc.realmsProposal);
@@ -115,13 +137,20 @@ async function replayIncident(inc, io) {
                 const p = (0, layout_1.decodeProposal)(a.bytes);
                 say(`DAO ${inc.id} proposal=${inc.realmsProposal} drafted=${(0, rpc_1.iso)(p.draftAt)} lead-to-attack=${attackS === null ? 'none' : attackS - p.draftAt}`);
             }
-            else
+            else {
+                unread += 1;
                 say(`DAO ${inc.id} proposal=${inc.realmsProposal} not read`);
+            }
         }
         const f = firstOf(alerts.map((a) => a.t), attackS);
-        say(`FIRST ${inc.id} attack=${(0, rpc_1.iso)(attackS)} first-alert=${(0, rpc_1.iso)(f.first)} lead=${f.lead === null ? 'none' : f.lead} alerts=${f.count} before-attack=${f.before}`);
+        const notRead = unread + txUnread;
+        say(`FIRST ${inc.id} attack=${(0, rpc_1.iso)(attackS)} first-alert=${(0, rpc_1.iso)(f.first)} lead=${f.lead === null ? 'none' : f.lead} alerts=${f.count} before-attack=${f.before}${notRead > 0 ? ` not-read=${notRead}` : ''}`);
         if (inc.note)
             say(`NOTE ${inc.id} ${inc.note}`);
+        if (notRead > 0) {
+            say(`INCIDENT ${inc.id} not read: ${txUnread} of ${sigs.size} transactions${unread > 0 ? `, and ${unread} other read${unread === 1 ? '' : 's'} (a programdata account, a window listing or the DAO proposal)` : ''}`);
+            return false;
+        }
         say(`INCIDENT ${inc.id} done`);
         return true;
     }

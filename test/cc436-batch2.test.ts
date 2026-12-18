@@ -59,7 +59,7 @@ describe('pack verify --quiet', () => {
   it('prints only the problems and the summary lines', async () => {
     const r = await cli(['pack', 'verify', path.join(root, 'examples', 'drift-pack', 'pack'), '--public-key', path.join(root, 'examples', 'drift-pack', 'operator-public-key.pem'), '--quiet']);
     expect(r.code).toBe(0);
-    expect(r.out).toEqual(['PACK-JSON matches', 'SIGNATURE ok key=from --public-key', 'VERIFY ok files=257']);
+    expect(r.out).toEqual(['PACK-JSON matches', 'UNSIGNED pack.json pack.createdUtc, pack.tool, custody.signedUtc and incident (the signature covers MANIFEST.sha256 and the files it names)', 'SIGNATURE ok key=from --public-key', 'VERIFY ok files=257']);
   });
   it('still prints a changed file', async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'ffw-quiet-'));

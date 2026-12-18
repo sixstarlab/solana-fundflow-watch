@@ -36,23 +36,30 @@ Usage:
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
                      from the burn. Totals per burner and per recipient. --iris <n> compares the first n burns
-                     with Circle's public attestation service.
+                     with Circle's public attestation service. Exit code 2 when a transaction it listed or was
+                     asked for, or an Iris answer, could not be read; such a window is never complete.
   replay incident    Runs this repository's rules over a past incident's real transactions.
                      Names: drift, bonkdao-bip76, wormhole, raydium, loopscale, mango, or all.
                      The rules were written after these incidents.
                      With --pack, one incident's run is also written as an evidence pack: every node answer it
                      relied on, byte for byte, the lines it printed, a SHA-256 manifest and an Ed25519 signature
                      over the manifest made with your own key file (--key, an Ed25519 private key in PEM).
+                     An incident with a transaction or an account that did not read ends "not read", and the
+                     exit code is 1.
   replay window      The control replay that replay incident drift runs, for any upgradeable program and time
                      window. It finds who controls the program on the chain (its upgrade authority, the Squads
                      multisigs named in their transactions and those multisigs' members), reads their transactions
                      in the window, and runs the control rules twice: "off" with the base rules only, "on" with
-                     the Squads proposal, durable nonce and nonce scan rules added.
+                     the Squads proposal, durable nonce and nonce scan rules added. Exit code 2 when a
+                     transaction, a listing or a nonce scan could not be read.
   pack verify        Re-hashes every file in an evidence pack against its manifest and checks the signature.
                      Exit code 0 when everything matches, 1 on any changed, missing or extra file or a bad
                      signature. Pass the operator's public key with --public-key to check it was their key.
+                     pack.json must say what the signed files say; a line names the fields the signature
+                     does not cover.
   realms proposal    A Realms (SPL Governance) proposal and every instruction it stores, with the money or
                      control each one moves, and "not read" for instructions this tool does not decode.
+                     Exit code 2 when the proposal or a transaction it holds could not be read.
   check multisig     Squads v4 or v3 multisig settings, flagged when there is no time lock and fewer than half of
                      the voters (or one) can act, or when one real key can change the settings alone,
                      directly or through a config authority that is a program address.
@@ -60,7 +67,8 @@ Commands:
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
                      or a DAO on an allow-listed governance program. Prints each step of that path, then a
                      grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
-                     could not be checked.
+                     could not be checked. A DAO's voters are not read; with --wait-floor, a DAO whose wait
+                     after the vote is shorter, or did not read, counts as weak.
   check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
                      its transaction versions, and says what a reader that asks for an older version would miss.
                      Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
@@ -126,6 +134,9 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { words, opts };
 }
 
+/** After the count of what a control replay did not read (grant bug hunt M2, 2026-12-18). */
+const NOT_READ_PARTS = 'part(s) not read (see the MISSING, NOT-READ, COVERAGE and DISCOVERY lines)';
+
 const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'wait-floor', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
 
 const WINDOW_ONLY = ['program', 'also', 'max-pages'] as const;
@@ -160,7 +171,8 @@ export function windowCase(opts: Parsed['opts']): DriftCase {
   const alsoRaw = opts.get('also');
   if (alsoRaw === true) throw new UsageError('--also takes addresses');
   const also = typeof alsoRaw === 'string' ? alsoRaw.split(',').filter((s) => s !== '') : [];
-  if (also.length > 20 || !also.every(isKey)) throw new UsageError('--also takes 1 to 20 addresses, comma separated');
+  // An empty --also= is refused like any other list outside 1 to 20 (grant bug hunt L12, 2026-12-18).
+  if ((typeof alsoRaw === 'string' && also.length === 0) || also.length > 20 || !also.every(isKey)) throw new UsageError('--also takes 1 to 20 addresses, comma separated');
   return { id: 'W', slug: 'window', name: `window ${program}`, kind: 'program-control', program, from, to, maxPagesPerAddress: num(opts, 'max-pages', 20, 200, 1), adminAccounts: [], extraAddresses: also, multisigs: [], councilKeys: [], mints: [] };
 }
 
@@ -289,8 +301,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       const statePath = opts.get('state');
       if (statePath !== undefined && (typeof statePath !== 'string' || a.mode !== 'window')) throw new UsageError('--state <file> works with replay cctp --from and --to only');
       say(`MODE ${a.mode}${a.mode === 'window' ? ` WINDOW ${a.from} to ${a.to} min-usdc=${a.minUsdc}` : a.mode === 'sigs' ? ` sigs=${a.sigs.length}` : ` limit=${a.limit}`}`);
-      await replayCctp(a, { rpc, fetch: io.fetch, say, ...(typeof statePath === 'string' ? { state: io.stateStore ? io.stateStore(statePath) : fileState(statePath) } : {}) });
-      return 0;
+      const r = await replayCctp(a, { rpc, fetch: io.fetch, say, ...(typeof statePath === 'string' ? { state: io.stateStore ? io.stateStore(statePath) : fileState(statePath) } : {}) });
+      return r.notRead > 0 ? 2 : 0;
     }
     if (cmd === 'replay incident') {
       const name = rest[0];
@@ -302,9 +314,12 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         if (inc.kind === 'program-control') {
           sayRun(`INCIDENT ${inc.id} ${inc.name}`);
           try {
-            await replayDrift(inc, { rpc, say: sayRun });
-            sayRun(`INCIDENT ${inc.id} done`);
-            ok += 1;
+            const r = await replayDrift(inc, { rpc, say: sayRun });
+            if (r.notRead > 0) sayRun(`INCIDENT ${inc.id} not read: ${r.notRead} ${NOT_READ_PARTS}`);
+            else {
+              sayRun(`INCIDENT ${inc.id} done`);
+              ok += 1;
+            }
           } catch (e) {
             sayRun(`INCIDENT ${inc.id} stopped: ${e instanceof Error ? e.message : String(e)}`);
           }
@@ -322,14 +337,18 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       if (rest.length > 0) throw new UsageError('replay window takes no address; give the program with --program');
       const w = windowCase(opts);
       say(`RUN replay window program=${w.program}`);
-      await replayDrift(w, { rpc, say });
+      const r = await replayDrift(w, { rpc, say });
+      if (r.notRead > 0) {
+        say(`RUN replay window not read: ${r.notRead} ${NOT_READ_PARTS}`);
+        return 2;
+      }
       say('RUN replay window done');
       return 0;
     }
     if (cmd === 'realms proposal') {
       if (rest.length !== 1) throw new UsageError('realms proposal takes one proposal address');
       requireKeys('realms proposal', rest);
-      return (await realmsProposal(rest[0]!, { rpc, say })) ? 0 : 1;
+      return realmsProposal(rest[0]!, { rpc, say });
     }
     if (cmd === 'check node') {
       if (rest.length > 0) throw new UsageError('check node takes no address');

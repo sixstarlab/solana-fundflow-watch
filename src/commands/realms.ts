@@ -12,6 +12,11 @@ import { moveWords, movesOf } from '../realms/moves';
  *
  * The proposal's transactions are found with one filtered getProgramAccounts (account type 13, proposal at byte 1). A node
  * that refuses that read is answered by deriving each transaction's address instead (`PTX-SOURCE derived`).
+ *
+ * The proposal says how many transactions each option holds. A listed read that does not hold that many is not trusted:
+ * the addresses are derived instead. A transaction the proposal holds and the node does not hand over is counted as
+ * `missing=<n>` on the REALMS line, and the exit code is then 2, as it is when the proposal itself does not read (grant
+ * bug hunt M3, L5, 2026-12-18). Returns the exit code: 0 read whole, 2 not read.
  */
 
 export interface RealmsIo {
@@ -40,7 +45,7 @@ export function proposalTransactionAddress(program: string, proposal: string, op
   return findProgramAddress([Buffer.from('governance'), p, Uint8Array.of(option), Uint8Array.of(index & 0xff, index >> 8)], program).address;
 }
 
-export async function realmsProposal(proposal: string, io: RealmsIo): Promise<boolean> {
+export async function realmsProposal(proposal: string, io: RealmsIo): Promise<0 | 2> {
   const { rpc, say } = io;
   try {
     const acct = await accountBytes(rpc, proposal);
@@ -48,6 +53,7 @@ export async function realmsProposal(proposal: string, io: RealmsIo): Promise<bo
     const p = decodeProposal(acct.bytes);
     say(`PROPOSAL ${proposal} owner=${acct.owner} name=${JSON.stringify(p.name)} state=${p.state} drafted=${iso(p.draftAt)} voting-completed=${iso(p.votingCompletedAt)} executing=${iso(p.executingAt)}`);
     let ptxs: ProposalTransactionRead[] = [];
+    let missing = 0;
     try {
       const filters = [{ memcmp: { offset: 0, bytes: base58Encode(Uint8Array.of(ACCOUNT_TYPE.proposalTransactionV2)) } }, { memcmp: { offset: 1, bytes: proposal } }];
       const list = await rpc('getProgramAccounts', [acct.owner, { encoding: 'base64', commitment: 'confirmed', filters }]);
@@ -57,10 +63,15 @@ export async function realmsProposal(proposal: string, io: RealmsIo): Promise<bo
         ptxs.push(decodeProposalTransaction(Buffer.from(row.account.data[0], 'base64')));
       }
       say(`PTX-SOURCE listed accounts=${ptxs.length}`);
+      for (const [option, o] of p.options.entries()) {
+        const n = ptxs.filter((t) => t.proposal === proposal && t.optionIndex === option).length;
+        if (n !== o.transactions) throw new Error(`the list holds ${n} transaction(s) for option ${option}, the proposal says ${o.transactions}`);
+      }
     } catch (e) {
       say(`PTX-SOURCE derived (the filtered list did not read: ${e instanceof Error ? e.message : String(e)})`);
       ptxs = [];
       for (const [option, o] of p.options.entries()) {
+        let found = 0;
         for (let i = 0; i < o.nextIndex; i += 1) {
           const address = proposalTransactionAddress(acct.owner, proposal, option, i);
           const a = await accountBytes(rpc, address);
@@ -69,7 +80,10 @@ export async function realmsProposal(proposal: string, io: RealmsIo): Promise<bo
             continue;
           }
           ptxs.push(decodeProposalTransaction(a.bytes));
+          found += 1;
         }
+        // A transaction removed from the proposal leaves its index unused, so only fewer than the proposal holds is missing.
+        if (found < o.transactions) missing += o.transactions - found;
       }
     }
     ptxs = ptxs.filter((t) => t.proposal === proposal).sort((a, b) => a.optionIndex - b.optionIndex || a.transactionIndex - b.transactionIndex);
@@ -80,10 +94,10 @@ export async function realmsProposal(proposal: string, io: RealmsIo): Promise<bo
       instructions += t.instructions.length;
       moves += movesOf(t.instructions).moves.length;
     }
-    say(`REALMS proposal=${proposal} transactions=${ptxs.length} instructions=${instructions} moves-read=${moves} not-read=${instructions - moves}`);
-    return true;
+    say(`REALMS proposal=${proposal} transactions=${ptxs.length} instructions=${instructions} moves-read=${moves} not-read=${instructions - moves}${missing > 0 ? ` missing=${missing}` : ''}`);
+    return missing > 0 ? 2 : 0;
   } catch (e) {
     say(`REALMS stopped: ${e instanceof Error ? e.message : String(e)}`);
-    return false;
+    return 2;
   }
 }

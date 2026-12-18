@@ -18,8 +18,9 @@ export interface SolBalances {
   readonly keys: readonly string[];
   /** The fee in lamports, paid by keys[0]. */
   readonly fee: bigint;
-  readonly pre: readonly bigint[];
-  readonly post: readonly bigint[];
+  /** Null for a balance that did not arrive as a whole number a JSON number holds exactly (at or above 2^53 lamports). */
+  readonly pre: readonly (bigint | null)[];
+  readonly post: readonly (bigint | null)[];
   readonly preTokens: readonly SolTokenBalance[];
   readonly postTokens: readonly SolTokenBalance[];
 }
@@ -31,6 +32,10 @@ export interface SolTransaction {
   /** Top level instructions, each followed by its inner instructions, in order. */
   readonly instructions: readonly RawInstruction[];
   readonly balances?: SolBalances;
+  /** True when the node sent balances that are not in the shape: the outflow rule then says it did not read them. */
+  readonly balancesUnread?: true;
+  /** True when the node recorded no inner instructions (`innerInstructions: null`): see innerUnreadLine. */
+  readonly innerUnread?: true;
   readonly blockTime?: number;
   /** The accounts that signed the transaction (the first `header.numRequiredSignatures` message keys); absent when the answer had no header. */
   readonly signers?: readonly string[];
@@ -62,6 +67,12 @@ export class TxVersionReadError extends TxReadError {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isAmount = (v: unknown): v is string => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
 const isLamports = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/**
+ * The line for a transaction whose inner instructions the node did not record. Each command that reads transactions
+ * prints it and counts the transaction as not read whole (grant bug hunt L8, 2026-12-18: `null` was read as "none").
+ */
+export const innerUnreadLine = (sig: string): string => `INNER-NOT-READ sig=${sig} the node did not record this transaction's inner instructions, so what other programs did in it is not judged`;
 
 /** A `getTransaction` answer in the "json" encoding: keys resolved (lookup tables included), inner instructions flattened. */
 export function readTransaction(signature: string, r: unknown): SolTransaction {
@@ -108,8 +119,10 @@ export function readTransaction(signature: string, r: unknown): SolTransaction {
   const required = header?.numRequiredSignatures;
   const signers = Number.isSafeInteger(required) && (required as number) >= 1 && (required as number) <= (message.accountKeys as string[]).length ? (message.accountKeys as string[]).slice(0, required as number) : undefined;
   const balances = readBalances(keys, r.meta);
+  const balancesUnread = !balances && (r.meta.preBalances !== undefined || r.meta.postBalances !== undefined);
+  const innerUnread = r.meta.innerInstructions === null;
   const blockTime = Number.isSafeInteger(r.blockTime) && (r.blockTime as number) > 0 ? (r.blockTime as number) : undefined;
-  return { signature, slot: r.slot as number, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, inner: isInner, ...(signers ? { signers } : {}), ...(balances ? { balances } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
+  return { signature, slot: r.slot as number, success: r.meta.err === null || r.meta.err === undefined, instructions: flat, inner: isInner, ...(signers ? { signers } : {}), ...(balances ? { balances } : {}), ...(balancesUnread ? { balancesUnread: true as const } : {}), ...(innerUnread ? { innerUnread: true as const } : {}), ...(blockTime !== undefined ? { blockTime } : {}) };
 }
 
 function tokenBalances(raw: unknown, keyCount: number): SolTokenBalance[] | undefined {
@@ -124,13 +137,19 @@ function tokenBalances(raw: unknown, keyCount: number): SolTokenBalance[] | unde
   return out;
 }
 
-/** The balances `meta` carries, or undefined when any part is not in the shape (nothing is then read from them). */
+/**
+ * The balances `meta` carries, or undefined when any part is not in the shape (nothing is then read from them). One
+ * balance at or above 2^53 lamports is not held exactly by a JSON number: that one balance is null and the rest are read
+ * (grant bug hunt M6, 2026-12-18: before, one such account anywhere in a transaction switched the outflow rule off).
+ */
 function readBalances(keys: readonly string[], meta: Record<string, unknown>): SolBalances | undefined {
   const { fee, preBalances, postBalances } = meta;
   if (!isLamports(fee) || !Array.isArray(preBalances) || !Array.isArray(postBalances)) return undefined;
-  if (preBalances.length !== keys.length || postBalances.length !== keys.length || !preBalances.every(isLamports) || !postBalances.every(isLamports)) return undefined;
+  const isWhole = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  if (preBalances.length !== keys.length || postBalances.length !== keys.length || !preBalances.every(isWhole) || !postBalances.every(isWhole)) return undefined;
+  const exact = (b: number): bigint | null => (Number.isSafeInteger(b) ? BigInt(b) : null);
   const preTokens = tokenBalances(meta.preTokenBalances, keys.length);
   const postTokens = tokenBalances(meta.postTokenBalances, keys.length);
   if (!preTokens || !postTokens) return undefined;
-  return { keys: [...keys], fee: BigInt(fee), pre: preBalances.map((b) => BigInt(b)), post: postBalances.map((b) => BigInt(b)), preTokens, postTokens };
+  return { keys: [...keys], fee: BigInt(fee), pre: (preBalances as number[]).map(exact), post: (postBalances as number[]).map(exact), preTokens, postTokens };
 }

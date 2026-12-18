@@ -18,8 +18,14 @@ import type { SolTransaction } from './tx';
  *   After the 8 byte Anchor discriminator: amount u64, destination_domain u32, mint_recipient Pubkey,
  *   destination_caller Pubkey, max_fee u64, min_finality_threshold u32. Account 0 is the owner, 3 the burned token
  *   account, 10 the mint. With hook: a u32 length and non-empty hook bytes follow.
- * V1 layout (Circle's V1 page): amount u64, destination_domain u32, mint_recipient Pubkey after the discriminator.
- *   Account 0 is read as the burner.
+ * V1 layout: circlefin/solana-cctp-contracts master, programs/token-messenger-minter (deposit_for_burn.rs,
+ *   deposit_for_burn_with_caller.rs, replace_deposit_for_burn.rs; read 2026-12-18). deposit_for_burn: amount u64,
+ *   destination_domain u32, mint_recipient Pubkey after the discriminator. deposit_for_burn_with_caller: the same, then
+ *   destination_caller Pubkey. Both take the same accounts: 0 the owner (read as the burner), 9 the burned mint.
+ *   replace_deposit_for_burn: original_message Vec<u8>, original_attestation Vec<u8>, new_destination_caller Pubkey,
+ *   new_mint_recipient Pubkey; it changes the recipient of an earlier burn, so it is printed as a REPLACE line
+ *   (grant bug hunt H3, 2026-12-18).
+ * The burned mint is compared with USDC: a burn of any other token prints its mint (grant bug hunt L11).
  *
  * The destination is read from the BURN itself, on Solana. Whether and when the funds arrived on the destination chain
  * is NOT read here.
@@ -75,10 +81,16 @@ export const domainName = (d: number): string => CCTP_DOMAINS[d] ?? `CCTP domain
 const disc = (preimage: string): Uint8Array => new Uint8Array(createHash('sha256').update(preimage).digest().subarray(0, 8));
 export const DEPOSIT_FOR_BURN_DISC = disc('global:deposit_for_burn');
 export const DEPOSIT_FOR_BURN_WITH_HOOK_DISC = disc('global:deposit_for_burn_with_hook');
+export const DEPOSIT_FOR_BURN_WITH_CALLER_DISC = disc('global:deposit_for_burn_with_caller');
+export const REPLACE_DEPOSIT_FOR_BURN_DISC = disc('global:replace_deposit_for_burn');
+/** Circle's USDC mint on Solana. */
+export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const V1_MINT_ACCOUNT = 9;
 
 const V2_END = 8 + 8 + 4 + 32 + 32 + 8 + 4;
 const V2_MIN_ACCOUNTS = 18;
 const V1_END = 8 + 8 + 4 + 32;
+const V1_CALLER_END = V1_END + 32;
 
 export interface Burn {
   readonly version: 'v1' | 'v2';
@@ -140,13 +152,59 @@ export function decodeBurn(ix: RawInstruction): Burn | null {
     };
   }
   if (ix.programId === TMM_V1) {
-    if (!startsWith(data, DEPOSIT_FOR_BURN_DISC)) return null;
-    if (data.length < V1_END || accounts.length < 1) throw new SolDecodeError('MALFORMED', `v1 deposit_for_burn too short (${data.length} bytes, ${accounts.length} accounts)`);
+    const withCaller = startsWith(data, DEPOSIT_FOR_BURN_WITH_CALLER_DISC);
+    if (!withCaller && !startsWith(data, DEPOSIT_FOR_BURN_DISC)) return null;
+    const name = withCaller ? 'deposit_for_burn_with_caller' : 'deposit_for_burn';
+    const end = withCaller ? V1_CALLER_END : V1_END;
+    if (data.length < end || accounts.length < 1) throw new SolDecodeError('MALFORMED', `v1 ${name} too short (${data.length} bytes, ${accounts.length} accounts)`);
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    return { version: 'v1', withHook: false, burner: accounts[0]!, mint: null, amount: view.getBigUint64(8, true), domain: view.getUint32(16, true), recipient: recipientOf(data.subarray(20, 52)), minFinality: null, anyoneMayRelay: null };
+    return { version: 'v1', withHook: false, burner: accounts[0]!, mint: accounts[V1_MINT_ACCOUNT] ?? null, amount: view.getBigUint64(8, true), domain: view.getUint32(16, true), recipient: recipientOf(data.subarray(20, 52)), minFinality: null, anyoneMayRelay: withCaller ? data.subarray(V1_END, V1_CALLER_END).every((b) => b === 0) : null };
   }
   return null;
 }
+
+/** A V1 replace_deposit_for_burn: the owner and the new recipient it sets for an earlier burn. */
+export interface Replace {
+  readonly owner: string;
+  readonly recipient: string;
+}
+
+/** One instruction as a V1 replace_deposit_for_burn, or null. Too short to read throws SolDecodeError MALFORMED. */
+export function decodeReplace(ix: RawInstruction): Replace | null {
+  if (ix.programId !== TMM_V1 || !startsWith(ix.data, REPLACE_DEPOSIT_FOR_BURN_DISC)) return null;
+  const d = ix.data;
+  const bad = (): never => {
+    throw new SolDecodeError('MALFORMED', `v1 replace_deposit_for_burn too short (${d.length} bytes, ${ix.accounts.length} accounts)`);
+  };
+  if (ix.accounts.length < 1 || d.length < 12) bad();
+  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  let at = 8;
+  for (let i = 0; i < 2; i += 1) {
+    if (at + 4 > d.length) bad();
+    at += 4 + view.getUint32(at, true);
+  }
+  if (at + 64 > d.length) bad();
+  return { owner: ix.accounts[0]!, recipient: recipientOf(d.subarray(at + 32, at + 64)) };
+}
+
+/** Every V1 replace_deposit_for_burn in a successful transaction, top level and inner. One that does not read is left out
+ * here: burnsIn reports it as bad. */
+export function replacesIn(tx: SolTransaction): Replace[] {
+  if (!tx.success) return [];
+  const out: Replace[] = [];
+  for (const ix of tx.instructions) {
+    try {
+      const r = decodeReplace(ix);
+      if (r) out.push(r);
+    } catch (e) {
+      if (!(e instanceof SolDecodeError)) throw e;
+    }
+  }
+  return out;
+}
+
+/** One REPLACE line: an earlier V1 burn now goes to another recipient. */
+export const replaceLine = (utc: string, sig: string, r: Replace): string => `REPLACE ${utc} v1 sig=${sig} owner=${r.owner} new-recipient=${r.recipient} (an earlier burn of this owner is sent here instead)`;
 
 /** Every burn in a successful transaction, top level and inner; a burn that does not read is returned in `bad`. */
 export function burnsIn(tx: SolTransaction): { burns: Burn[]; bad: string[] } {
@@ -157,6 +215,7 @@ export function burnsIn(tx: SolTransaction): { burns: Burn[]; bad: string[] } {
     try {
       const b = decodeBurn(ix);
       if (b) burns.push(b);
+      else decodeReplace(ix);
     } catch (e) {
       if (!(e instanceof SolDecodeError)) throw e;
       bad.push(e.detail);
@@ -178,5 +237,6 @@ export function usdc(units: bigint): string {
  */
 export function burnLine(utc: string, sig: string, b: Burn): string {
   const asked = b.minFinality === null ? 'n/a' : b.minFinality <= FAST_FINALITY_MAX ? 'fast' : 'full';
-  return `BURN ${utc} ${b.version} sig=${sig} burner=${b.burner} amount=${usdc(b.amount)} domain=${b.domain} (${domainName(b.domain)}) recipient=${b.recipient} finality-asked=${asked}`;
+  const other = b.mint !== null && b.mint !== USDC_MINT ? ` mint=${b.mint} (not USDC; amount= is in its smallest units divided by a million)` : '';
+  return `BURN ${utc} ${b.version} sig=${sig} burner=${b.burner} amount=${usdc(b.amount)} domain=${b.domain} (${domainName(b.domain)}) recipient=${b.recipient} finality-asked=${asked}${other}`;
 }

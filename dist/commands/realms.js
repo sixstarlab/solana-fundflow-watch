@@ -40,6 +40,7 @@ async function realmsProposal(proposal, io) {
         const p = (0, layout_1.decodeProposal)(acct.bytes);
         say(`PROPOSAL ${proposal} owner=${acct.owner} name=${JSON.stringify(p.name)} state=${p.state} drafted=${(0, rpc_1.iso)(p.draftAt)} voting-completed=${(0, rpc_1.iso)(p.votingCompletedAt)} executing=${(0, rpc_1.iso)(p.executingAt)}`);
         let ptxs = [];
+        let missing = 0;
         try {
             const filters = [{ memcmp: { offset: 0, bytes: (0, base58_1.base58Encode)(Uint8Array.of(layout_1.ACCOUNT_TYPE.proposalTransactionV2)) } }, { memcmp: { offset: 1, bytes: proposal } }];
             const list = await rpc('getProgramAccounts', [acct.owner, { encoding: 'base64', commitment: 'confirmed', filters }]);
@@ -51,11 +52,17 @@ async function realmsProposal(proposal, io) {
                 ptxs.push((0, layout_1.decodeProposalTransaction)(Buffer.from(row.account.data[0], 'base64')));
             }
             say(`PTX-SOURCE listed accounts=${ptxs.length}`);
+            for (const [option, o] of p.options.entries()) {
+                const n = ptxs.filter((t) => t.proposal === proposal && t.optionIndex === option).length;
+                if (n !== o.transactions)
+                    throw new Error(`the list holds ${n} transaction(s) for option ${option}, the proposal says ${o.transactions}`);
+            }
         }
         catch (e) {
             say(`PTX-SOURCE derived (the filtered list did not read: ${e instanceof Error ? e.message : String(e)})`);
             ptxs = [];
             for (const [option, o] of p.options.entries()) {
+                let found = 0;
                 for (let i = 0; i < o.nextIndex; i += 1) {
                     const address = proposalTransactionAddress(acct.owner, proposal, option, i);
                     const a = await (0, rpc_1.accountBytes)(rpc, address);
@@ -64,7 +71,11 @@ async function realmsProposal(proposal, io) {
                         continue;
                     }
                     ptxs.push((0, layout_1.decodeProposalTransaction)(a.bytes));
+                    found += 1;
                 }
+                // A transaction removed from the proposal leaves its index unused, so only fewer than the proposal holds is missing.
+                if (found < o.transactions)
+                    missing += o.transactions - found;
             }
         }
         ptxs = ptxs.filter((t) => t.proposal === proposal).sort((a, b) => a.optionIndex - b.optionIndex || a.transactionIndex - b.transactionIndex);
@@ -76,11 +87,11 @@ async function realmsProposal(proposal, io) {
             instructions += t.instructions.length;
             moves += (0, moves_1.movesOf)(t.instructions).moves.length;
         }
-        say(`REALMS proposal=${proposal} transactions=${ptxs.length} instructions=${instructions} moves-read=${moves} not-read=${instructions - moves}`);
-        return true;
+        say(`REALMS proposal=${proposal} transactions=${ptxs.length} instructions=${instructions} moves-read=${moves} not-read=${instructions - moves}${missing > 0 ? ` missing=${missing}` : ''}`);
+        return missing > 0 ? 2 : 0;
     }
     catch (e) {
         say(`REALMS stopped: ${e instanceof Error ? e.message : String(e)}`);
-        return false;
+        return 2;
     }
 }

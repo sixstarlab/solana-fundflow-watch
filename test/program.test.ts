@@ -193,7 +193,7 @@ describe('check program', () => {
       { [treasury]: [t] },
     );
     expect(out).toContain(`PATH role=governance address=${governance} kind=dao_pda keys-to-take=none window=86400s grade=dao_pda unproven=no voting=345600s`);
-    expect(control(out)).toMatch(/grade=dao_pda .* reason="A DAO vote controls it, then a wait of 1 day before the change runs\."/);
+    expect(control(out)).toMatch(/grade=dao_pda .* reason="A DAO vote controls it, then a wait of 1 day before the change runs\. Who can vote and how many votes it needs were not read\."/);
   });
 
   it('accepts the dgov7 deployment too', async () => {

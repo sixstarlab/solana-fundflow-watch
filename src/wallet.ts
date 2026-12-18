@@ -52,18 +52,30 @@ export function unitsWords(units: bigint, decimals: number): string {
   return frac.length > 0 ? `${whole}.${frac}` : whole;
 }
 
+/**
+ * SA-210. A transaction that names the wallet and whose balances the node sent in a shape that does not read, or whose
+ * wallet balance is at or above 2^53 lamports, gives an SA-210 with amount `not-read`: never silence (grant bug hunt M6).
+ */
 export function outflowsOf(wallet: string, tx: SolTransaction): WalletEvent[] {
-  const b = tx.balances;
-  if (!b) return [];
   const out: WalletEvent[] = [];
   const event = (asset: string, amount: string): void => {
     out.push({ alertId: 'SA-210', kind: 'WALLET_OUTFLOW', key: `out|${wallet}|${tx.signature}|${asset}`, signature: tx.signature, fields: { wallet, asset, amount } });
   };
+  const b = tx.balances;
+  if (!b) {
+    if (tx.balancesUnread && tx.success && ((tx.signers ?? []).includes(wallet) || tx.instructions.some((ix) => ix.accounts.includes(wallet)))) event('balances', 'not-read');
+    return out;
+  }
   const i = b.keys.indexOf(wallet);
   if (i >= 0) {
-    let left = b.pre[i]! - b.post[i]!;
-    if (i === 0) left -= b.fee;
-    if (left > 0n) event('SOL', unitsWords(left, 9));
+    const pre = b.pre[i];
+    const post = b.post[i];
+    if (pre === null || post === null || pre === undefined || post === undefined) event('SOL', 'not-read');
+    else {
+      let left = pre - post;
+      if (i === 0) left -= b.fee;
+      if (left > 0n) event('SOL', unitsWords(left, 9));
+    }
   }
   const mints = new Map<string, { before: bigint; after: bigint; decimals: number }>();
   for (const [side, list] of [['before', b.preTokens], ['after', b.postTokens]] as const) {

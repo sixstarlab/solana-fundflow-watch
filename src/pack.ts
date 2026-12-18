@@ -156,9 +156,12 @@ export function writePack(w: WriteInput): { files: number; manifestSha256: strin
   return { files: entries.length, manifestSha256: sha256(manifest) };
 }
 
+/** Every file under `dir`, and every empty folder as `<path>/` (an added folder is extra too; grant bug hunt L6). */
 function listFiles(dir: string, rel = ''): string[] {
   const out: string[] = [];
-  for (const name of readdirSync(path.join(dir, rel)).sort()) {
+  const names = readdirSync(path.join(dir, rel)).sort();
+  if (names.length === 0 && rel !== '') return [`${rel}/`];
+  for (const name of names) {
     const r = rel === '' ? name : `${rel}/${name}`;
     if (statSync(path.join(dir, r)).isDirectory()) out.push(...listFiles(dir, r));
     else out.push(r);
@@ -166,10 +169,15 @@ function listFiles(dir: string, rel = ''): string[] {
   return out;
 }
 
+/** The pack.json fields the signature does not cover: the signature is over MANIFEST.sha256, which names the files. */
+export const UNSIGNED_FIELDS = 'pack.createdUtc, pack.tool, custody.signedUtc and incident';
+
 /**
  * Re-hashes every file in a pack and checks the signature. Lines:
  *   OK <path> | CHANGED <path> | MISSING <path> | EXTRA <path> (a file the manifest does not name)
- *   PACK-JSON <matches|differs> (pack.json's manifest and snapshot hashes against MANIFEST.sha256)
+ *   PACK-JSON <matches|differs> (pack.json's manifest and every snapshot entry against MANIFEST.sha256 and the signed
+ *     rpc/index.json; a transfer in pack.json is not covered by the signature, so it is a problem; grant bug hunt M5)
+ *   UNSIGNED pack.json <fields>: what the signature does not cover
  *   SIGNATURE <ok|BAD> key=<from --public-key|from the pack>
  *   VERIFY ok files=<n> | VERIFY FAILED problems=<n>
  */
@@ -196,6 +204,7 @@ export function verifyPack(dir: string, publicKey: KeyObject | null): { ok: bool
   for (const e of entries) {
     const f = path.join(dir, e.path);
     if (!existsSync(f)) bad(`MISSING ${e.path}`);
+    else if (!statSync(f).isFile()) bad(`NOT-A-FILE ${e.path}`);
     else if (sha256(readFileSync(f)) !== e.sha256) bad(`CHANGED ${e.path}`);
     else lines.push(`OK ${e.path}`);
   }
@@ -215,9 +224,31 @@ export function verifyPack(dir: string, publicKey: KeyObject | null): { ok: bool
     const files = isRecord(doc.manifest) && Array.isArray(doc.manifest.files) ? doc.manifest.files : [];
     const got = files.map((f) => (isRecord(f) ? `${String(f.path)} ${String(f.sha256)}` : '?')).join('\n');
     const snaps = Array.isArray(doc.rpcSnapshots) ? doc.rpcSnapshots : [];
-    const snapsOk = snaps.every((s) => isRecord(s) && isRecord(s.file) && entries.some((e) => e.path === (s.file as Record<string, unknown>).path && e.sha256 === (s.file as Record<string, unknown>).sha256));
+    // Each snapshot entry must say what the signed rpc/index.json says, in the same order, and no more and no fewer.
+    let index: unknown = null;
+    const indexEntry = entries.find((e) => e.path === 'rpc/index.json');
+    try {
+      const f = path.join(dir, 'rpc/index.json');
+      if (indexEntry && existsSync(f) && statSync(f).isFile() && sha256(readFileSync(f)) === indexEntry.sha256) index = JSON.parse(readFileSync(f, 'utf8')) as unknown;
+    } catch {
+      index = null;
+    }
+    const signed = Array.isArray(index) ? index : null;
+    const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+    const snapsOk =
+      signed !== null &&
+      snaps.length === signed.length &&
+      snaps.every((s, i) => {
+        const x = signed[i];
+        if (!isRecord(s) || !isRecord(s.file) || !isRecord(x)) return false;
+        const fp = s.file.path;
+        return fp === x.file && entries.some((e) => e.path === fp && e.sha256 === (s.file as Record<string, unknown>).sha256) && s.chain === x.chain && s.method === x.method && same(s.params, x.params) && s.nodeLabel === x.nodeLabel && s.readUtc === x.readUtc;
+      });
+    const transfers = Array.isArray(doc.transfers) ? doc.transfers : null;
     if (want === got && snapsOk) lines.push('PACK-JSON matches');
     else bad('PACK-JSON differs');
+    if (transfers === null || transfers.length > 0) bad('PACK-JSON transfers are not covered by the signature (this version writes none)');
+    lines.push(`UNSIGNED pack.json ${UNSIGNED_FIELDS} (the signature covers ${MANIFEST} and the files it names)`);
   }
 
   const custody = doc && isRecord(doc.custody) ? doc.custody : null;
@@ -241,6 +272,6 @@ export function verifyPack(dir: string, publicKey: KeyObject | null): { ok: bool
   if (sigOk) lines.push(`SIGNATURE ok key=${from}`);
   else bad(`SIGNATURE BAD key=${from}`);
 
-  lines.push(problems === 0 ? `VERIFY ok files=${entries.length}` : `VERIFY FAILED problems=${problems}`);
+  lines.push(problems === 0 ? `VERIFY ok files=${entries.length}${publicKey ? '' : ' (the key was not checked: it came from the pack)'}` : `VERIFY FAILED problems=${problems}`);
   return { ok: problems === 0, lines };
 }

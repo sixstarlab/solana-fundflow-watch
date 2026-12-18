@@ -5,7 +5,7 @@ import { base58Encode } from '../base58';
 import { PROGRAMS, type SquadsMultisigConfig, lookupTableAddresses, squadsLookupTables, squadsMultisigConfig } from '../decode';
 import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, RULES_BASE, type SolEvent, evaluateSolana, weakCouncilReasons } from '../rules';
-import { type SolTransaction, TxReadError, TxVersionReadError, readTransaction } from '../tx';
+import { type SolTransaction, TxReadError, TxVersionReadError, innerUnreadLine, readTransaction } from '../tx';
 import { fieldWords } from './incident';
 
 /**
@@ -123,7 +123,13 @@ export function alertLine(mode: string, e: SolEvent, t: number | undefined): str
   return `ALERT ${mode} ${iso(t)} ${e.alertId} ${e.kind} sig=${e.signature} ${fieldWords(e.fields)}`;
 }
 
-export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: number; on: number }> {
+/**
+ * What did not read is counted, printed on the REPLAY line as `not-read=<n>`, and returned: a programdata account that
+ * does not read stops the run (it is never printed as no upgrade authority), and a transaction the node does not hand
+ * over, a nonce scan that did not read, a listing that stopped at its page cap, or discovery that stopped make the run's
+ * exit code 2 (grant bug hunt M2, 2026-12-18).
+ */
+export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: number; on: number; notRead: number }> {
   const { rpc, say } = io;
   const from = Math.floor(Date.parse(cfg.from) / 1000);
   const to = Math.floor(Date.parse(cfg.to) / 1000);
@@ -133,7 +139,9 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
   const programData = b58(program.bytes.subarray(4, 36));
   const pd = await accountBytes(rpc, programData);
   const pdState = pd ? parseProgramData(pd.bytes) : null;
-  say(`FOUND program=${cfg.program} programdata=${programData} upgrade-authority-NOW=${pdState?.authority ?? 'none'} last-deploy-slot-NOW=${pdState?.slot ?? '?'}`);
+  if (!pdState) throw new Error(`the programdata account ${programData} of ${cfg.program} did not read, so its upgrade authority is not known`);
+  let notRead = 0;
+  say(`FOUND program=${cfg.program} programdata=${programData} upgrade-authority-NOW=${pdState.authority ?? 'none'} last-deploy-slot-NOW=${pdState.slot}`);
 
   const times = new Map<string, number>();
   const failed = new Set<string>();
@@ -141,6 +149,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
   const listed = async (address: string, label: string) => {
     const r = await windowOf(rpc, address, from, to, cfg.maxPagesPerAddress, undefined, (page, n, oldest) => say(`PROGRESS signatures ${label} ${address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
     say(`COVERAGE ${label} ${address} signatures=${r.rows.length} pages=${r.pages} oldest-seen=${iso(r.oldestSeen)} ${r.status}`);
+    if (r.status === 'PARTIAL' || r.status === 'UNTIMED') notRead += 1;
     // Its whole history is after the window: today's holder of the role did not hold it then.
     if (r.status === 'ENDED' && r.oldestSeen !== null && r.oldestSeen > to) say(`HISTORY-AFTER-WINDOW ${label} ${address} first-seen=${iso(r.oldestSeen)}: this address has no history in the window. If another address held this role then, name it with --also.`);
     for (const row of r.rows) {
@@ -162,13 +171,20 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
       }
       const raw = await rpc('getTransaction', [row.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: MAX_TX_VERSION }]);
       if (raw === null) {
+        notRead += 1;
         say(`MISSING ${row.signature} (the node holds no copy; not judged)`);
         continue;
       }
       try {
-        into.set(row.signature, readTransaction(row.signature, raw));
+        const t = readTransaction(row.signature, raw);
+        if (t.innerUnread) {
+          notRead += 1;
+          say(innerUnreadLine(row.signature));
+        }
+        into.set(row.signature, t);
       } catch (e) {
         if (!(e instanceof TxReadError) || e instanceof TxVersionReadError) throw e;
+        notRead += 1;
         say(`MISSING ${row.signature} (${e.message})`);
       }
     }
@@ -208,6 +224,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     const fresh = [...named].filter((c) => !tried.has(c));
     if (fresh.length === 0) break;
     if (round > MAX_DISCOVERY_ROUNDS) {
+      notRead += fresh.length;
       say(`DISCOVERY STOPPED at round ${MAX_DISCOVERY_ROUNDS}; ${fresh.length} candidate(s) not read: ${fresh.join(',')}`);
       break;
     }
@@ -269,6 +286,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
       for (const n of found) nonceAccounts.add(n);
       say(`NONCE-SCAN council-key=${k} nonce-accounts-NOW=${found.length}${found.length > 0 ? ` ${found.sort().join(',')}` : ''}`);
     } catch (e) {
+      notRead += 1;
       say(`NONCE-SCAN council-key=${k} NOT-READ (${e instanceof Error ? e.message : 'it threw'})`);
     }
   }
@@ -307,7 +325,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
   }
   const watched = { programs: [{ program: cfg.program, programData }], mints: cfg.mints, multisigs, councilKeys: [...council] };
   const withScan = [...ordered, ...scanTxs.values()].sort((a, b) => a.slot - b.slot);
-  const result = { off: 0, on: 0 };
+  const result = { off: 0, on: 0, notRead: 0 };
   for (const mode of ['off', 'on'] as const) {
     const options = mode === 'on' ? { ...RULES_AS_BUILT, ...(lookupTables.size > 0 ? { lookupTables } : {}) } : RULES_BASE;
     const out = evaluateSolana({ watched, seen: new Set(), firedNonces: new Set(), transactions: mode === 'on' ? withScan : ordered, options });
@@ -318,6 +336,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     for (const m of out.malformed) say(`MALFORMED ${mode} sig=${m.signature} program=${m.programId} ${m.detail}`);
     result[mode] = out.events.length;
   }
-  say(`REPLAY ${cfg.slug}: transactions=${ordered.length} failed=${failed.size} multisigs=${multisigs.length} council-keys=${council.size} alerts-off=${result.off} alerts-on=${result.on}${scanTxs.size > 0 ? ` nonce-scan-transactions=${scanTxs.size}` : ''}`);
+  say(`REPLAY ${cfg.slug}: transactions=${ordered.length} failed=${failed.size} multisigs=${multisigs.length} council-keys=${council.size} alerts-off=${result.off} alerts-on=${result.on}${scanTxs.size > 0 ? ` nonce-scan-transactions=${scanTxs.size}` : ''}${notRead > 0 ? ` not-read=${notRead}` : ''}`);
+  result.notRead = notRead;
   return result;
 }
