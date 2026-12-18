@@ -287,3 +287,10 @@ A twenty-ninth set was signed 2026-12-18 at 14:59:06 UTC: a transaction the node
 | Ids | What | Where |
 |---|---|---|
 | TO-3584 | The line for a newer transaction the node handed over instead of refusing it | `src/rpc.ts` |
+
+A thirtieth set was signed 2026-12-18 at 14:37:16 UTC, for version 0.1.7.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3582 | Version 0.1.7 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3583 | The v0.1.7 release notes | GitHub release `v0.1.7` |
