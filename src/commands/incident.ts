@@ -123,7 +123,10 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
     }
     const sigs = new Map<string, string>();
     for (const s of inc.signatures) sigs.set(s.sig, s.label);
+    const listed = new Set(inc.signatures.map((s) => s.sig));
     say(`READ ${inc.id} listed txs=${sigs.size} complete`);
+    // Each window's listing, kept to check it against the listed transactions read below (grant break g8, 2026-12-18).
+    const listings: { address: string; fromS: number; toS: number; sigs: Set<string> }[] = [];
     for (const win of inc.windows) {
       const toS = Date.parse(win.to) / 1000;
       if (win.before) {
@@ -138,6 +141,7 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
         say(`START ${inc.id} ${win.address} before=${win.before} time=${iso(bt)}`);
       }
       const r = await windowOf(rpc, win.address, Date.parse(win.from) / 1000, toS, 200, win.before, (page, n, oldest) => say(`PROGRESS ${inc.id} signatures ${win.address} page=${page} in-window=${n} oldest-seen=${iso(oldest)}`));
+      listings.push({ address: win.address, fromS: Date.parse(win.from) / 1000, toS, sigs: new Set(r.rows.map((x) => x.signature)) });
       const rows = [...r.rows].reverse();
       const capped = rows.length > io.maxTx;
       for (const row of rows.slice(0, io.maxTx)) if (!sigs.has(row.signature)) sigs.set(row.signature, win.address);
@@ -169,6 +173,16 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
       }
       if (tx.innerUnread) say(innerUnreadLine(sig));
       const t = tx.blockTime ?? null;
+      // A listed transaction that names a window's address inside that window must be in that window's listing; if it
+      // is not, the listing did not read whole, whatever its status word says.
+      if (listed.has(sig) && t !== null) {
+        const named = new Set([...(tx.signers ?? []), ...tx.instructions.flatMap((ix) => [ix.programId, ...ix.accounts]), ...(tx.balances?.keys ?? [])]);
+        for (const l of listings)
+          if (t >= l.fromS && t <= l.toS && named.has(l.address) && !l.sigs.has(sig)) {
+            unread += 1;
+            say(`LISTING ${inc.id} ${l.address} not read whole: it does not hold the listed transaction ${sig}, which names it inside the window`);
+          }
+      }
       if (label === inc.attack && t !== null) attackS = t;
       const j = judge(inc, programData, tx, io.knownStake);
       // An alert whose amount did not read is printed (never silent) but earns no alert time, and an instruction the rules

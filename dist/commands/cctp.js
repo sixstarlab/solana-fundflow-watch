@@ -173,6 +173,7 @@ async function replayCctp(a, io) {
     // H2, M1, 2026-12-18). `take` answers null for such a transaction, else the number of burns read in it and of burns that
     // did not read.
     let notRead = 0;
+    const restored = new Map();
     // A transaction that read but not whole (its inner instructions were not recorded, or a burn in it did not decode) is
     // counted as not read too, and `whole` is false so it is not kept as done in --state either: the next run with the same
     // state reads it again and ends not read again (grant break g1, g2, 2026-12-18). A burn line already printed for it is
@@ -214,8 +215,13 @@ async function replayCctp(a, io) {
                 continue;
             }
             const line = (0, cctp_1.burnLine)((0, rpc_1.iso)(got.blockTime), sig, b);
-            if (printed.some((p) => p.sig === sig && p.line === line))
+            // A burn line restored from --state for this signature is not printed again; two burns in one transaction that
+            // print the same line are still two burns (grant break g9, 2026-12-18).
+            const again = restored.get(`${sig} ${line}`) ?? 0;
+            if (again > 0) {
+                restored.set(`${sig} ${line}`, again - 1);
                 continue;
+            }
             say(line);
             printed.push({ ...b, sig, line });
         }
@@ -261,8 +267,11 @@ async function replayCctp(a, io) {
             read = saved.done.length;
             // Every transaction that did not read whole is left out of done and read again, so its malformed count comes back
             // with it; the saved count is not added again.
-            for (const p of saved.printed)
+            for (const p of saved.printed) {
                 printed.push(burnFromJson(p.sig, p.line, p.burn));
+                if (!done.has(p.sig))
+                    restored.set(`${p.sig} ${p.line}`, (restored.get(`${p.sig} ${p.line}`) ?? 0) + 1);
+            }
             say(`RESUME state read=${read} burns-at-or-above-${a.minUsdc}-USDC=${printed.length} before=${before}`);
             for (const p of printed)
                 say(p.line);

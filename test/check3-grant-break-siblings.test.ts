@@ -112,3 +112,52 @@ describe('F1: an incident window starts at its own end, and that start must read
     expect(r.ok).toBe(false);
   });
 });
+
+describe('g8 sibling: the listing check only bites on a listed transaction that names the window address inside the window', () => {
+  it('a listed transaction that does not name the address, or is outside the window, does not make the listing not read', async () => {
+    const { replayIncident } = await import('../src/commands/incident');
+    const wallet = key('g8-wallet');
+    const at = Date.parse('2026-07-06T08:00:00Z') / 1000;
+    const inc = { id: 'G8', slug: 'g8', name: 'g8', kind: 'rules' as const, attack: 'a', signatures: [{ label: 'a', sig: sig('a') }, { label: 'b', sig: sig('b') }], watch: { wallets: [wallet], programs: [], mints: [], multisigs: [], councilKeys: [] }, windows: [{ address: wallet, from: '2026-07-06T00:00:00Z', to: '2026-07-07T00:00:00Z', before: sig('start') }] };
+    const out: string[] = [];
+    const ok = await replayIncident(inc as never, {
+      rpc: rpcOf({
+        getSignaturesForAddress: () => [],
+        getTransaction: ([s]) => (s === sig('start') ? txJson({ blockTime: at + 999999, instructions: [] }) : s === sig('a') ? txJson({ blockTime: at, instructions: [{ program: key('p'), accounts: [key('other')], data: Buffer.from([1]) }] }) : txJson({ blockTime: at - 999999, signer: wallet, instructions: [{ program: key('p'), accounts: [wallet], data: Buffer.from([1]) }] })),
+      }),
+      say: (l) => out.push(l),
+      maxTx: 10,
+    });
+    expect(out.some((l) => l.startsWith('LISTING '))).toBe(false);
+    expect(ok).toBe(true);
+  });
+});
+
+describe('g9 sibling: a resumed run prints a restored burn once and still counts a repeat in a new transaction', () => {
+  it('state holds one burn of a transaction that was not read whole; the re-read prints nothing new for it', async () => {
+    const burnData = Buffer.concat([disc('global:deposit_for_burn'), u64(2_000_000_000_000n), u32(0), Buffer.alloc(12), Buffer.alloc(20, 0xcd), Buffer.alloc(32), u64(0), u32(2000)]);
+    const v2Accounts = Array.from({ length: 18 }, (_, i) => (i === 10 ? USDC_MINT : key(`acct${i}`)));
+    const T = Date.parse('2026-04-01T16:30:00Z') / 1000;
+    const one = { program: TMM_V2, accounts: v2Accounts, data: burnData };
+    const raw = txJson({ blockTime: T, instructions: [one, one] });
+    (raw.meta as any).innerInstructions = null;
+    const h = {
+      getFirstAvailableBlock: () => 0,
+      getSlot: () => 100,
+      getBlockTime: ([slot]: any[]) => Date.parse('2026-04-01T15:00:00Z') / 1000 + slot * 100,
+      getBlock: () => ({ signatures: [sig('block-first')], blockTime: 1 }),
+      getSignaturesForAddress: ([addr]: any[]) => (addr === TMM_V2 ? [{ signature: sig('two'), slot: 50, blockTime: T, err: null }, { signature: sig('old'), slot: 1, blockTime: T - 99999, err: null }] : [{ signature: sig('old1'), slot: 1, blockTime: T - 99999, err: null }]),
+      getTransaction: () => raw,
+    };
+    const a = { mode: 'window' as const, from: '2026-04-01T16:00:00Z', to: '2026-04-01T17:00:00Z', minUsdc: 1000000, maxTx: 12000, limit: 100, iris: 0, sigs: [] };
+    let saved: string | null = null;
+    const state = { load: () => saved, save: (x: string) => void (saved = x) };
+    const r1 = await replayCctp(a, { rpc: rpcOf(h), fetch: null as unknown as FetchLike, say: () => {}, state });
+    expect(r1).toHaveLength(2);
+    const second: string[] = [];
+    const r2 = await replayCctp(a, { rpc: rpcOf(h), fetch: null as unknown as FetchLike, say: (l) => second.push(l), state });
+    expect(r2).toHaveLength(2);
+    expect(second.filter((l) => l.startsWith('BURN '))).toHaveLength(2);
+    expect(r2.notRead).toBe(1);
+  });
+});
