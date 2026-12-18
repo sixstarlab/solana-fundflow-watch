@@ -254,3 +254,12 @@ A twenty-sixth set was signed 2026-12-18 at 03:34:47 UTC, for version 0.1.6.
 |---|---|---|
 | TO-3531 | Version 0.1.6 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3532 | The v0.1.6 release notes | GitHub release `v0.1.6` |
+
+A twenty-seventh set was signed 2026-12-18 at 05:49:36 UTC: two limits the replays do not read yet (Squads v4 batches and buffers, and programs taken from lookup tables).
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3527 | The "Squads v4 batches and buffers" limit | `README.md` |
+| TO-3530 | The "Programs from lookup tables" limit | `README.md` |
+
+Signed with the same set, with no words of its own: the tool does not read batches or buffers yet; that read may come in a later version.

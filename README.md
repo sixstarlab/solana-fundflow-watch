@@ -131,6 +131,8 @@ Read these before you rely on a result.
 * **Incident replays.** Every rule in this repository was written after these incidents. A replay shows what the rules would see today. It does not show what anyone could have known at the time.
 * **check program.** It reads at most 38 accounts, signature pages and transactions per address, paging back to an authority's first use. A path deeper than that is marked `unproven=yes`, and a `SEARCH` line says how far it looked. A DAO counts only on the governance programs listed in `src/commands/program.ts`. A grade describes who can take control. It is not a security audit.
 * **check multisig.** It reads the settings as they are now, not their history.
+* **Squads v4 batches and buffers.** A batch keeps each of its transactions in its own account, added with `batch_add_transaction`, and a large proposal can be written into a transaction buffer first and made with `vault_transaction_create_from_buffer`. The replays do not read either yet, so an upgrade or authority change inside a batch or a buffer is not reported. Plain vault and config proposals are read.
+* **Programs from lookup tables.** When a proposal takes its program from a lookup table entry the tool cannot read (the table is gone, or the entry is added later), that instruction is not reported.
 
 ## Where it comes from
 
