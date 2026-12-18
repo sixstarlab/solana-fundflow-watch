@@ -24,7 +24,7 @@ const incident_1 = require("./commands/incident");
 const realms_1 = require("./commands/realms");
 const pack_1 = require("./pack");
 const rpc_1 = require("./rpc");
-exports.VERSION = '0.1.5';
+exports.VERSION = '0.1.6';
 exports.HELP = `solana-fundflow-watch ${exports.VERSION}
 Read-only tools for following funds and control changes on Solana.
 It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
@@ -39,7 +39,7 @@ Usage:
   solana-fundflow-watch pack verify <folder> [--public-key <file>] [--quiet]
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
-  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak] [--wait-floor <seconds>]
+  solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak [--wait-floor <seconds>]]
 
 Commands:
   replay cctp        Every CCTP burn on Solana in a time window, with the destination chain and recipient read
@@ -362,7 +362,7 @@ async function run(argv, io) {
                 throw new UsageError('check program takes 1 to 20 addresses');
             requireKeys('check program', rest);
             // The grant thread's p3 (2026-12-17): without --fail-on-weak the floor changes no line and no exit code, so it is
-            // refused rather than silently ignored. UNSIGNED draft OT9 (sheet owed before this branch is pushed).
+            // refused rather than silently ignored. Signed as TO-3520.
             if (opts.has('wait-floor') && opts.get('fail-on-weak') !== true)
                 throw new UsageError('--wait-floor on check program needs --fail-on-weak');
             return await (0, program_1.checkPrograms)(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });

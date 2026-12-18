@@ -13,7 +13,7 @@ import { realmsProposal } from './commands/realms';
 import { PackError, type Snapshot, loadPublicKey, loadSigningKey, recordingFetch, verifyPack, writePack } from './pack';
 import { type FetchLike, readOnlyRpc, rpcUrl, scrub, utcSeconds } from './rpc';
 
-export const VERSION = '0.1.5';
+export const VERSION = '0.1.6';
 
 export const HELP = `solana-fundflow-watch ${VERSION}
 Read-only tools for following funds and control changes on Solana.
@@ -329,7 +329,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       if (rest.length === 0 || rest.length > 20) throw new UsageError('check program takes 1 to 20 addresses');
       requireKeys('check program', rest);
       // The grant thread's p3 (2026-12-17): without --fail-on-weak the floor changes no line and no exit code, so it is
-      // refused rather than silently ignored. UNSIGNED draft OT9 (sheet owed before this branch is pushed).
+      // refused rather than silently ignored. Signed as TO-3520.
       if (opts.has('wait-floor') && opts.get('fail-on-weak') !== true) throw new UsageError('--wait-floor on check program needs --fail-on-weak');
       return await checkPrograms(rest, { rpc, say, ...(opts.get('fail-on-weak') === true ? { failOnWeak: true } : {}), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
     }
