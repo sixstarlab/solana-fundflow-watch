@@ -130,7 +130,7 @@ function isWeakControl(g, waitFloor = 0) {
     if (g.unproven || WEAK_GRADES.has(g.grade))
         return true;
     // A DAO with no wait after the vote, or a wait that did not read: its voters are not read either, so nothing this tool
-    // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; DRAFT, words sheet BH-21).
+    // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; signed TO-3609).
     if (g.grade === 'dao_pda' && (g.windowSeconds === null || g.windowSeconds <= 0))
         return true;
     if (waitFloor <= 0)

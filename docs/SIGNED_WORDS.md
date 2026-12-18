@@ -294,3 +294,47 @@ A thirtieth set was signed 2026-12-18 at 14:37:16 UTC, for version 0.1.7.
 |---|---|---|
 | TO-3582 | Version 0.1.7 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3583 | The v0.1.7 release notes | GitHub release `v0.1.7` |
+
+A thirty-first set was signed 2026-12-18 at 18:09:34 UTC: a bug hunt before release, so that every part a run did not read is said, and the run ends with exit code 2.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3585 | The `INCIDENT ... not read` line with the count of other reads that failed | `src/commands/incident.ts` |
+| TO-3586 | ` not-read=` at the end of the `FIRST` line | `src/commands/incident.ts` |
+| TO-3587 | The `PROGRAMDATA ... not read` line | `src/commands/incident.ts` |
+| TO-3588 | ` not-read=` and `window NOT complete` on the `READ` and `MEASURE` lines | `src/commands/cctp.ts` |
+| TO-3589 | The error for a signature list that did not come back | `src/commands/cctp.ts` |
+| TO-3590 | The `REPLACE` line for a V1 `replace_deposit_for_burn` | `src/cctp.ts` |
+| TO-3591 | ` mint=` on a `BURN` line for a token other than USDC | `src/cctp.ts` |
+| TO-3592 | The lines for a V1 burn or replace that is too short | `src/cctp.ts` |
+| TO-3593 | The error for a programdata account that did not read | `src/commands/drift.ts` |
+| TO-3594 | ` not-read=` at the end of the `REPLAY` line | `src/commands/drift.ts` |
+| TO-3595 | The `RUN replay window not read` line | `src/cli.ts` |
+| TO-3596 | The Realms transaction count line and ` missing=` on the `REALMS` line | `src/commands/realms.ts` |
+| TO-3597 | The second sentence of the DAO reason (replaced by TO-3606) | `src/commands/program.ts` |
+| TO-3598 | The `NOT-A-FILE` and `EXTRA` folder lines | `src/pack.ts` |
+| TO-3599 | The `PACK-JSON transfers` line | `src/pack.ts` |
+| TO-3600 | The `UNSIGNED pack.json` line | `src/pack.ts` |
+| TO-3601 | The `VERIFY ok` line when the key came from the pack | `src/pack.ts` |
+| TO-3602 | A wallet outflow line with `amount=not-read` | `src/wallet.ts` |
+| TO-3603 | The `INNER-NOT-READ` line and the window status word `UNTIMED` | `src/tx.ts`, `src/rpc.ts` |
+| TO-3604 | The bug hunt sentences in the README and the help (its replay incident and check program sentences are replaced by TO-3607) | `README.md`, `src/cli.ts` |
+| TO-3605 | The bug hunt part of the v0.1.7 release notes (replaced by TO-3608) | GitHub release `v0.1.7` |
+
+A thirty-second set was signed 2026-12-18 at 21:18:52 UTC: fixes from two attack passes on the bug hunt, the results run again on this version, and the track record. TO-3606, TO-3607 and TO-3608 replace TO-3597, the two named sentences of TO-3604, and TO-3605; those ids stay listed above and are never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3606 | The second sentence of the DAO reason, only for a DAO with a wait, replacing TO-3597 | `src/commands/program.ts` |
+| TO-3607 | The replay incident and check program sentences, replacing those two of TO-3604 | `README.md`, `src/cli.ts` |
+| TO-3608 | The bug hunt part of the v0.1.7 release notes, replacing TO-3605 | GitHub release `v0.1.7` |
+| TO-3609 | A DAO with no wait, or a wait that did not read, is weak at any floor, and its two reasons | `src/commands/program.ts`, `src/keySafety.ts` |
+| TO-3610 | The `START` lines for an incident window | `src/commands/incident.ts` |
+| TO-3611 | ` (not counted: its amount did not read)` on an `ALERT` line | `src/commands/incident.ts` |
+| TO-3612 | The errors for a node answer that is not in the expected shape | `src/rpc.ts`, `src/commands/program.ts`, `src/commands/drift.ts` |
+| TO-3613 | The replay incident and check program help sentences | `src/cli.ts` |
+| TO-3614 | The `LISTING ... not read whole` line | `src/commands/incident.ts` |
+| TO-3615 | The recorded results page re-run on this version, replacing TO-3286 | `docs/results/README.md` |
+| TO-3616 | The wallet outflow sentence in the replay incident row | `README.md` |
+| TO-3617 | The track record | `docs/TRACK_RECORD.md` |
+| TO-3618 | The track record section | `README.md` |
