@@ -87,6 +87,7 @@ describe('pass 3 on f3f27722: one proposal, two paths', () => {
     const { res, out, tableReads } = await run({ n: 0, tableGone: true, paths: 'both' });
     expect(out.filter((l) => /^LOOKUP-TABLE .* NOT-READ/.test(l.trim())).length).toBe(1);
     expect(res.notRead).toBe(1);
+    expect(tableReads).toBe(1);
   });
   it('i2 both paths, index past the end -> one W87 line, counted once', async () => {
     const { res, out } = await run({ n: 3, tableGone: false, paths: 'both' });
