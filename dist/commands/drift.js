@@ -283,6 +283,33 @@ async function replayDrift(cfg, io) {
             notRead += 1;
         say(addresses ? `LOOKUP-TABLE ${table} addresses=${addresses.length}` : `LOOKUP-TABLE ${table} NOT-READ (gone, or not a lookup table; its accounts stay labelled)`);
     }
+    // A proposal on a watched multisig that still names a lookup entry after its table read did not read whole: the table
+    // does not hold that index yet, so the account, perhaps the program, stays unnamed (grant break g2, 2026-12-19). A
+    // table that did not read is counted above. A proposal that does not decode is counted with the MALFORMED lines below.
+    for (const t of ordered) {
+        if (!t.success)
+            continue;
+        for (const ix of t.instructions) {
+            if (ix.programId !== decode_1.PROGRAMS.squadsV4)
+                continue;
+            let d;
+            try {
+                d = (0, decode_1.decodeInstruction)(ix, { squadsProposals: true, lookupTables });
+            }
+            catch {
+                continue;
+            }
+            if (d.kind !== 'SquadsVaultProposal' || d.lookupAccounts === 0 || !multisigs.includes(d.multisig))
+                continue;
+            const labels = [...new Set(d.instructions.flatMap((i) => [i.programId, ...i.accounts]).filter((k) => typeof k === 'string' && k.startsWith('lookup:')))];
+            const past = labels.map((l) => l.split(':')).filter(([, table]) => table !== undefined && lookupTables.has(table));
+            if (past.length === 0)
+                continue;
+            notRead += 1;
+            for (const [, table, kind, n] of past)
+                say(`LOOKUP-TABLE ${table} entry ${kind} ${n} NOT-READ sig=${t.signature} (the table holds ${lookupTables.get(table).length} addresses, not that one yet; the account stays labelled)`);
+        }
+    }
     // The nonce scan: which nonce accounts each council key holds NOW (System accounts of 80 bytes with the key at byte 8),
     // plus the nonce accounts the window's nonce-first transactions used, and each one's window. Joins the `on` run only.
     const scanTxs = new Map();
@@ -360,6 +387,10 @@ async function replayDrift(cfg, io) {
             say(`FIRST ${mode} ${kind} ${(0, rpc_1.iso)(t)}`);
         for (const m of out.malformed)
             say(`MALFORMED ${mode} sig=${m.signature} program=${m.programId} ${m.detail}`);
+        // An instruction the as-built rules could not decode is not judged, so the window did not read whole (grant break g7,
+        // 2026-12-19; replay incident counts these the same way). The off run is the older rules, kept for comparison only.
+        if (mode === 'on')
+            notRead += new Set(out.malformed.map((m) => m.signature)).size;
         result[mode] = out.events.length;
     }
     say(`REPLAY ${cfg.slug}: transactions=${ordered.length} failed=${failed.size} multisigs=${multisigs.length} council-keys=${council.size} alerts-off=${result.off} alerts-on=${result.on}${scanTxs.size > 0 ? ` nonce-scan-transactions=${scanTxs.size}` : ''}${notRead > 0 ? ` not-read=${notRead}` : ''}`);

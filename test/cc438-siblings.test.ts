@@ -54,7 +54,7 @@ describe('s1: every getTransaction answer is version-checked first', () => {
   });
 });
 
-describe('s2: every not read line in src/commands/ counts toward exit code 2', () => {
+describe('s2: every not read and MALFORMED line in src/commands/ counts toward exit code 2 (MALFORMED: grant break g7)', () => {
   // Lines that say "not read" but are counted elsewhere, or are a summary, each with where it is counted.
   const COUNTED_ELSEWHERE: Record<string, string> = {
     'IRIS sig=': 'cctp.ts: iris() returns no answer, and the caller adds 1 to irisUnread, which joins notRead',
@@ -68,8 +68,8 @@ describe('s2: every not read line in src/commands/ counts toward exit code 2', (
     for (const f of files(path.join(src, 'commands'))) {
       const lines = readFileSync(f, 'utf8').split('\n');
       lines.forEach((l, i) => {
-        if (!/(say|push)\(.*(NOT-READ|not read)/.test(l)) return;
-        const near = lines.slice(Math.max(0, i - 4), i + 3).join('\n');
+        if (!/(say|push)\(.*(NOT-READ|not read|MALFORMED)/.test(l)) return;
+        const near = lines.slice(Math.max(0, i - 4), i + 5).join('\n');
         const counted = /(notRead|unread|txUnread|irisUnread|missing)\s*\+=|return 2/.test(near);
         const listed = Object.keys(COUNTED_ELSEWHERE).find((k) => l.includes(k));
         const byDesign = /MOVE tx=.* not read/.test(l);
