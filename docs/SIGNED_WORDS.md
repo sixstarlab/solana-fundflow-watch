@@ -348,3 +348,10 @@ A thirty-third set was signed 2026-12-19 at 13:44:51 UTC, for version 0.1.8: a l
 | TO-3621 | The `LOOKUP-TABLE ... entry ... NOT-READ` line for a lookup table entry the table does not hold yet | `src/commands/drift.ts` |
 
 Signed with the same set, with no words of its own: the transaction an incident window starts from is version-checked like every other one; a node that does not answer gets no usage line; the tests that run the Action script find Git for Windows' bash.
+
+A thirty-fourth set was signed 2026-12-19 at 14:43:46 UTC, after release 75 of the hosted watch: two sentences of the track record are brought up to date.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3623 | The Step Finance sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
+| TO-3624 | The Squads limits sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
