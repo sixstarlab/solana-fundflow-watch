@@ -338,3 +338,13 @@ A thirty-second set was signed 2026-12-18 at 21:18:52 UTC: fixes from two attack
 | TO-3616 | The wallet outflow sentence in the replay incident row | `README.md` |
 | TO-3617 | The track record | `docs/TRACK_RECORD.md` |
 | TO-3618 | The track record section | `README.md` |
+
+A thirty-third set was signed 2026-12-19 at 13:44:51 UTC, for version 0.1.8: a lookup table or entry that did not read, and an instruction the rules could not decode, count as not read in `replay window`.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3619 | Version 0.1.8 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3620 | The v0.1.8 release notes | GitHub release `v0.1.8` |
+| TO-3621 | The `LOOKUP-TABLE ... entry ... NOT-READ` line for a lookup table entry the table does not hold yet | `src/commands/drift.ts` |
+
+Signed with the same set, with no words of its own: the transaction an incident window starts from is version-checked like every other one; a node that does not answer gets no usage line; the tests that run the Action script find Git for Windows' bash.
