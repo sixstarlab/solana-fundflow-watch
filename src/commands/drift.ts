@@ -267,35 +267,44 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
   }
   // Lookup tables the window's Squads vault messages name, read NOW (a table only grows, so an old index still names the same key).
   const lookupTables = new Map<string, readonly string[]>();
-  for (const table of new Set(ordered.flatMap((t) => t.instructions.flatMap((ix) => squadsLookupTables(ix))))) {
-    const acct = await accountBytes(rpc, table);
-    const addresses = acct ? lookupTableAddresses(acct.owner, Uint8Array.from(acct.bytes)) : null;
-    if (addresses) lookupTables.set(table, addresses);
-    // A table that did not read leaves accounts, and so a program, unnamed: the window is not read whole (AG CC438 F3).
-    else notRead += 1;
-    say(addresses ? `LOOKUP-TABLE ${table} addresses=${addresses.length}` : `LOOKUP-TABLE ${table} NOT-READ (gone, or not a lookup table; its accounts stay labelled)`);
-  }
+  const tablesTried = new Set<string>();
+  const readTables = async (list: readonly SolTransaction[]): Promise<void> => {
+    for (const table of new Set(list.flatMap((t) => t.instructions.flatMap((ix) => squadsLookupTables(ix))))) {
+      if (tablesTried.has(table)) continue;
+      tablesTried.add(table);
+      const acct = await accountBytes(rpc, table);
+      const addresses = acct ? lookupTableAddresses(acct.owner, Uint8Array.from(acct.bytes)) : null;
+      if (addresses) lookupTables.set(table, addresses);
+      // A table that did not read leaves accounts, and so a program, unnamed: the window is not read whole (AG CC438 F3).
+      else notRead += 1;
+      say(addresses ? `LOOKUP-TABLE ${table} addresses=${addresses.length}` : `LOOKUP-TABLE ${table} NOT-READ (gone, or not a lookup table; its accounts stay labelled)`);
+    }
+  };
   // A proposal on a watched multisig that still names a lookup entry after its table read did not read whole: the table
   // does not hold that index yet, so the account, perhaps the program, stays unnamed (grant break g2, 2026-12-19). A
   // table that did not read is counted above. A proposal that does not decode is counted with the MALFORMED lines below.
-  for (const t of ordered) {
-    if (!t.success) continue;
-    for (const ix of t.instructions) {
-      if (ix.programId !== PROGRAMS.squadsV4) continue;
-      let d;
-      try {
-        d = decodeInstruction(ix, { squadsProposals: true, lookupTables });
-      } catch {
-        continue;
+  const checkEntries = (list: readonly SolTransaction[]): void => {
+    for (const t of list) {
+      if (!t.success) continue;
+      for (const ix of t.instructions) {
+        if (ix.programId !== PROGRAMS.squadsV4) continue;
+        let d;
+        try {
+          d = decodeInstruction(ix, { squadsProposals: true, lookupTables });
+        } catch {
+          continue;
+        }
+        if (d.kind !== 'SquadsVaultProposal' || d.lookupAccounts === 0 || !multisigs.includes(d.multisig)) continue;
+        const labels = [...new Set(d.instructions.flatMap((i) => [i.programId, ...i.accounts]).filter((k): k is string => typeof k === 'string' && k.startsWith('lookup:')))];
+        const past = labels.map((l) => l.split(':')).filter(([, table]) => table !== undefined && lookupTables.has(table));
+        if (past.length === 0) continue;
+        notRead += 1;
+        for (const [, table, kind, n] of past) say(`LOOKUP-TABLE ${table} entry ${kind} ${n} NOT-READ sig=${t.signature} (the table holds ${lookupTables.get(table!)!.length} addresses, not that one yet; the account stays labelled)`);
       }
-      if (d.kind !== 'SquadsVaultProposal' || d.lookupAccounts === 0 || !multisigs.includes(d.multisig)) continue;
-      const labels = [...new Set(d.instructions.flatMap((i) => [i.programId, ...i.accounts]).filter((k): k is string => typeof k === 'string' && k.startsWith('lookup:')))];
-      const past = labels.map((l) => l.split(':')).filter(([, table]) => table !== undefined && lookupTables.has(table));
-      if (past.length === 0) continue;
-      notRead += 1;
-      for (const [, table, kind, n] of past) say(`LOOKUP-TABLE ${table} entry ${kind} ${n} NOT-READ sig=${t.signature} (the table holds ${lookupTables.get(table!)!.length} addresses, not that one yet; the account stays labelled)`);
     }
-  }
+  };
+  await readTables(ordered);
+  checkEntries(ordered);
   // The nonce scan: which nonce accounts each council key holds NOW (System accounts of 80 bytes with the key at byte 8),
   // plus the nonce accounts the window's nonce-first transactions used, and each one's window. Joins the `on` run only.
   const scanTxs = new Map<string, SolTransaction>();
@@ -315,6 +324,11 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     }
   }
   for (const n of [...nonceAccounts].sort()) await fetchAll(await listed(n, 'nonce-account'), scanTxs);
+  // The nonce scan's transactions join the on run, so their tables are read and their entries checked the same way
+  // (grant break h3, h4, 2026-12-19). A transaction already in the window's own listing was checked above.
+  const scanOnly = [...scanTxs.values()].filter((t) => !txs.has(t.signature)).sort((a, b) => a.slot - b.slot);
+  await readTables(scanOnly);
+  checkEntries(scanOnly);
   for (const t of [...txs.values(), ...scanTxs.values()].sort((a, b) => a.slot - b.slot)) {
     if (!t.success) continue;
     for (const ix of t.instructions) {
