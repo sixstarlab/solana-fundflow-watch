@@ -373,7 +373,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
   } catch (e) {
     if (e instanceof UsageError || e instanceof PackError || (e instanceof Error && e.name === 'RpcError')) {
       say(`error: ${e.message}`);
-      say('Run with --help for usage.');
+      // A node that did not answer is not a usage mistake, so it gets no usage line (AG CC438 W2, 2026-12-19).
+      if (!(e instanceof Error && e.name === 'RpcError')) say('Run with --help for usage.');
       return 2;
     }
     say(`stopped: ${e instanceof Error ? e.message : String(e)}`);

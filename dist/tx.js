@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.innerUnreadLine = exports.TxVersionReadError = exports.TxReadError = void 0;
+exports.refuseNewerTxVersion = refuseNewerTxVersion;
 exports.readTransaction = readTransaction;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
@@ -36,16 +37,26 @@ const isLamports = (v) => Number.isSafeInteger(v) && v >= 0;
  */
 const innerUnreadLine = (sig) => `INNER-NOT-READ sig=${sig} the node did not record this transaction's inner instructions, so what other programs did in it is not judged`;
 exports.innerUnreadLine = innerUnreadLine;
+/**
+ * Throws TxVersionReadError when a `getTransaction` answer carries a version newer than this tool reads, at the top
+ * level (where Solana puts it) or inside `transaction` (AG CC438 F2, 2026-12-19). Every `getTransaction` answer goes
+ * through this before any part of it is used, its block time included (AG CC438 F1: the incident window start).
+ */
+function refuseNewerTxVersion(r) {
+    if (!isRecord(r))
+        return;
+    for (const raw of [r.version, isRecord(r.transaction) ? r.transaction.version : undefined]) {
+        const v = (0, rpc_1.unreadableTxVersion)(raw);
+        if (v !== null)
+            throw new TxVersionReadError(v);
+    }
+}
 /** A `getTransaction` answer in the "json" encoding: keys resolved (lookup tables included), inner instructions flattened. */
 function readTransaction(signature, r) {
     const bad = (what) => {
         throw new TxReadError(what);
     };
-    if (isRecord(r)) {
-        const v = (0, rpc_1.unreadableTxVersion)(r.version);
-        if (v !== null)
-            throw new TxVersionReadError(v);
-    }
+    refuseNewerTxVersion(r);
     if (!isRecord(r) || !isRecord(r.transaction) || !isRecord(r.transaction.message) || !isRecord(r.meta) || !Number.isSafeInteger(r.slot))
         return bad('shape');
     const message = r.transaction.message;

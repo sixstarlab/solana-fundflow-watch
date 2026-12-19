@@ -271,6 +271,8 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
     const acct = await accountBytes(rpc, table);
     const addresses = acct ? lookupTableAddresses(acct.owner, Uint8Array.from(acct.bytes)) : null;
     if (addresses) lookupTables.set(table, addresses);
+    // A table that did not read leaves accounts, and so a program, unnamed: the window is not read whole (AG CC438 F3).
+    else notRead += 1;
     say(addresses ? `LOOKUP-TABLE ${table} addresses=${addresses.length}` : `LOOKUP-TABLE ${table} NOT-READ (gone, or not a lookup table; its accounts stay labelled)`);
   }
   // The nonce scan: which nonce accounts each council key holds NOW (System accounts of 80 bytes with the key at byte 8),

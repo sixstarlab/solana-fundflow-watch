@@ -5,7 +5,7 @@ import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf }
 import { RULES_AS_BUILT, type SolWatched, evaluateSolana } from '../rules';
 import { decodeProposal } from '../realms/layout';
 import { base58Encode } from '../base58';
-import { type SolTransaction, TxReadError, TxVersionReadError, innerUnreadLine, readTransaction } from '../tx';
+import { type SolTransaction, TxReadError, TxVersionReadError, innerUnreadLine, readTransaction, refuseNewerTxVersion } from '../tx';
 import { cctpBurnsBy, walletEvents } from '../wallet';
 
 /**
@@ -132,6 +132,8 @@ export async function replayIncident(inc: IncidentCase, io: IncidentIo): Promise
       if (win.before) {
         // The start point must read, and be after the window's end, or the listing could start inside the window.
         const b = await rpc('getTransaction', [win.before, { encoding: 'json', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' }]);
+        // A start handed over at a newer version is never trusted, not even its block time (AG CC438 F1, 2026-12-19).
+        refuseNewerTxVersion(b);
         const bt = b && typeof b === 'object' && typeof (b as { blockTime?: unknown }).blockTime === 'number' ? ((b as { blockTime: number }).blockTime as number) : null;
         if (bt === null || bt <= toS) {
           unread += 1;

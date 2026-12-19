@@ -74,15 +74,25 @@ const isLamports = (v: unknown): v is number => Number.isSafeInteger(v) && (v as
  */
 export const innerUnreadLine = (sig: string): string => `INNER-NOT-READ sig=${sig} the node did not record this transaction's inner instructions, so what other programs did in it is not judged`;
 
+/**
+ * Throws TxVersionReadError when a `getTransaction` answer carries a version newer than this tool reads, at the top
+ * level (where Solana puts it) or inside `transaction` (AG CC438 F2, 2026-12-19). Every `getTransaction` answer goes
+ * through this before any part of it is used, its block time included (AG CC438 F1: the incident window start).
+ */
+export function refuseNewerTxVersion(r: unknown): void {
+  if (!isRecord(r)) return;
+  for (const raw of [r.version, isRecord(r.transaction) ? r.transaction.version : undefined]) {
+    const v = unreadableTxVersion(raw);
+    if (v !== null) throw new TxVersionReadError(v);
+  }
+}
+
 /** A `getTransaction` answer in the "json" encoding: keys resolved (lookup tables included), inner instructions flattened. */
 export function readTransaction(signature: string, r: unknown): SolTransaction {
   const bad = (what: string): never => {
     throw new TxReadError(what);
   };
-  if (isRecord(r)) {
-    const v = unreadableTxVersion(r.version);
-    if (v !== null) throw new TxVersionReadError(v);
-  }
+  refuseNewerTxVersion(r);
   if (!isRecord(r) || !isRecord(r.transaction) || !isRecord(r.transaction.message) || !isRecord(r.meta) || !Number.isSafeInteger(r.slot)) return bad('shape');
   const message = r.transaction.message;
   if (!Array.isArray(message.accountKeys) || !message.accountKeys.every((k) => typeof k === 'string')) return bad('account keys');

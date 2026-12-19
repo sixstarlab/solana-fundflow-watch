@@ -86,6 +86,8 @@ async function replayIncident(inc, io) {
             if (win.before) {
                 // The start point must read, and be after the window's end, or the listing could start inside the window.
                 const b = await rpc('getTransaction', [win.before, { encoding: 'json', maxSupportedTransactionVersion: rpc_1.MAX_TX_VERSION, commitment: 'confirmed' }]);
+                // A start handed over at a newer version is never trusted, not even its block time (AG CC438 F1, 2026-12-19).
+                (0, tx_1.refuseNewerTxVersion)(b);
                 const bt = b && typeof b === 'object' && typeof b.blockTime === 'number' ? b.blockTime : null;
                 if (bt === null || bt <= toS) {
                     unread += 1;

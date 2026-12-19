@@ -103,7 +103,7 @@ describe('Target 1: transaction version refusal', () => {
     expect(out.some((l) => l.includes('holds no CCTP burn'))).toBe(false);
   });
 
-  it.fails('F1 (B3): replay incident must not accept a win.before start transaction handed over at version 2', async () => {
+  it('F1 (B3): replay incident must not accept a win.before start transaction handed over at version 2', async () => {
     const wallet = key('cc438-inc-wallet');
     const at = Date.parse('2026-07-06T08:00:00Z') / 1000;
     const attackSig = sig('cc438-inc-attack');
@@ -131,7 +131,7 @@ describe('Target 1: transaction version refusal', () => {
     expect(out.join('\n')).toMatch(/version 2/);
   });
 
-  it.fails('F2 (B4): readTransaction refuses when version 2 is nested inside transaction.version', () => {
+  it('F2 (B4): readTransaction refuses when version 2 is nested inside transaction.version', () => {
     const s = sig('cc438-nested-v2');
     const base = txJson({ instructions: [{ program: key('p'), accounts: [key('a')], data: Buffer.from([1]) }] });
     const nested = {
@@ -195,7 +195,7 @@ describe('Target 2: check node', () => {
 });
 
 describe('Target 3: nothing not read whole ends clean', () => {
-  it.fails('F3 (B9): replay window counts a NOT-READ Squads lookup table in notRead', async () => {
+  it('F3 (B9): replay window counts a NOT-READ Squads lookup table in notRead', async () => {
     const PROGRAM = key('cc438-drift-prog');
     const PD = key('cc438-drift-pd');
     const MS = key('cc438-drift-ms');

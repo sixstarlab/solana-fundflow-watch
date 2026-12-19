@@ -10,6 +10,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BASH, NEEDS_BASH } from './bash';
 import { run } from '../src/cli';
 import { checkMultisigs } from '../src/commands/check';
 import { isWeakControl } from '../src/keySafety';
@@ -94,15 +95,15 @@ describe('the Action passes wait-floor to both checks', () => {
   const stub = path.join(stubDir, 'cli.js');
   writeFileSync(stub, "process.stdout.write(process.argv.slice(2).join(' ') + '\\n');\n");
   const act = (waitFloor: string | undefined) =>
-    spawnSync('bash', [script], { env: { PATH: process.env.PATH ?? '', RPC_URL: 'https://node.invalid', MULTISIGS: MS, PROGRAMS: MS, CLI: stub, ...(waitFloor === undefined ? {} : { WAIT_FLOOR: waitFloor }) }, encoding: 'utf8' });
-  it('defaults to 0, and passes the given value', () => {
+    spawnSync(BASH ?? 'bash', [script], { env: { PATH: process.env.PATH ?? '', RPC_URL: 'https://node.invalid', MULTISIGS: MS, PROGRAMS: MS, CLI: stub, ...(waitFloor === undefined ? {} : { WAIT_FLOOR: waitFloor }) }, encoding: 'utf8' });
+  it.skipIf(BASH === null)('defaults to 0, and passes the given value' + NEEDS_BASH, () => {
     expect(act(undefined).stdout).toContain(`check multisig ${MS} --rpc - --wait-floor 0`);
     const r = act('3600');
     expect(r.stdout).toContain(`check multisig ${MS} --rpc - --wait-floor 3600`);
     expect(r.stdout).toContain(`check program ${MS} --rpc - --fail-on-weak --wait-floor 3600`);
     expect(r.status).toBe(0);
   });
-  it('refuses a value that is not a whole number, exit 2', () => {
+  it.skipIf(BASH === null)('refuses a value that is not a whole number, exit 2' + NEEDS_BASH, () => {
     const r = act('1h');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('wait-floor must be a whole number of seconds');

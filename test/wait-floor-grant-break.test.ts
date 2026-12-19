@@ -11,6 +11,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BASH, NEEDS_BASH } from './bash';
 import { run } from '../src/cli';
 import { type ControlPath, gradeOf, isWeakControl } from '../src/keySafety';
 import { key } from './helpers';
@@ -90,10 +91,10 @@ describe('the option itself', () => {
     expect(r.text).toMatch(/--wait-floor.*--fail-on-weak/);
   });
 
-  it('p4 held: the Action refuses a value with a second line or over 30 days through the real command line (exit 2, fails the job)', () => {
+  it.skipIf(BASH === null)('p4 held: the Action refuses a value with a second line or over 30 days through the real command line (exit 2, fails the job)' + NEEDS_BASH, () => {
     const script = path.join(__dirname, '..', 'scripts', 'action-check.sh');
     const cliJs = path.join(__dirname, '..', 'dist', 'cli.js');
-    const act = (waitFloor: string) => spawnSync('bash', [script], { env: { PATH: process.env.PATH ?? '', RPC_URL: 'https://node.invalid', MULTISIGS: MS, PROGRAMS: '', CLI: cliJs, WAIT_FLOOR: waitFloor }, encoding: 'utf8' });
+    const act = (waitFloor: string) => spawnSync(BASH ?? 'bash', [script], { env: { PATH: process.env.PATH ?? '', RPC_URL: 'https://node.invalid', MULTISIGS: MS, PROGRAMS: '', CLI: cliJs, WAIT_FLOOR: waitFloor }, encoding: 'utf8' });
     for (const v of ['3600\nabc', '9999999', '3600 ']) {
       const r = act(v);
       expect(r.status, JSON.stringify(v)).not.toBe(0);
