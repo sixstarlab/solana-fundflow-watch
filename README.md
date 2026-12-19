@@ -108,7 +108,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: sixstarlab/solana-fundflow-watch@v0.1.7
+      - uses: sixstarlab/solana-fundflow-watch@v0.1.8
         with:
           rpc-url: ${{ secrets.SOLANA_RPC_URL }}
           multisigs: <your Squads v4 or v3 multisig address>
