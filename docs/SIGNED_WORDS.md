@@ -355,3 +355,18 @@ A thirty-fourth set was signed 2026-12-19 at 14:43:46 UTC, after release 75 of t
 |---|---|---|
 | TO-3623 | The Step Finance sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
 | TO-3624 | The Squads limits sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
+
+A thirty-fifth set was signed 2026-12-20 at 14:48:26 UTC, for version 0.1.9: `check program` and `check multisig` use one rule for weak control, member lines say whether the member can vote, and the track record names all eight commands. TO-3429 is retired and never used again.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3634 | The `check multisig` row, replacing that part of TO-3493 | `README.md` |
+| TO-3635 | The sentence at the end of the `check program` row | `README.md` |
+| TO-3636 | The `check multisig` help text, replacing that part of TO-3493 | `src/cli.ts` |
+| TO-3637 | The sentence at the end of the `check program` help | `src/cli.ts` |
+| TO-3638 | The `Fewer than half of its voters can approve, so it counts as weak.` sentence on a `CONTROL` line | `src/commands/program.ts` |
+| TO-3639 | ` voter=yes` or ` voter=no` at the end of a member's `PATH` line | `src/commands/program.ts` |
+| TO-3640 | The sentence on earlier commits, replacing TO-3429 | `README.md` |
+| TO-3641 | Version 0.1.9 | `package.json`, `src/cli.ts` (`VERSION`) |
+| TO-3642 | The v0.1.9 release notes | GitHub release `v0.1.9` |
+| TO-3643 | The "Free for anyone today" sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
