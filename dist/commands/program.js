@@ -263,7 +263,7 @@ async function resolvePda(rpc, target, rows, followConfig, searches) {
         const path = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
         rows.push({ role: 'multisig', address: found.multisig, path });
         for (const m of v3.members)
-            rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m) });
+            rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: true });
         return path;
     }
     if (!ms || ms.owner !== decode_1.PROGRAMS.squadsV4 || (0, drift_1.parseMultisig)(ms.bytes) === null)
@@ -296,8 +296,7 @@ async function resolveMultisig(rpc, address, acct, rows, followConfig, searches)
     }
     const path = { kind: 'multisig', threshold: ms.threshold, voters: msCfg?.voters ?? ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath };
     rows.push({ role: 'multisig', address, path });
-    for (const m of ms.members)
-        rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m) });
+    ms.members.forEach((m, i) => rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: ms.votes[i] === true }));
     return path;
 }
 /** The control path of one address. Null when the account does not exist; throws when a read fails. */
@@ -367,7 +366,7 @@ async function readControl(rpc, address) {
             const root = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
             rows.push({ role: 'multisig', address, path: root });
             for (const m of v3.members)
-                rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m) });
+                rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: true });
             return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root, searches };
         }
     }
@@ -427,7 +426,7 @@ function rowLine(r) {
         : r.path.kind === 'dao_pda' && typeof r.path.votingSeconds === 'number'
             ? ` voting=${r.path.votingSeconds}s`
             : '';
-    return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}`;
+    return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}${r.role === 'member' && r.voter !== undefined ? ` voter=${r.voter ? 'yes' : 'no'}` : ''}`;
 }
 /** `check program <address...>`: exit 0 when every address was checked, 1 when --fail-on-weak flags a weak control, 2 when one did not read or does not exist. */
 async function checkPrograms(addresses, io) {
@@ -449,7 +448,7 @@ async function checkPrograms(addresses, io) {
             const g = (0, keySafety_1.gradeOf)(r.root);
             if ((0, keySafety_1.isWeakControl)(g, io.waitFloor ?? 0))
                 weak += 1;
-            io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);
+            io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note) + ((g.paths ?? []).some((p) => (0, keySafety_1.isMinorityCouncil)(p, io.waitFloor ?? 0)) ? ' Fewer than half of its voters can approve, so it counts as weak.' : ''))}`);
         }
         catch (e) {
             unread += 1;

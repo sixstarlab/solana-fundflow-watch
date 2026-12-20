@@ -27,7 +27,7 @@ function squadsV3Config(owner, bytes) {
 }
 /**
  * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
- * (rules.ts `weakCouncilReasons`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
+ * (rules.ts `weakCouncilReasons`) and by the grade `check program` gives the same settings (keySafety.ts `isWeakControl`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
  * could not be read (a read failure is never reported as healthy).
  */
 async function checkMultisigs(addresses, io) {
@@ -45,6 +45,11 @@ async function checkMultisigs(addresses, io) {
                 continue;
             }
             const reasons = (0, rules_1.weakCouncilReasons)(c, io.waitFloor ?? 0);
+            // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
+            // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
+            // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
+            if (!reasons.includes('few') && (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), io.waitFloor ?? 0))
+                reasons.unshift('few');
             if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0)))
                 reasons.push('authority');
             if (reasons.length > 0)

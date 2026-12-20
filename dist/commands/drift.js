@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MULTISIG_CREATE_V2 = exports.MULTISIG_DISCRIMINATOR = exports.PROGRESS_EVERY = exports.MAX_DISCOVERY_ROUNDS = void 0;
 exports.parseProgramData = parseProgramData;
+exports.councilWeakReasons = councilWeakReasons;
 exports.parseMultisig = parseMultisig;
 exports.parseMultisigCreate = parseMultisigCreate;
 exports.nonceSetup = nonceSetup;
@@ -15,6 +16,7 @@ const decode_1 = require("../decode");
 const rpc_1 = require("../rpc");
 Object.defineProperty(exports, "PROGRESS_EVERY", { enumerable: true, get: function () { return rpc_1.PROGRESS_EVERY; } });
 const rules_1 = require("../rules");
+const keySafety_1 = require("../keySafety");
 const tx_1 = require("../tx");
 const incident_1 = require("./incident");
 exports.MAX_DISCOVERY_ROUNDS = 4;
@@ -35,7 +37,23 @@ function parseProgramData(bytes) {
         return null;
     return { slot, authority: b58(bytes.subarray(13, 45)) };
 }
-/** A Squads v4 Multisig account's threshold, time lock and member keys. Null when the bytes are not one. */
+/**
+ * The weak= reasons of a WEAK-COUNCIL line. One rule with `check multisig` and `check program` (AG CC440 A13, 2026-12-20):
+ * 'few' also when check program would grade these settings weak (one key behind a wait, two or three keys with no wait).
+ * The ALERT rules are unchanged: weakCouncilReasons alone still decides SA-597, and the replay results rest on it.
+ */
+function councilWeakReasons(c) {
+    const reasons = [...(0, rules_1.weakCouncilReasons)(c)];
+    if (!reasons.includes('few') && (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null })))
+        reasons.unshift('few');
+    return reasons;
+}
+/**
+ * A Squads v4 Multisig account's threshold, time lock and member keys, with whether each member can vote. Null when the
+ * bytes are not one. Each member is 32 key bytes and one permissions byte (Initiate 1, Vote 2, Execute 4); a member
+ * without Vote cannot approve, so it is not one of the keys that can take control (AG CC439, 2026-12-20: Drift's 7qipz
+ * printed 7 members under voters=6).
+ */
 function parseMultisig(bytes) {
     if (bytes.length < 8 + 32 + 32 + 2 + 4 + 8 + 8 + 1 || !bytes.subarray(0, 8).equals(exports.MULTISIG_DISCRIMINATOR))
         return null;
@@ -53,9 +71,12 @@ function parseMultisig(bytes) {
     if (bytes.length < at + n * 33)
         return null;
     const members = [];
-    for (let i = 0; i < n; i += 1)
+    const votes = [];
+    for (let i = 0; i < n; i += 1) {
         members.push(b58(bytes.subarray(at + i * 33, at + i * 33 + 32)));
-    return { threshold, timeLock, members };
+        votes.push((bytes[at + i * 33 + 32] & 2) !== 0);
+    }
+    return { threshold, timeLock, members, votes };
 }
 /** A Squads v4 multisig_create_v2's settings at birth (MultisigCreateArgsV2); the multisig is account 2. */
 function parseMultisigCreate(data) {
@@ -383,7 +404,7 @@ async function replayDrift(cfg, io) {
             say(`WEAK-COUNCIL multisig=${m} NOT-JUDGED (no birth in the window and no account today)`);
             continue;
         }
-        const reasons = (0, rules_1.weakCouncilReasons)(c);
+        const reasons = councilWeakReasons(c);
         say(`WEAK-COUNCIL ${birth ? `born=${(0, rpc_1.iso)(times.get(birth.t.signature))} sig=${birth.t.signature}` : 'born=before-window'} multisig=${m} settings-from=${settingsFrom} threshold=${c.threshold} of voters=${c.voters} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}`);
     }
     const watched = { programs: [{ program: cfg.program, programData }], mints: cfg.mints, multisigs, councilKeys: [...council] };

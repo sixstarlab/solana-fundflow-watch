@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FEW_KEYS_MAX = exports.ZERO_KEY = void 0;
 exports.classifyAuthorityAddress = classifyAuthorityAddress;
 exports.gradeOf = gradeOf;
+exports.isMinorityCouncil = isMinorityCouncil;
 exports.isWeakControl = isWeakControl;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
@@ -99,20 +100,33 @@ function evalPath(path, depth) {
         case 'multisig': {
             if (!Number.isInteger(path.threshold) || path.threshold < 1 || !Number.isInteger(path.voters) || path.voters < 1)
                 return none('unknown');
+            // More approvals needed than there are voters (AG CC440 A4): no set of keys can act through it, and "N keys can take
+            // control" would be false. Unknown, so it fails closed with the existing words.
+            if (path.threshold > path.voters)
+                return none('unknown');
             const win = typeof path.timeLockSeconds === 'number' && Number.isFinite(path.timeLockSeconds) && path.timeLockSeconds >= 0 ? path.timeLockSeconds : 0;
-            const paths = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win }];
+            const paths = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win, voters: path.voters }];
             let unproven = false;
+            const daoHoldUps = [];
             if (path.configAuthority && path.configAuthority.kind !== 'immutable') {
                 const sub = evalPath(path.configAuthority, depth + 1);
                 if (sub.grade === 'pda_other' || sub.grade === 'unknown' || sub.unproven)
                     unproven = true;
+                // A10, A11: a DAO config authority carries its hold-up up, so isWeakControl can judge it.
+                if (sub.grade === 'dao_pda')
+                    daoHoldUps.push(sub.windowSeconds);
+                if (sub.daoHoldUps)
+                    daoHoldUps.push(...sub.daoHoldUps);
                 if (sub.paths)
                     paths.push(...sub.paths);
                 else if (sub.keysToTake !== null)
                     paths.push({ keys: sub.keysToTake, windowSeconds: sub.windowSeconds ?? 0 });
             }
-            const worst = paths.reduce((w, p) => (weaker(p, w) ? p : w));
-            return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths };
+            // A3: the CONTROL line names a way that is weak when there is one, before the ranking by keys and wait, so a weak
+            // minority council with no wait is not hidden behind a stronger 2 of 3 with a day's wait.
+            const weakWay = (p) => WEAK_GRADES.has(gradeForKeys(p.keys, p.windowSeconds)) || isMinorityCouncil(p);
+            const worst = paths.reduce((w, p) => (weakWay(p) !== weakWay(w) ? (weakWay(p) ? p : w) : weaker(p, w) ? p : w));
+            return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths, ...(daoHoldUps.length > 0 ? { daoHoldUps } : {}) };
         }
     }
 }
@@ -120,14 +134,30 @@ function gradeOf(path) {
     return evalPath(path, 0);
 }
 const WEAK_GRADES = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window', 'pda_other', 'unknown']);
+/** A council path (4 or more keys) where fewer than half of its voters can act, with no wait or a wait under the floor. */
+function isMinorityCouncil(p, waitFloor = 0) {
+    if (p.keys <= exports.FEW_KEYS_MAX || p.voters === undefined)
+        return false;
+    const noRealWait = p.windowSeconds === 0 || p.windowSeconds < waitFloor;
+    return noRealWait && p.keys * 2 < p.voters;
+}
 /**
  * True when control is weak (one key, few keys with no wait, unproven controller, or unknown). `waitFloor` (seconds,
  * `--wait-floor`, default 0): few keys with a wait under it are weak too, as few keys with no wait are, and so is a DAO
- * whose hold-up is under it or did not read. The grade and its
+ * whose hold-up is under it or did not read, and a council where fewer than half of the voters can act. The grade and its
  * reason are unchanged, so the line still names the real wait.
  */
 function isWeakControl(g, waitFloor = 0) {
     if (g.unproven || WEAK_GRADES.has(g.grade))
+        return true;
+    // A council where FEWER than half of the voters can act, with no wait (or a wait under the floor): weak, the same rule
+    // `check multisig` applies (weakCouncilReasons 'few' in rules.ts). Before 0.1.9 a 4 of 9 with no wait passed here and
+    // failed there (AG CC439, 2026-12-20).
+    if ((g.paths ?? []).some((p) => isMinorityCouncil(p, waitFloor)))
+        return true;
+    // A DAO config authority under a multisig (AG CC440 A10, A11): weak with no hold-up or one that did not read, and under the
+    // floor, as `check multisig` judges the same DAO ('authority').
+    if ((g.daoHoldUps ?? []).some((h) => h === null || h <= 0 || h < waitFloor))
         return true;
     // A DAO with no wait after the vote, or a wait that did not read: its voters are not read either, so nothing this tool
     // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; signed TO-3609).
