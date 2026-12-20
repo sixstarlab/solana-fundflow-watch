@@ -133,7 +133,8 @@ describe('check multisig', () => {
     expect((await go(null)).code).toBe(2);
   });
   it('reads the zero key as no config authority', async () => {
-    const { out } = await go(squadsV4Multisig({ threshold: 3, timeLock: 0, configAuthority: ZERO, members: members(5) }));
+    // 0.1.9 (AG CC439): 3 keys with no wait is weak in check multisig as in check program, so this case reads 3 of 5 with a day's lock.
+    const { out } = await go(squadsV4Multisig({ threshold: 3, timeLock: 86400, configAuthority: ZERO, members: members(5) }));
     expect(out[0]).toContain('config-authority=none weak=no');
   });
 });

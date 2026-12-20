@@ -17,7 +17,7 @@ describe('every way through is kept and the weakest is graded', () => {
     const g = gradeOf(ms(2, 3, DAY, ms(3, 5, 1)));
     expect(g.grade).toBe('few_keys_with_window');
     expect([g.keysToTake, g.windowSeconds]).toEqual([3, 1]);
-    expect(g.paths).toEqual([{ keys: 2, windowSeconds: DAY }, { keys: 3, windowSeconds: 1 }]);
+    expect(g.paths).toEqual([{ keys: 2, windowSeconds: DAY, voters: 3 }, { keys: 3, windowSeconds: 1, voters: 5 }]);
     expect(isWeakControl(g, 0)).toBe(false);
     expect(isWeakControl(g, 3600)).toBe(true);
   });
@@ -49,7 +49,7 @@ describe('every way through is kept and the weakest is graded', () => {
     const g = gradeOf(ms(4, 7, DAY, { kind: 'one_key', address: key('every path one key') }));
     if (g.grade !== 'unknown') {
       expect(g.grade).toBe('one_key_no_window');
-      expect(g.paths).toEqual([{ keys: 4, windowSeconds: DAY }, { keys: 1, windowSeconds: 0 }]);
+      expect(g.paths).toEqual([{ keys: 4, windowSeconds: DAY, voters: 7 }, { keys: 1, windowSeconds: 0 }]);
     }
   });
 });

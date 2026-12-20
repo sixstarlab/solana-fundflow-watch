@@ -14,7 +14,7 @@ describe('Drift replay helpers', () => {
   });
 
   it('reads a multisig account and a multisig_create_v2 at birth', () => {
-    expect(parseMultisig(squadsV4Multisig({ threshold: 2, timeLock: 0, members: [[key('a'), 7], [key('b'), 7]] }))).toEqual({ threshold: 2, timeLock: 0, members: [key('a'), key('b')] });
+    expect(parseMultisig(squadsV4Multisig({ threshold: 2, timeLock: 0, members: [[key('a'), 7], [key('b'), 7]] }))).toEqual({ threshold: 2, timeLock: 0, members: [key('a'), key('b')], votes: [true, true] });
     const create = Buffer.concat([MULTISIG_CREATE_V2, Buffer.from([0]), u16(2), u32(5), ...Array.from({ length: 5 }, (_, i) => Buffer.concat([keyBytes(key(`m${i}`)), Buffer.from([7])])), u32(0)]);
     expect(parseMultisigCreate(create)).toEqual({ threshold: 2, timeLock: 0, voters: 5, members: 5, configAuthority: null });
   });

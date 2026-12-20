@@ -26,7 +26,7 @@ function squadsV3Config(owner: unknown, bytes: Uint8Array): SquadsMultisigConfig
 
 /**
  * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
- * (rules.ts `weakCouncilReasons`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
+ * (rules.ts `weakCouncilReasons`) and by the grade `check program` gives the same settings (keySafety.ts `isWeakControl`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
  * could not be read (a read failure is never reported as healthy).
  */
 export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rpc; say: (l: string) => void; waitFloor?: number }): Promise<0 | 1 | 2> {
@@ -44,6 +44,10 @@ export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rp
         continue;
       }
       const reasons = weakCouncilReasons(c, io.waitFloor ?? 0);
+      // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
+      // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
+      // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
+      if (!reasons.includes('few') && isWeakControl(gradeOf({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), io.waitFloor ?? 0)) reasons.unshift('few');
       if (v4 && c.configAuthority !== null && isOnCurve(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0))) reasons.push('authority');
       if (reasons.length > 0) weak += 1;
       io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);

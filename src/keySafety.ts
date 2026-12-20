@@ -62,7 +62,7 @@ export interface GradeResult {
    * The grade above is the WEAKEST of them (see evalPath); `isWeakControl` asks about every one (the grant thread's break
    * pass on --wait-floor, x1, x2, y1, y2, 2026-12-17). Absent on a result with no keys.
    */
-  readonly paths?: readonly { readonly keys: number; readonly windowSeconds: number }[];
+  readonly paths?: readonly { readonly keys: number; readonly windowSeconds: number; readonly voters?: number }[];
 }
 
 /** The cut between few keys (2 to 3) and a council (4 or more). */
@@ -124,7 +124,7 @@ function evalPath(path: ControlPath, depth: number): GradeResult {
     case 'multisig': {
       if (!Number.isInteger(path.threshold) || path.threshold < 1 || !Number.isInteger(path.voters) || path.voters < 1) return none('unknown');
       const win = typeof path.timeLockSeconds === 'number' && Number.isFinite(path.timeLockSeconds) && path.timeLockSeconds >= 0 ? path.timeLockSeconds : 0;
-      const paths = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win }];
+      const paths: { keys: number; windowSeconds: number; voters?: number }[] = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win, voters: path.voters }];
       let unproven = false;
       if (path.configAuthority && path.configAuthority.kind !== 'immutable') {
         const sub = evalPath(path.configAuthority, depth + 1);
@@ -144,14 +144,25 @@ export function gradeOf(path: ControlPath): GradeResult {
 
 const WEAK_GRADES: ReadonlySet<Grade> = new Set(['one_key_no_window', 'one_key', 'few_keys_no_window', 'pda_other', 'unknown']);
 
+/** A council path (4 or more keys) where fewer than half of its voters can act, with no wait or a wait under the floor. */
+export function isMinorityCouncil(p: { readonly keys: number; readonly windowSeconds: number; readonly voters?: number }, waitFloor = 0): boolean {
+  if (p.keys <= FEW_KEYS_MAX || p.voters === undefined) return false;
+  const noRealWait = p.windowSeconds === 0 || p.windowSeconds < waitFloor;
+  return noRealWait && p.keys * 2 < p.voters;
+}
+
 /**
  * True when control is weak (one key, few keys with no wait, unproven controller, or unknown). `waitFloor` (seconds,
  * `--wait-floor`, default 0): few keys with a wait under it are weak too, as few keys with no wait are, and so is a DAO
- * whose hold-up is under it or did not read. The grade and its
+ * whose hold-up is under it or did not read, and a council where fewer than half of the voters can act. The grade and its
  * reason are unchanged, so the line still names the real wait.
  */
 export function isWeakControl(g: GradeResult, waitFloor = 0): boolean {
   if (g.unproven || WEAK_GRADES.has(g.grade)) return true;
+  // A council where FEWER than half of the voters can act, with no wait (or a wait under the floor): weak, the same rule
+  // `check multisig` applies (weakCouncilReasons 'few' in rules.ts). Before 0.1.9 a 4 of 9 with no wait passed here and
+  // failed there (AG CC439, 2026-12-20).
+  if ((g.paths ?? []).some((p) => isMinorityCouncil(p, waitFloor))) return true;
   // A DAO with no wait after the vote, or a wait that did not read: its voters are not read either, so nothing this tool
   // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; signed TO-3609).
   if (g.grade === 'dao_pda' && (g.windowSeconds === null || g.windowSeconds <= 0)) return true;

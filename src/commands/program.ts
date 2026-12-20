@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { base58Decode, base58Encode } from '../base58';
 import { isOnCurve } from '../curve';
 import { PROGRAMS, squadsMultisigConfig } from '../decode';
-import { type ControlPath, type Grade, ZERO_KEY, classifyAuthorityAddress, gradeOf, isWeakControl } from '../keySafety';
+import { type ControlPath, type Grade, ZERO_KEY, classifyAuthorityAddress, gradeOf, isMinorityCouncil, isWeakControl } from '../keySafety';
 import { MAX_TX_VERSION, type Rpc } from '../rpc';
 import { TxReadError, readTransaction } from '../tx';
 import { parseMultisig, parseProgramData } from './drift';
@@ -151,6 +151,8 @@ export interface PathRow {
   readonly role: 'upgrade-authority' | 'multisig' | 'config-authority' | 'member' | 'wallet' | 'governance' | 'program' | 'account';
   readonly address: string | null;
   readonly path: ControlPath;
+  /** On a member row: whether the member can vote. A member without the vote permission cannot approve (AG CC439). */
+  readonly voter?: boolean;
 }
 
 type Controller = { readonly kind: 'squadsV4'; readonly multisig: string } | { readonly kind: 'squadsV3'; readonly multisig: string } | { readonly kind: 'governance'; readonly governance: string; readonly program: string };
@@ -249,7 +251,7 @@ async function resolvePda(rpc: Rpc, target: string, rows: PathRow[], followConfi
     if (v3 === null) return { kind: 'pda_other', address: target };
     const path: ControlPath = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
     rows.push({ role: 'multisig', address: found.multisig, path });
-    for (const m of v3.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m) });
+    for (const m of v3.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m), voter: true });
     return path;
   }
   if (!ms || ms.owner !== PROGRAMS.squadsV4 || parseMultisig(ms.bytes) === null) return { kind: 'pda_other', address: target };
@@ -278,7 +280,7 @@ async function resolveMultisig(rpc: Rpc, address: string, acct: AccountRead, row
   }
   const path: ControlPath = { kind: 'multisig', threshold: ms.threshold, voters: msCfg?.voters ?? ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath };
   rows.push({ role: 'multisig', address, path });
-  for (const m of ms.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m) });
+  ms.members.forEach((m, i) => rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m), voter: ms.votes[i] === true }));
   return path;
 }
 
@@ -358,7 +360,7 @@ export async function readControl(rpc: Rpc, address: string): Promise<ProgramAns
     if (v3 !== null) {
       const root: ControlPath = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
       rows.push({ role: 'multisig', address, path: root });
-      for (const m of v3.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m) });
+      for (const m of v3.members) rows.push({ role: 'member', address: m, path: classifyAuthorityAddress(m), voter: true });
       return { address, inputKind: 'multisig', programData: null, upgradeAuthority: null, rows, root, searches };
     }
   }
@@ -416,7 +418,7 @@ function rowLine(r: PathRow): string {
       : r.path.kind === 'dao_pda' && typeof r.path.votingSeconds === 'number'
         ? ` voting=${r.path.votingSeconds}s`
         : '';
-  return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}`;
+  return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}${r.role === 'member' && r.voter !== undefined ? ` voter=${r.voter ? 'yes' : 'no'}` : ''}`;
 }
 
 /** `check program <address...>`: exit 0 when every address was checked, 1 when --fail-on-weak flags a weak control, 2 when one did not read or does not exist. */
@@ -436,7 +438,7 @@ export async function checkPrograms(addresses: readonly string[], io: { rpc: Rpc
       for (const n of r.searches) io.say(`SEARCH address=${n.address} signatures=${n.signatures} complete=${n.complete ? 'yes' : 'no'} transactions=${n.transactions} found=none`);
       const g = gradeOf(r.root);
       if (isWeakControl(g, io.waitFloor ?? 0)) weak += 1;
-      io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note))}`);
+      io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note) + ((g.paths ?? []).some((p) => isMinorityCouncil(p, io.waitFloor ?? 0)) ? ' Fewer than half of its voters can approve, so it counts as weak.' : ''))}`);
     } catch (e) {
       unread += 1;
       io.say(`NOT-CHECKED ${a} ${e instanceof Error ? e.message : String(e)}`);

@@ -57,8 +57,13 @@ export function parseProgramData(bytes: Buffer): { slot: number; authority: stri
   return { slot, authority: b58(bytes.subarray(13, 45)) };
 }
 
-/** A Squads v4 Multisig account's threshold, time lock and member keys. Null when the bytes are not one. */
-export function parseMultisig(bytes: Buffer): { threshold: number; timeLock: number; members: string[] } | null {
+/**
+ * A Squads v4 Multisig account's threshold, time lock and member keys, with whether each member can vote. Null when the
+ * bytes are not one. Each member is 32 key bytes and one permissions byte (Initiate 1, Vote 2, Execute 4); a member
+ * without Vote cannot approve, so it is not one of the keys that can take control (AG CC439, 2026-12-20: Drift's 7qipz
+ * printed 7 members under voters=6).
+ */
+export function parseMultisig(bytes: Buffer): { threshold: number; timeLock: number; members: string[]; votes: boolean[] } | null {
   if (bytes.length < 8 + 32 + 32 + 2 + 4 + 8 + 8 + 1 || !bytes.subarray(0, 8).equals(MULTISIG_DISCRIMINATOR)) return null;
   let at = 8 + 32 + 32;
   const threshold = bytes.readUInt16LE(at);
@@ -72,8 +77,12 @@ export function parseMultisig(bytes: Buffer): { threshold: number; timeLock: num
   at += 4;
   if (bytes.length < at + n * 33) return null;
   const members: string[] = [];
-  for (let i = 0; i < n; i += 1) members.push(b58(bytes.subarray(at + i * 33, at + i * 33 + 32)));
-  return { threshold, timeLock, members };
+  const votes: boolean[] = [];
+  for (let i = 0; i < n; i += 1) {
+    members.push(b58(bytes.subarray(at + i * 33, at + i * 33 + 32)));
+    votes.push((bytes[at + i * 33 + 32]! & 2) !== 0);
+  }
+  return { threshold, timeLock, members, votes };
 }
 
 /** A Squads v4 multisig_create_v2's settings at birth (MultisigCreateArgsV2); the multisig is account 2. */

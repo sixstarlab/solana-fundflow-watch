@@ -63,8 +63,9 @@ Commands:
   realms proposal    A Realms (SPL Governance) proposal and every instruction it stores, with the money or
                      control each one moves, and "not read" for instructions this tool does not decode.
                      Exit code 2 when the proposal or a transaction it holds could not be read.
-  check multisig     Squads v4 or v3 multisig settings, flagged when there is no time lock and fewer than half of
-                     the voters (or one) can act, or when one real key can change the settings alone,
+  check multisig     Squads v4 or v3 multisig settings, flagged when check program would call the same settings
+                     weak (one key; two or three keys with no time lock; or no time lock and fewer than half
+                     of the voters can act), or when one real key can change the settings alone,
                      directly or through a config authority that is a program address.
                      Exit code 1 when one is flagged, 2 when one could not be read.
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
@@ -72,7 +73,8 @@ Commands:
                      grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
                      could not be checked. A DAO's voters are not read, so a DAO with no wait after the
                      vote, or a wait that did not read, counts as weak; with --wait-floor, so does a DAO
-                     whose wait is shorter than the floor.
+                     whose wait is shorter than the floor. A council where fewer than half of the voters can
+                     act, with no wait, counts as weak too. A member that cannot vote is marked voter=no.
   check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
                      its transaction versions, and says what a reader that asks for an older version would miss.
                      Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
