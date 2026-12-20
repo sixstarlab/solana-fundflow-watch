@@ -5,6 +5,7 @@ import { base58Encode } from '../base58';
 import { PROGRAMS, type SquadsMultisigConfig, decodeInstruction, lookupTableAddresses, squadsLookupTables, squadsMultisigConfig } from '../decode';
 import { MAX_TX_VERSION, PROGRESS_EVERY, type Rpc, accountBytes, iso, windowOf } from '../rpc';
 import { RULES_AS_BUILT, RULES_BASE, type SolEvent, evaluateSolana, weakCouncilReasons } from '../rules';
+import { gradeOf, isWeakControl } from '../keySafety';
 import { type SolTransaction, TxReadError, TxVersionReadError, innerUnreadLine, readTransaction } from '../tx';
 import { fieldWords } from './incident';
 
@@ -55,6 +56,17 @@ export function parseProgramData(bytes: Buffer): { slot: number; authority: stri
   if (tag === 0) return { slot, authority: null };
   if (tag !== 1 || bytes.length < 45) return null;
   return { slot, authority: b58(bytes.subarray(13, 45)) };
+}
+
+/**
+ * The weak= reasons of a WEAK-COUNCIL line. One rule with `check multisig` and `check program` (AG CC440 A13, 2026-12-20):
+ * 'few' also when check program would grade these settings weak (one key behind a wait, two or three keys with no wait).
+ * The ALERT rules are unchanged: weakCouncilReasons alone still decides SA-597, and the replay results rest on it.
+ */
+export function councilWeakReasons(c: SquadsMultisigConfig): string[] {
+  const reasons = [...weakCouncilReasons(c)];
+  if (!reasons.includes('few') && isWeakControl(gradeOf({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }))) reasons.unshift('few');
+  return reasons;
 }
 
 /**
@@ -367,7 +379,7 @@ export async function replayDrift(cfg: DriftCase, io: DriftIo): Promise<{ off: n
       say(`WEAK-COUNCIL multisig=${m} NOT-JUDGED (no birth in the window and no account today)`);
       continue;
     }
-    const reasons = weakCouncilReasons(c);
+    const reasons = councilWeakReasons(c);
     say(`WEAK-COUNCIL ${birth ? `born=${iso(times.get(birth.t.signature))} sig=${birth.t.signature}` : 'born=before-window'} multisig=${m} settings-from=${settingsFrom} threshold=${c.threshold} of voters=${c.voters} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}`);
   }
   const watched = { programs: [{ program: cfg.program, programData }], mints: cfg.mints, multisigs, councilKeys: [...council] };

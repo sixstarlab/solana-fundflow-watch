@@ -63,6 +63,12 @@ export interface GradeResult {
    * pass on --wait-floor, x1, x2, y1, y2, 2026-12-17). Absent on a result with no keys.
    */
   readonly paths?: readonly { readonly keys: number; readonly windowSeconds: number; readonly voters?: number }[];
+  /**
+   * The hold-up (seconds, null when it did not read) of every DAO met as a config authority under a multisig on this path.
+   * A DAO has no keys to count, so it is not in `paths`; `isWeakControl` judges each one as `check multisig` does (AG CC440
+   * A10, A11, 2026-12-20: a council whose config authority was a DAO with no hold-up passed `check program`).
+   */
+  readonly daoHoldUps?: readonly (number | null)[];
 }
 
 /** The cut between few keys (2 to 3) and a council (4 or more). */
@@ -123,17 +129,27 @@ function evalPath(path: ControlPath, depth: number): GradeResult {
       return none('unknown');
     case 'multisig': {
       if (!Number.isInteger(path.threshold) || path.threshold < 1 || !Number.isInteger(path.voters) || path.voters < 1) return none('unknown');
+      // More approvals needed than there are voters (AG CC440 A4): no set of keys can act through it, and "N keys can take
+      // control" would be false. Unknown, so it fails closed with the existing words.
+      if (path.threshold > path.voters) return none('unknown');
       const win = typeof path.timeLockSeconds === 'number' && Number.isFinite(path.timeLockSeconds) && path.timeLockSeconds >= 0 ? path.timeLockSeconds : 0;
       const paths: { keys: number; windowSeconds: number; voters?: number }[] = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win, voters: path.voters }];
       let unproven = false;
+      const daoHoldUps: (number | null)[] = [];
       if (path.configAuthority && path.configAuthority.kind !== 'immutable') {
         const sub = evalPath(path.configAuthority, depth + 1);
         if (sub.grade === 'pda_other' || sub.grade === 'unknown' || sub.unproven) unproven = true;
+        // A10, A11: a DAO config authority carries its hold-up up, so isWeakControl can judge it.
+        if (sub.grade === 'dao_pda') daoHoldUps.push(sub.windowSeconds);
+        if (sub.daoHoldUps) daoHoldUps.push(...sub.daoHoldUps);
         if (sub.paths) paths.push(...sub.paths);
         else if (sub.keysToTake !== null) paths.push({ keys: sub.keysToTake, windowSeconds: sub.windowSeconds ?? 0 });
       }
-      const worst = paths.reduce((w, p) => (weaker(p, w) ? p : w));
-      return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths };
+      // A3: the CONTROL line names a way that is weak when there is one, before the ranking by keys and wait, so a weak
+      // minority council with no wait is not hidden behind a stronger 2 of 3 with a day's wait.
+      const weakWay = (p: { keys: number; windowSeconds: number; voters?: number }): boolean => WEAK_GRADES.has(gradeForKeys(p.keys, p.windowSeconds)) || isMinorityCouncil(p);
+      const worst = paths.reduce((w, p) => (weakWay(p) !== weakWay(w) ? (weakWay(p) ? p : w) : weaker(p, w) ? p : w));
+      return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths, ...(daoHoldUps.length > 0 ? { daoHoldUps } : {}) };
     }
   }
 }
@@ -163,6 +179,9 @@ export function isWeakControl(g: GradeResult, waitFloor = 0): boolean {
   // `check multisig` applies (weakCouncilReasons 'few' in rules.ts). Before 0.1.9 a 4 of 9 with no wait passed here and
   // failed there (AG CC439, 2026-12-20).
   if ((g.paths ?? []).some((p) => isMinorityCouncil(p, waitFloor))) return true;
+  // A DAO config authority under a multisig (AG CC440 A10, A11): weak with no hold-up or one that did not read, and under the
+  // floor, as `check multisig` judges the same DAO ('authority').
+  if ((g.daoHoldUps ?? []).some((h) => h === null || h <= 0 || h < waitFloor)) return true;
   // A DAO with no wait after the vote, or a wait that did not read: its voters are not read either, so nothing this tool
   // can see stands between a vote and the change. Weak at any floor (grant break g4, 2026-12-18; signed TO-3609).
   if (g.grade === 'dao_pda' && (g.windowSeconds === null || g.windowSeconds <= 0)) return true;
