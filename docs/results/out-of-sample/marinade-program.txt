@@ -1,0 +1,5 @@
+PROGRAM MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD kind=program programdata=4PQH9YmfuKrVyZaibkLYpJZPv2FPaybhq2GAuBcWMSBf upgrade-authority=551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp
+PATH role=upgrade-authority address=551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp kind=pda_other keys-to-take=none window=none grade=pda_other unproven=no
+SEARCH address=551FBXSXdhcRDDkdcb3ThDRg84Mwe5Zs6YjJ1EEoyzBp signatures=15 complete=yes transactions=6 found=none
+CONTROL MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD grade=pda_other keys-to-take=none window=none unproven=no reason="Another program controls it, and this check could not prove which one. Treat it as unknown."
+CHECK program: 1 asked, 1 checked, 1 weak, 0 not checked

@@ -1,0 +1,2 @@
+MULTISIG 2yMoQqQrtbhq3nQ3wFoQQawWS65qcqUXcwHEYha4rshW threshold=3 voters=4 members=4 time-lock=0s config-authority=none weak=no
+CHECK multisig: 1 asked, 1 read, 0 weak, 0 not read

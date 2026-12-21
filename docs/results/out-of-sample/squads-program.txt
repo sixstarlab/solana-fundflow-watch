@@ -1,0 +1,4 @@
+PROGRAM SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf kind=program programdata=Fy3YMJCvwbAXUgUM5b91ucUVA3jYzwWLHL3MwBqKsh8n upgrade-authority=none
+PATH role=upgrade-authority address=none kind=immutable keys-to-take=none window=none grade=immutable unproven=no
+CONTROL SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf grade=immutable keys-to-take=none window=none unproven=no reason="Nobody can change it: there is no upgrade authority."
+CHECK program: 1 asked, 1 checked, 0 weak, 0 not checked

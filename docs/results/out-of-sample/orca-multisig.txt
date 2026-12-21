@@ -1,0 +1,2 @@
+MULTISIG BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF threshold=5 voters=9 members=12 time-lock=86400s config-authority=none weak=no
+CHECK multisig: 1 asked, 1 read, 0 weak, 0 not read

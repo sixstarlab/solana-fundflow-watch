@@ -1,0 +1,66 @@
+RUN replay window program=whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc
+WINDOW 2026-12-10T13:00:00Z to 2026-12-11T19:00:00Z
+FOUND program=whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc programdata=CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD upgrade-authority-NOW=GwH3Hiv5mACLX3ufTw1pFsrhSPon5tdw252DBs4Rx4PV last-deploy-slot-NOW=457152296
+PROGRESS signatures programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD page=1 in-window=0 oldest-seen=2026-12-16T16:16:10Z
+PROGRESS signatures programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD page=2 in-window=0 oldest-seen=2026-12-16T15:30:20Z
+PROGRESS signatures programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD page=3 in-window=0 oldest-seen=2026-12-16T14:20:26Z
+PROGRESS signatures programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD page=4 in-window=49 oldest-seen=2026-12-11T15:05:16Z
+PROGRESS signatures programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD page=5 in-window=1049 oldest-seen=2026-12-11T07:36:07Z
+COVERAGE programdata CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD signatures=1679 pages=6 oldest-seen=2026-12-08T16:45:01Z complete
+PROGRESS transactions read=100 of 1679
+PROGRESS transactions read=200 of 1679
+PROGRESS transactions read=300 of 1679
+PROGRESS transactions read=400 of 1679
+PROGRESS transactions read=500 of 1679
+PROGRESS transactions read=600 of 1679
+PROGRESS transactions read=700 of 1679
+PROGRESS transactions read=800 of 1679
+PROGRESS transactions read=900 of 1679
+PROGRESS transactions read=1000 of 1679
+PROGRESS transactions read=1100 of 1679
+PROGRESS transactions read=1200 of 1679
+PROGRESS transactions read=1300 of 1679
+PROGRESS transactions read=1400 of 1679
+PROGRESS transactions read=1500 of 1679
+PROGRESS transactions read=1600 of 1679
+PROGRESS transactions read=1679 of 1679
+COVERAGE upgrade-authority-NOW GwH3Hiv5mACLX3ufTw1pFsrhSPon5tdw252DBs4Rx4PV signatures=2 pages=1 oldest-seen=2024-12-09T22:00:26Z complete
+FOUND multisig=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF threshold-NOW=5 of 12 time-lock-NOW=86400s
+COVERAGE multisig BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF signatures=9 pages=1 oldest-seen=2025-11-03T02:33:29Z complete
+WAIT the node is busy (HTTP 429) on getTransaction, trying again in 10 s (try 2 of 8)
+COVERAGE council-key 2UsxUedKwJuJSTywPcBXKPvg2MeA1eBcBxqbUsi7PShG signatures=0 pages=1 oldest-seen=2026-07-17T16:56:12Z complete
+COVERAGE council-key 3bt2DTgKfo74Fx1WJd9b8vxRaKE9c3KgFhaAPkt1mXvi signatures=2 pages=1 oldest-seen=2026-12-11T07:32:43Z ENDED
+COVERAGE council-key 4NJCNincafwMMwXhzK2CgokUJpLxaanZYEPK4avm89jj signatures=1 pages=1 oldest-seen=2025-09-02T19:30:55Z complete
+COVERAGE council-key 4ZnVFX2c2XYSfBbYq3eegrULkcMtqChkAgshkToQKGqg signatures=3 pages=1 oldest-seen=2026-04-13T04:07:11Z complete
+COVERAGE council-key 6DWfmaUTtgeUQe5cRQoUgHycQefnCDWVY2xkT9iCkddB signatures=0 pages=1 oldest-seen=2026-05-08T16:01:08Z complete
+COVERAGE council-key 6JZgVwXjsEDrhGC3Qva12nkZtuFtE27meni36CXLou1X signatures=0 pages=1 oldest-seen=none EMPTY
+COVERAGE council-key 6M7BQ6cChvcS6mpm9zyKKSquawdj1Hf7izXhrutK99HV signatures=1 pages=1 oldest-seen=2022-01-11T15:22:03Z complete
+COVERAGE council-key 8xqdLe2KW5YiYbAGNEdeH2KqP4WvXVfFgt1QbKNSEVvt signatures=1 pages=1 oldest-seen=2026-05-29T16:14:53Z complete
+COVERAGE council-key BgV5ocPwmVjVgD999RBVDLUAQQxwPm3fRedhQxxBAjyp signatures=0 pages=1 oldest-seen=2026-05-29T17:34:46Z complete
+COVERAGE council-key CjEMD2yCavkXrcgxHDe7vSnyYmRxqmAEZZ9L7HvVLZKY signatures=0 pages=1 oldest-seen=2026-05-09T21:54:21Z complete
+WAIT the node is busy (HTTP 429) on getSignaturesForAddress, trying again in 10 s (try 2 of 8)
+COVERAGE council-key E2T3ah3ZDC32uifwdkD76TFV8AUGvXWo5EVTdmWKiUet signatures=1 pages=1 oldest-seen=2026-10-17T19:12:08Z complete
+COVERAGE council-key HNeMErwpEJFTMSNoK9fjhsedwvHQ7LMKxccDW9r2gumk signatures=0 pages=1 oldest-seen=2026-05-29T15:21:20Z complete
+SQUADS-PROGRAM v4 SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf instructions=10
+NONCE-SCAN council-key=2UsxUedKwJuJSTywPcBXKPvg2MeA1eBcBxqbUsi7PShG nonce-accounts-NOW=0
+NONCE-SCAN council-key=3bt2DTgKfo74Fx1WJd9b8vxRaKE9c3KgFhaAPkt1mXvi nonce-accounts-NOW=0
+NONCE-SCAN council-key=4NJCNincafwMMwXhzK2CgokUJpLxaanZYEPK4avm89jj nonce-accounts-NOW=0
+NONCE-SCAN council-key=4ZnVFX2c2XYSfBbYq3eegrULkcMtqChkAgshkToQKGqg nonce-accounts-NOW=0
+NONCE-SCAN council-key=6DWfmaUTtgeUQe5cRQoUgHycQefnCDWVY2xkT9iCkddB nonce-accounts-NOW=0
+NONCE-SCAN council-key=6JZgVwXjsEDrhGC3Qva12nkZtuFtE27meni36CXLou1X nonce-accounts-NOW=0
+NONCE-SCAN council-key=6M7BQ6cChvcS6mpm9zyKKSquawdj1Hf7izXhrutK99HV nonce-accounts-NOW=0
+NONCE-SCAN council-key=8xqdLe2KW5YiYbAGNEdeH2KqP4WvXVfFgt1QbKNSEVvt nonce-accounts-NOW=0
+NONCE-SCAN council-key=BgV5ocPwmVjVgD999RBVDLUAQQxwPm3fRedhQxxBAjyp nonce-accounts-NOW=0
+NONCE-SCAN council-key=CjEMD2yCavkXrcgxHDe7vSnyYmRxqmAEZZ9L7HvVLZKY nonce-accounts-NOW=0
+WAIT the node is busy (HTTP 429) on getProgramAccounts, trying again in 10 s (try 2 of 8)
+NONCE-SCAN council-key=E2T3ah3ZDC32uifwdkD76TFV8AUGvXWo5EVTdmWKiUet nonce-accounts-NOW=0
+NONCE-SCAN council-key=HNeMErwpEJFTMSNoK9fjhsedwvHQ7LMKxccDW9r2gumk nonce-accounts-NOW=0
+WEAK-COUNCIL born=before-window multisig=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF settings-from=NOW threshold=5 of voters=9 time-lock=86400s config-authority=none weak=no
+ALERT off 2026-12-10T18:13:57Z SA-204 SOL_SQUADS_CONFIG_CHANGED sig=62ZaRsEBii5EJYtZ5ieB8MTKwDVaKFVeKPGiFdbndwQm27kF5Tx3VwERPRH59yjxTqpennRkMikJ9WWML5whrJ6Q change=a config transaction was executed, read the changes from DwTejArXmsqGmL82K7bzotYbZNhUKYKrDrjMq4WqTUye configTransaction=DwTejArXmsqGmL82K7bzotYbZNhUKYKrDrjMq4WqTUye multisig=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF what=ExecutedConfigTransaction
+FIRST off SOL_SQUADS_CONFIG_CHANGED 2026-12-10T18:13:57Z
+ALERT on 2026-12-10T18:13:57Z SA-204 SOL_SQUADS_CONFIG_CHANGED sig=62ZaRsEBii5EJYtZ5ieB8MTKwDVaKFVeKPGiFdbndwQm27kF5Tx3VwERPRH59yjxTqpennRkMikJ9WWML5whrJ6Q change=a config transaction was executed, read the changes from DwTejArXmsqGmL82K7bzotYbZNhUKYKrDrjMq4WqTUye configTransaction=DwTejArXmsqGmL82K7bzotYbZNhUKYKrDrjMq4WqTUye multisig=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF what=ExecutedConfigTransaction
+ALERT on 2026-12-10T20:18:02Z SA-204 SOL_SQUADS_VAULT_PROPOSED sig=5Uzt72njWuh4rjqp4vN9seDf5VcyMHRKcovsrz79nGNyn6wCiWMJDgA7dTPkMuDGCqx1ADjZnYmkN9R3k8vG9W75 change=upgrade the program riptK81hDxhe5pW5jSzSM9iRA8azgEgLJ4dXkPtBS7j creator=4ZnVFX2c2XYSfBbYq3eegrULkcMtqChkAgshkToQKGqg lookupAccounts=0 multisig=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF risky=true transaction=DqXjqmDYauzhV2E644qe8sBciuB1bMq1L1fVz8LFfRDH vault=0
+FIRST on SOL_SQUADS_CONFIG_CHANGED 2026-12-10T18:13:57Z
+FIRST on SOL_SQUADS_VAULT_PROPOSED 2026-12-10T20:18:02Z
+REPLAY window: transactions=1690 failed=1676 multisigs=1 council-keys=12 alerts-off=1 alerts-on=2
+RUN replay window done

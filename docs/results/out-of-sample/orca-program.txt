@@ -1,0 +1,17 @@
+PROGRAM whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc kind=program programdata=CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD upgrade-authority=GwH3Hiv5mACLX3ufTw1pFsrhSPon5tdw252DBs4Rx4PV
+PATH role=upgrade-authority address=GwH3Hiv5mACLX3ufTw1pFsrhSPon5tdw252DBs4Rx4PV kind=multisig keys-to-take=5 window=86400s grade=council_with_window unproven=no threshold=5 voters=9 time-lock=86400s
+PATH role=multisig address=BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF kind=multisig keys-to-take=5 window=86400s grade=council_with_window unproven=no threshold=5 voters=9 time-lock=86400s
+PATH role=member address=2UsxUedKwJuJSTywPcBXKPvg2MeA1eBcBxqbUsi7PShG kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=3bt2DTgKfo74Fx1WJd9b8vxRaKE9c3KgFhaAPkt1mXvi kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=4NJCNincafwMMwXhzK2CgokUJpLxaanZYEPK4avm89jj kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=4ZnVFX2c2XYSfBbYq3eegrULkcMtqChkAgshkToQKGqg kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=6DWfmaUTtgeUQe5cRQoUgHycQefnCDWVY2xkT9iCkddB kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=6JZgVwXjsEDrhGC3Qva12nkZtuFtE27meni36CXLou1X kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=6M7BQ6cChvcS6mpm9zyKKSquawdj1Hf7izXhrutK99HV kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=8xqdLe2KW5YiYbAGNEdeH2KqP4WvXVfFgt1QbKNSEVvt kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=BgV5ocPwmVjVgD999RBVDLUAQQxwPm3fRedhQxxBAjyp kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=CjEMD2yCavkXrcgxHDe7vSnyYmRxqmAEZZ9L7HvVLZKY kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=E2T3ah3ZDC32uifwdkD76TFV8AUGvXWo5EVTdmWKiUet kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=HNeMErwpEJFTMSNoK9fjhsedwvHQ7LMKxccDW9r2gumk kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+CONTROL whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc grade=council_with_window keys-to-take=5 window=86400s unproven=no reason="5 keys are needed to take control, after a wait of 1 day."
+CHECK program: 1 asked, 1 checked, 0 weak, 0 not checked

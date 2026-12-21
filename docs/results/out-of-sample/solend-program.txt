@@ -1,0 +1,4 @@
+PROGRAM So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo kind=program programdata=DMCvGv1fS5rMcAvEDPDDBawPqbDRSzJh2Bo6qXCmgJkR upgrade-authority=RY93CZYe5g6drtG7W9PmHRPzaBLZ1uwihTzayQTmJfh
+PATH role=upgrade-authority address=RY93CZYe5g6drtG7W9PmHRPzaBLZ1uwihTzayQTmJfh kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+CONTROL So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo grade=one_key_no_window keys-to-take=1 window=0s unproven=no reason="One key can take control, with no waiting time."
+CHECK program: 1 asked, 1 checked, 1 weak, 0 not checked

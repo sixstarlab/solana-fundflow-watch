@@ -43,3 +43,7 @@ A wallet outflow alert (SA-210) fires on every outflow from a watched wallet, so
 * `bonkdao-bip76.txt`: the proposal ran 4 transactions. The tool reads the one that moves funds, a BONK transfer from the DAO's token account. The other 3 set up accounts; they are counted and listed as not read. It is the same byte for byte as our runs of 2026-12-11 and 2026-12-13.
 
 Your own run can differ where a public node no longer keeps old history, or skips a transaction while busy. The tool says so on the `READ`, `COVERAGE`, `SKIP` and `TX` lines instead of guessing, and ends with exit code 2.
+
+## Cases not used to write any rule
+
+Four past incidents and three controls that none of the rules was written from, run on v0.1.8, with what each shows and what was missed: [out-of-sample/README.md](out-of-sample/README.md).

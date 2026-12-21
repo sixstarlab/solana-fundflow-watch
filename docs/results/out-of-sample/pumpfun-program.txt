@@ -1,0 +1,9 @@
+PROGRAM 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P kind=program programdata=B5MvUwXdiW1NMM6QFFD3ssPKBujD4zMohncbM73Z2BQu upgrade-authority=7gZufwwAo17y5kg8FMyJy2phgpvv9RSdzWtdXiWHjFr8
+PATH role=upgrade-authority address=7gZufwwAo17y5kg8FMyJy2phgpvv9RSdzWtdXiWHjFr8 kind=multisig keys-to-take=3 window=0s grade=few_keys_no_window unproven=no threshold=3 voters=4 time-lock=0s
+PATH role=multisig address=2yMoQqQrtbhq3nQ3wFoQQawWS65qcqUXcwHEYha4rshW kind=multisig keys-to-take=3 window=0s grade=few_keys_no_window unproven=no threshold=3 voters=4 time-lock=0s
+PATH role=member address=3jmnhyiZvc3pma4sxThrGdUodyDFcd3AvvVMTQMfQcbe kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=4tbEe4AquJWyMh7f7yE5poFChhsuPbeGh7EHVQCvq2N8 kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=GhsuheYZYG3KEBnGifZmwtkv8wVvQ1unSU2rKkpwZ9Ak kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+PATH role=member address=HD9Lpu4XhzZXSZKTL9ozddccSxMXuX8nwyZKLjDXKuc8 kind=one_key keys-to-take=1 window=0s grade=one_key_no_window unproven=no
+CONTROL 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P grade=few_keys_no_window keys-to-take=3 window=0s unproven=no reason="3 keys can take control, with no waiting time."
+CHECK program: 1 asked, 1 checked, 1 weak, 0 not checked

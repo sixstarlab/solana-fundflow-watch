@@ -1,0 +1,13 @@
+PROPOSAL 5ma5FMHZHWVrfZMQYsooqS584PtCiXPcuZ1QBbvK93aH owner=GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw name="SNY Airdrop ✅ on Terra 2.0" state=done drafted=2023-10-09T08:42:35Z voting-completed=2023-10-16T08:42:38Z executing=2023-10-17T09:19:06Z
+PTX-SOURCE listed accounts=1
+PTX option=0 tx=0 executed=2023-10-17T09:19:06Z status=success instructions=1
+IX tx=0 ix=0 program=BPFLoaderUpgradeab1e11111111111111111111111 data-bytes=4 data-head=03000000 moves-read=1 unread=0
+MOVE tx=0 ix=0 move=control what="program code" account=5TeGDBaMNPc2uxvx6YLDycsoxFnBuqierPt3a8Bk4xFX to=none
+ACCT tx=0 ix=0 0 8vvUNW52xYXMbUTC7foUxmSpY7mFcsUzX7eTPAoCcUM5 signer=no writable=yes
+ACCT tx=0 ix=0 1 5TeGDBaMNPc2uxvx6YLDycsoxFnBuqierPt3a8Bk4xFX signer=no writable=yes
+ACCT tx=0 ix=0 2 3XZx6h1sfJEqsvi7JZioMWgDoThrF4ngC5jJAYsNZ28x signer=no writable=yes
+ACCT tx=0 ix=0 3 mBC9a2h2r9Hxtye59vw8tau5WfcVye2SdJsUREZXfki signer=no writable=yes
+ACCT tx=0 ix=0 4 SysvarRent111111111111111111111111111111111 signer=no writable=no
+ACCT tx=0 ix=0 5 SysvarC1ock11111111111111111111111111111111 signer=no writable=no
+ACCT tx=0 ix=0 6 Aijh3RvCTyxcxi3BXaNj9qSQkXXsGnHAmywuQBC2YSv4 signer=yes writable=no
+REALMS proposal=5ma5FMHZHWVrfZMQYsooqS584PtCiXPcuZ1QBbvK93aH transactions=1 instructions=1 moves-read=1 not-read=0
