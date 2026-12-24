@@ -370,3 +370,11 @@ A thirty-fifth set was signed 2026-12-20 at 14:48:26 UTC, for version 0.1.9: `ch
 | TO-3641 | Version 0.1.9 | `package.json`, `src/cli.ts` (`VERSION`) |
 | TO-3642 | The v0.1.9 release notes | GitHub release `v0.1.9` |
 | TO-3643 | The "Free for anyone today" sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
+
+A thirty-sixth set was signed 2026-12-24 at 02:23:16 UTC: the track record says what can be re-run from this repository, and the Drift lines name both rules and when each one alerts in the replay.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3861 | The Drift sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
+| TO-3862 | The nonce account sentences in the `window-drift.txt` entry, added to TO-3615 | `docs/results/README.md` |
+| TO-3864 | The first line, on what can be re-run | `docs/TRACK_RECORD.md` |
