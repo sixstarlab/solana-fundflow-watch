@@ -11,8 +11,8 @@ import { accountInfo, fakeRpc, key, sig, txJson } from './helpers';
 
 const COPY_A = 'GovMaiHfpVPw8BAM1mbdzgmSZYDw2tdP32J2fapoQoYs';
 const COPY_B = 'jdaoDN37BrVRvxuXSeyR7xE5Z9CAoQApexGrQJbnj6V';
-const DRIFT = 'dgov7NC8iaumWw3k8TkmLDybvZBCmd1qwxgLAGAsWxf';
-const DRIFT_GOVERNANCE = 'EtdQJEMl0k1arz+CioA1+M49XU0ju3UjfYtmRt4+404+t7kkxdRa/TV97Gugf8x7hXNOqCgSb4PPH54RgT2h2MQAAAAAAAIAyBeoBAAAAIBRAQAARgUAAgIAHgEAAAAAAAAAAAIAowIAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+const COPY_D = 'dgov7NC8iaumWw3k8TkmLDybvZBCmd1qwxgLAGAsWxf';
+const COPY_D_GOVERNANCE = 'EtdQJEMl0k1arz+CioA1+M49XU0ju3UjfYtmRt4+404+t7kkxdRa/TV97Gugf8x7hXNOqCgSb4PPH54RgT2h2MQAAAAAAAIAyBeoBAAAAIBRAQAARgUAAgIAHgEAAAAAAAAAAAIAowIAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 const COPY_C = 'gUAedF544JeE6NYbQakQvribHykUNgaPJqcgf3UQVnY';
 /** The governance account behind each program's pinned authority, as the chain held it. GovER5's lives on its own copy. */
 const REAL: Readonly<Record<string, string>> = {
@@ -85,10 +85,10 @@ describe('the wait of a DAO is the shorter of its own and that of the DAO behind
       expect(r.code).toBe(1);
     }
   });
-  it('Drift, on its own program: the real account reads one day, so a DAO there with three days prints one', async () => {
-    const by = controllerOf(DRIFT);
-    expect(parseGovernanceTimes(Buffer.from(DRIFT_GOVERNANCE, 'base64'))).toEqual({ holdUpSeconds: 86400, votingSeconds: 345600 });
-    const r = await team(DRIFT, { ...governanceProgram(DRIFT), [by.governance]: [by.program, Buffer.from(DRIFT_GOVERNANCE, 'base64')] }, 259200);
+  it('a fourth copy of the program: its real account reads one day, so a DAO there with three days prints one', async () => {
+    const by = controllerOf(COPY_D);
+    expect(parseGovernanceTimes(Buffer.from(COPY_D_GOVERNANCE, 'base64'))).toEqual({ holdUpSeconds: 86400, votingSeconds: 345600 });
+    const r = await team(COPY_D, { ...governanceProgram(COPY_D), [by.governance]: [by.program, Buffer.from(COPY_D_GOVERNANCE, 'base64')] }, 259200);
     expect(r.control).toMatch(/grade=dao_pda keys-to-take=none window=86400s/);
     expect(r.code).toBe(0);
   });

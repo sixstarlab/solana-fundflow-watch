@@ -43,7 +43,7 @@ async function readMultisig(rpc, address, acct, waitFloor) {
     if (c === null)
         return null;
     const weak = (0, rules_1.weakCouncilReasons)(c, waitFloor);
-    // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
+    // One rule with `check program` (2026-12-20): the settings are also weak when check program would grade
     // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
     // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
     if (!weak.includes('few') && (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), waitFloor))
