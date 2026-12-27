@@ -116,6 +116,8 @@ export interface ProposalsAnswer {
   readonly older: bigint;
   /** The newest slot the node answered from. */
   readonly slot: number;
+  /** False when the multisig changed each time it was read, so a newer proposal can be missing from the rows. */
+  readonly settled: boolean;
 }
 
 /** What one transaction holds, before it is judged. `parts` are the instructions the vault signs, null when they did not read. */
@@ -265,8 +267,9 @@ export async function readProposals(rpc: Rpc, address: string, o: { last?: numbe
     // The multisig once more, now that everything else is read. The first answer can come from a node that was behind, and then
     // a newer proposal was never looked for. When it changed, the reading starts again from it.
     const now: Account = (await readAll(node, [multisig])).get(multisig) ?? null;
-    if (now !== null && now.owner === acct!.owner && now.bytes.equals(acct!.bytes)) return answer(rpc, node, { address, multisig, asked, state, acct: now, waitFloor }, read);
-    if (again === STARTS_AGAIN_MAX) throw new RpcError(`the multisig ${multisig} changed each time it was read, so its proposals were not read together`);
+    if (now !== null && now.owner === acct!.owner && now.bytes.equals(acct!.bytes)) return answer(rpc, node, { address, multisig, asked, state, acct: now, waitFloor, settled: true }, read);
+    // What the last reading found is still told. Otherwise one member who keeps adding proposals would hide the others.
+    if (again === STARTS_AGAIN_MAX) return answer(rpc, node, { address, multisig, asked, state, acct: acct!, waitFloor, settled: false }, read);
     acct = now;
     state = now === null ? null : parseMultisigState(now.owner, now.bytes);
     if (state === null) throw new RpcError(`the multisig ${multisig} did not read`);
@@ -298,10 +301,11 @@ interface About {
   readonly state: MultisigState;
   readonly acct: NonNullable<Account>;
   readonly waitFloor: number;
+  readonly settled: boolean;
 }
 
 /** What was read, judged. */
-async function answer(rpc: Rpc, node: Node, { address, multisig, asked, state, acct, waitFloor }: About, { held, parts, closed, older }: Newest): Promise<ProposalsAnswer> {
+async function answer(rpc: Rpc, node: Node, { address, multisig, asked, state, acct, waitFloor, settled }: About, { held, parts, closed, older }: Newest): Promise<ProposalsAnswer> {
   // The one that was asked for is judged or it is an error, never left out: the node can be behind, or it was closed meanwhile.
   if (asked !== null && !held.some((h) => h.proposal === address || h.transaction === address)) throw new RpcError(`${address} is transaction ${asked}, and the node did not give it again with its multisig, whose newest is ${state.newest}`);
   const now = state;
@@ -322,7 +326,7 @@ async function answer(rpc: Rpc, node: Node, { address, multisig, asked, state, a
     return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: worst(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
   });
   const settings = await readMultisig(rpc, multisig, acct, waitFloor).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
-  return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older, slot: node.slot };
+  return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older, slot: node.slot, settled };
 }
 
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
@@ -477,6 +481,10 @@ export async function checkProposals(address: string, io: { rpc: Rpc; say: (l: s
   }
   const s = a.state;
   let notRead = 0;
+  if (!a.settled) {
+    notRead += 1;
+    io.say(`NOT-CHECKED ${address} the multisig changed each time it was read, so a newer proposal can be missing. This is what the last reading found.`);
+  }
   if (typeof a.settings === 'string') {
     notRead += 1;
     io.say(`MULTISIG ${a.multisig} NOT-READ (${a.settings})`);

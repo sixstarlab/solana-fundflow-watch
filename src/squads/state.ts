@@ -128,8 +128,8 @@ export const STATUSES = ['draft', 'active', 'rejected', 'approved', 'executing',
 export type Status = (typeof STATUSES)[number];
 const V3_STATUSES: readonly Status[] = ['draft', 'active', 'approved', 'executed', 'rejected', 'cancelled'];
 
-/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds). */
-const LAST_SECOND = 8.64e12;
+/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds), less the longest waiting time that can be added. */
+const LAST_SECOND = 8.64e12 - 2 ** 32;
 
 export interface ProposalState {
   readonly multisig: string;

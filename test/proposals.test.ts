@@ -449,13 +449,34 @@ describe('Squads v3', () => {
   });
 });
 
+describe('risks that must not get lower', () => {
+  const now = { squads: 'v4' as const, threshold: 3, timeLock: 0, voters: M.slice(0, 5), members: 5 };
+  it('no waiting time is high, also where there was none before', () => {
+    expect(settingsChanges([{ what: 'SetTimeLock', timeLock: 0 }], now, 0)[0]).toMatchObject({ code: 'time-lock', risk: 'high' });
+    expect(settingsChanges([{ what: 'SetTimeLock', timeLock: 60 }], now, 0)[0]).toMatchObject({ code: 'time-lock', risk: 'review' });
+  });
+  it('a spending limit is high: it pays without a vote', () => {
+    const limit = { what: 'AddSpendingLimit' as const, vaultIndex: 0, mint: PROGRAMS.system, amount: 5n, period: 'Day' as const, members: [M[0]!], destinations: [] };
+    expect(settingsChanges([limit], now, 0)[0]).toMatchObject({ code: 'spending-limit-add', risk: 'high', detail: { members: 1, destinations: 0 } });
+  });
+  it('a payment with bytes after it is not a payment this tool decodes', async () => {
+    const plain = sol(key('payee'));
+    const r = await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'active'), vaultTx(1, [{ ...plain, data: Buffer.concat([plain.data, Buffer.from([0])]) }])] }));
+    expect(r.of('CHANGE')[0]).toContain('risk=not-judged');
+    expect(r.code).toBe(1);
+  });
+});
+
 describe('it fails closed', () => {
   const bad = upgrade(key('program'), key('buffer'));
   it('a proposal that is there and does not parse may still run, at an old number too: exit 2', async () => {
     const whole = proposal(1, 'approved', 3);
     const never = Buffer.from(whole);
     never.writeBigInt64LE(2n ** 62n, 8 + 32 + 8 + 1);
-    for (const p of [whole.subarray(0, 60), never, Buffer.alloc(0)]) {
+    // A date that holds, and no longer does with the waiting time on top.
+    const last = Buffer.from(whole);
+    last.writeBigInt64LE(8_640_000_000_000n, 8 + 32 + 8 + 1);
+    for (const p of [whole.subarray(0, 60), never, last, Buffer.alloc(0)]) {
       const r = await check(chain(multisig({ newest: 1, stale: 1 }), { 1: [p, vaultTx(1, [bad])] }));
       expect(r.of('PROPOSAL')[0]).toContain('index=1 status=not-read can-run=unknown');
       expect(r.text).toContain('says="Could not read the proposal."');
@@ -511,10 +532,19 @@ describe('it fails closed', () => {
     expect(found.text).toContain('PROPOSAL index=2 status=approved can-run=yes');
     expect(found.text).toContain('what=program-upgrade');
     expect(found.text).toContain('transactions=2');
-    // One that is new at every look: nothing is said about proposals that were not read together.
-    const never = await at((n) => until(n, false));
+    // One that is new at every look: the last reading is told, with the approved upgrade in it, and it is never calm.
+    const never = await at((n) => {
+      const c = until(n, false);
+      return { ...c, [v4Proposal(MS, 1n)]: [SQUADS_V4, proposal(1, 'approved', 3)], [v4Transaction(MS, 1n)]: [SQUADS_V4, vaultTx(1, [bad])] };
+    });
     expect(never.code).toBe(2);
-    expect(never.out).toEqual([`NOT-CHECKED ${MS} the multisig ${MS} changed each time it was read, so its proposals were not read together`]);
+    expect(never.out[0]).toBe(`NOT-CHECKED ${MS} the multisig changed each time it was read, so a newer proposal can be missing. This is what the last reading found.`);
+    expect(never.text).toContain('PROPOSAL index=1 status=approved can-run=yes');
+    expect(never.text).toContain('what=program-upgrade');
+    const calm = await at((n) => until(n, false));
+    expect(calm.code).toBe(2);
+    expect(calm.out.at(-1)).toContain('0 can still run');
+    expect(calm.out.at(-1)).toContain('1 part(s) not read');
   });
   it('drafts of one member never push out the parts of an approved one', async () => {
     const extra: Accounts = { [v4BatchItem(MS, 1n, 1)]: [SQUADS_V4, batchItem([bad])], [v4BatchItem(MS, 2n, 1)]: [SQUADS_V4, batchItem([unknownIx])] };

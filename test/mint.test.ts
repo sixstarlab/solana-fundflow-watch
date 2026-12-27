@@ -109,6 +109,10 @@ describe('who controls a key', () => {
     expect(fewestKeys({ m: 3, signers: [A, A, B, C] }, all)).toBe(2);
     expect(fewestKeys({ m: 2, signers: [A, B, '11111111111111111111111111111111'] }, all)).toBe(2);
     expect(fewestKeys({ m: 3, signers: [A, B, D] }, (k) => k !== D)).toBe(null);
+    // The zero key can never sign, so its places fill nothing.
+    const zero = '11111111111111111111111111111111';
+    expect(fewestKeys({ m: 2, signers: [zero, zero, A] }, all)).toBe(null);
+    expect(fewestKeys({ m: 2, signers: [zero, zero, A, B] }, all)).toBe(2);
   });
   it('places held by programs only: it does not claim a number', async () => {
     const ms = offKey('token-ms');
@@ -201,6 +205,21 @@ describe('who controls a key', () => {
     // Without a transaction that shows the governance account the treasury cannot be followed, and that is said.
     expect(r.key('mint')).toMatch(/grade=(unknown|pda_other|dao_pda)/);
     expect(r.key('mint')).not.toContain('via=key');
+  });
+  it('a key that a program this tool does not know holds: could not prove which one, exit 2', async () => {
+    const held = offKey('held-by-a-program');
+    const r = await check({ [MINT]: [TOKEN, mint({ mint: held })], [held]: [key('some-program'), Buffer.alloc(40)] });
+    expect(r.key('mint')).toContain('grade=pda_other');
+    expect(r.key('mint')).toContain('unproven=yes');
+    expect(r.key('mint')).toContain('Another program controls it, and this check could not prove which one.');
+    expect(r.out.at(-1)).toBe('CHECK mint: 1 asked, 0 checked, 1 not checked in full');
+    expect(r.code).toBe(2);
+  });
+  it('an address that has a private key and holds a program: it is not called a wallet', async () => {
+    const r = await check({ [MINT]: [TOKEN, mint({ mint: A })], [A]: [LOADER, programAccount(key('a-data'))], [key('a-data')]: [LOADER, programDataAccount(B)] });
+    expect(r.key('mint')).not.toContain('via=key');
+    expect(r.key('mint')).toContain('This is the address of a program itself');
+    expect(r.code).toBe(2);
   });
   it('nothing at an address that has no private key: could not tell', async () => {
     const r = await check({ [MINT]: [TOKEN, mint({ mint: offKey('nothing') })] });

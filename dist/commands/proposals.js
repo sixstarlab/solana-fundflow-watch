@@ -229,9 +229,10 @@ async function readProposals(rpc, address, o = {}) {
         // a newer proposal was never looked for. When it changed, the reading starts again from it.
         const now = (await readAll(node, [multisig])).get(multisig) ?? null;
         if (now !== null && now.owner === acct.owner && now.bytes.equals(acct.bytes))
-            return answer(rpc, node, { address, multisig, asked, state, acct: now, waitFloor }, read);
+            return answer(rpc, node, { address, multisig, asked, state, acct: now, waitFloor, settled: true }, read);
+        // What the last reading found is still told. Otherwise one member who keeps adding proposals would hide the others.
         if (again === STARTS_AGAIN_MAX)
-            throw new rpc_1.RpcError(`the multisig ${multisig} changed each time it was read, so its proposals were not read together`);
+            return answer(rpc, node, { address, multisig, asked, state, acct: acct, waitFloor, settled: false }, read);
         acct = now;
         state = now === null ? null : (0, state_1.parseMultisigState)(now.owner, now.bytes);
         if (state === null)
@@ -250,7 +251,7 @@ async function readNewest(node, multisig, state, last, asked) {
     return { held, parts: await named(node, held.map((h) => h.parts)), closed, older: first - 1n };
 }
 /** What was read, judged. */
-async function answer(rpc, node, { address, multisig, asked, state, acct, waitFloor }, { held, parts, closed, older }) {
+async function answer(rpc, node, { address, multisig, asked, state, acct, waitFloor, settled }, { held, parts, closed, older }) {
     // The one that was asked for is judged or it is an error, never left out: the node can be behind, or it was closed meanwhile.
     if (asked !== null && !held.some((h) => h.proposal === address || h.transaction === address))
         throw new rpc_1.RpcError(`${address} is transaction ${asked}, and the node did not give it again with its multisig, whose newest is ${state.newest}`);
@@ -273,7 +274,7 @@ async function answer(rpc, node, { address, multisig, asked, state, acct, waitFl
         return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: (0, judge_1.worst)(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
     });
     const settings = await (0, check_1.readMultisig)(rpc, multisig, acct, waitFloor).catch((e) => (e instanceof Error ? e.message : String(e)));
-    return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older, slot: node.slot };
+    return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older, slot: node.slot, settled };
 }
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
 const CODE_AT = 37;
@@ -419,6 +420,10 @@ async function checkProposals(address, io) {
     }
     const s = a.state;
     let notRead = 0;
+    if (!a.settled) {
+        notRead += 1;
+        io.say(`NOT-CHECKED ${address} the multisig changed each time it was read, so a newer proposal can be missing. This is what the last reading found.`);
+    }
     if (typeof a.settings === 'string') {
         notRead += 1;
         io.say(`MULTISIG ${a.multisig} NOT-READ (${a.settings})`);

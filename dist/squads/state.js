@@ -120,8 +120,8 @@ function parseMultisigState(owner, b) {
 }
 exports.STATUSES = ['draft', 'active', 'rejected', 'approved', 'executing', 'executed', 'cancelled'];
 const V3_STATUSES = ['draft', 'active', 'approved', 'executed', 'rejected', 'cancelled'];
-/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds). */
-const LAST_SECOND = 8.64e12;
+/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds), less the longest waiting time that can be added. */
+const LAST_SECOND = 8.64e12 - 2 ** 32;
 /** The approvals a proposal holds, each voter once. */
 const distinct = (keys) => new Set(keys).size;
 function parseProposal(b) {

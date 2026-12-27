@@ -102,8 +102,8 @@ async function checkMints(mints, io) {
                         seen.set(id, holderOf(io.rpc, address, role, mintProgram));
                     const h = await seen.get(id);
                     const g = (0, keySafety_1.gradeOf)(h.path);
-                    // A holder nobody could name is a key that was not checked.
-                    if (h.path.kind === 'unknown')
+                    // A holder nobody could name is a key that was not checked. A program that could not be named is one as well.
+                    if (h.path.kind === 'unknown' || g.grade === 'pda_other')
                         notRead += 1;
                     io.say(`KEY power=${role} address=${address} via=${h.via} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven || g.grade === 'pda_other' || h.path.kind === 'unknown' ? 'yes' : 'no'} says=${JSON.stringify(`${mint_1.ROLE_WORDS[role]}. ${holderWords(h)}`)}`);
                 }
