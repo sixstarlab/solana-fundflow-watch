@@ -79,6 +79,8 @@ export const VOTE = 2;
 
 /** A multisig's settings, as far as proposals need them. For v3 every member votes and there is no wait. */
 export interface Council {
+  /** Which Squads: v3 keeps the approvals needed at or under the number of members by itself (see `after` in judge.ts). */
+  readonly squads: 'v4' | 'v3';
   readonly threshold: number;
   readonly timeLock: number;
   readonly voters: readonly string[];
@@ -86,7 +88,6 @@ export interface Council {
 }
 
 export interface MultisigState extends Council {
-  readonly squads: 'v4' | 'v3';
   readonly configAuthority: string | null;
   /** The number of the newest transaction. */
   readonly newest: bigint;

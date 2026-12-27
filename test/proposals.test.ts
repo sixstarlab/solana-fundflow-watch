@@ -8,6 +8,7 @@ import { run } from '../src/cli';
 import { BATCH_ITEMS_MAX, GROUP, checkProposals, readProposals, upgradeCode } from '../src/commands/proposals';
 import { ADDRESS_LOOKUP_TABLE_PROGRAM, PROGRAMS } from '../src/decode';
 import type { Rpc } from '../src/rpc';
+import { judgeTogether, settingsChanges } from '../src/squads/judge';
 import { canStillRun, parseStoredTransaction, v3Instruction, v3Transaction, v3Vault, v4BatchItem, v4Proposal, v4Transaction, v4Vault } from '../src/squads/state';
 import { SQUADS_V3, SQUADS_V4, ZERO, memberKeys, offKey } from './fixtures/accounts';
 import { disc, i64, key, keyBytes, str, u16, u32, u64 } from './helpers';
@@ -278,7 +279,7 @@ describe('batches', () => {
     expect(missing.text).toContain('says="Could not read transaction 1 of this batch."');
     const ran = await check(accounts(1));
     expect(ran.code).toBe(0);
-    expect(ran.text).toContain('says="1 of the 2 transactions in this batch have already run."');
+    expect(ran.text).toContain('says="Already run: 1 of the 2 transactions in this batch."');
   });
   it('an empty batch is not judged as fine: more can be added while it is a draft', async () => {
     const r = await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'draft', 0), batchTx(1, 0)] }));
@@ -346,6 +347,31 @@ describe('Squads v3', () => {
     const r = await check(accounts([{ program: SQUADS_V3, accounts: [MS3], data }]), MS3);
     expect(r.of('CHANGE').map((l) => /what=(\S+) risk=(\S+)/.exec(l)!.slice(1))).toEqual([['member-remove', 'review'], ['threshold', 'high']]);
     expect(r.of('CHANGE')[1]).toContain('This leaves 1 of 4 voters able to act, with no waiting time');
+  });
+  // squads-mpl lib.rs remove_member and change_threshold: v3 lowers the approvals to the number of members by itself.
+  it('removing one of two members of a 2 of 2 leaves one key: high', async () => {
+    const data = Buffer.concat([disc('global:remove_member'), keyBytes(M[1]!)]);
+    const r = await check(accounts([{ program: SQUADS_V3, accounts: [MS3], data }], 1, 'active', ms3({ threshold: 2, newest: 1, members: M.slice(0, 2) })), MS3);
+    expect(r.of('CHANGE')[0]).toContain('what=member-remove risk=high');
+    expect(r.of('CHANGE')[0]).toContain('This leaves 1 of 1 voters able to act, with no waiting time');
+    expect(r.code).toBe(1);
+  });
+  it('a threshold above the number of members is the number of members', async () => {
+    const data = Buffer.concat([disc('global:change_threshold'), u16(99)]);
+    const r = await check(accounts([{ program: SQUADS_V3, accounts: [MS3], data }]), MS3);
+    expect(r.of('CHANGE')[0]).toContain('Changes the approvals needed from 3 to 5.');
+    const both = Buffer.concat([disc('global:remove_member_and_change_threshold'), keyBytes(M[1]!), u16(99)]);
+    const s = await check(accounts([{ program: SQUADS_V3, accounts: [MS3], data: both }], 1, 'active', ms3({ threshold: 2, newest: 1, members: M.slice(0, 2) })), MS3);
+    expect(s.of('CHANGE')[1]).toContain('what=threshold risk=high');
+    expect(s.of('CHANGE')[1]).toContain('This leaves 1 of 1 voters able to act');
+  });
+  it('two waiting proposals that each remove one of three members leave one key together: both high', () => {
+    const now = { squads: 'v3' as const, threshold: 2, timeLock: 0, voters: M.slice(0, 3), members: 3 };
+    const items = [M[0]!, M[1]!].map((member) => ({ isConfig: false, actions: [{ what: 'RemoveMember' as const, member }], changes: settingsChanges([{ what: 'RemoveMember', member }], now, 0) }));
+    expect(items.map((i) => i.changes[0]!.risk)).toEqual(['review', 'review']);
+    expect(judgeTogether(items, now, 0).map((c) => c[0]!.risk)).toEqual(['high', 'high']);
+    // Squads v4 refuses fewer voters than approvals, so there nothing is left behind.
+    expect(judgeTogether(items, { ...now, squads: 'v4' }, 0).map((c) => c[0]!.risk)).toEqual(['review', 'review']);
   });
   it('the address of a v3 transaction finds its multisig', async () => {
     expect((await check(accounts([sol(key('payee'))]), T1)).of('MULTISIG')[0]).toContain(MS3);

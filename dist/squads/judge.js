@@ -18,11 +18,19 @@ const ORDER = ['high', 'not-judged', 'review', 'low'];
 const worst = (risks) => ORDER.find((r) => risks.includes(r)) ?? 'not-judged';
 exports.worst = worst;
 const change = (code, risk, detail = {}) => ({ code, risk, detail });
+/**
+ * The approvals a council needs after `threshold` was asked for. Squads v3 lowers a number above its members to the number of
+ * members, both when it is set and when a member goes (squads-mpl lib.rs `change_threshold`, `remove_member`), so a 2 of 2 that
+ * loses a member is a 1 of 1. Squads v4 refuses such a change (`Multisig::invariant`), so the number stays as asked.
+ */
+const approvals = (threshold, c) => (c.squads === 'v3' ? Math.min(threshold, Math.max(1, c.voters.length)) : threshold);
 /** One change of settings, seen from the settings before it. */
 function settingsChange(a, now) {
     switch (a.what) {
-        case 'ChangeThreshold':
-            return change('threshold', a.threshold < now.threshold ? 'high' : 'review', { from: now.threshold, to: a.threshold });
+        case 'ChangeThreshold': {
+            const to = approvals(a.threshold, now);
+            return change('threshold', to < now.threshold ? 'high' : 'review', { from: now.threshold, to });
+        }
         case 'SetTimeLock':
             return change('time-lock', a.timeLock < now.timeLock || a.timeLock === 0 ? 'high' : 'review', { from: now.timeLock, to: a.timeLock });
         case 'AddMember':
@@ -43,13 +51,15 @@ function settingsChange(a, now) {
 function after(a, c) {
     switch (a.what) {
         case 'ChangeThreshold':
-            return { ...c, threshold: a.threshold };
+            return { ...c, threshold: approvals(a.threshold, c) };
         case 'SetTimeLock':
             return { ...c, timeLock: a.timeLock };
         case 'AddMember':
             return (a.permissions & 2) !== 0 && !c.voters.includes(a.member) ? { ...c, voters: [...c.voters, a.member] } : c;
-        case 'RemoveMember':
-            return { ...c, voters: c.voters.filter((v) => v !== a.member) };
+        case 'RemoveMember': {
+            const left = { ...c, voters: c.voters.filter((v) => v !== a.member) };
+            return { ...left, threshold: approvals(left.threshold, left) };
+        }
         default:
             return c;
     }

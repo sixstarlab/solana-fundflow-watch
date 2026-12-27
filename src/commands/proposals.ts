@@ -311,7 +311,7 @@ export function changeWords(c: Change): string {
       case 'batch-empty':
         return 'This batch is empty. Transactions can be added while it is a draft.';
       case 'batch-partly-run':
-        return `${d.executed} of the ${d.size} transactions in this batch have already run.`;
+        return `Already run: ${d.executed} of the ${d.size} transactions in this batch.`;
       case 'batch-step-closed':
         return `Transaction ${d.step} of this batch has run and its account is closed.`;
       case 'no-instructions':
