@@ -393,3 +393,21 @@ A thirty-seventh set was signed 2026-12-27 at 09:01:50 UTC, for version 0.1.10: 
 | TO-4163 | The `fail-on-weak` description | `action.yml` |
 | TO-4164 | The `weak` output description | `action.yml` |
 | TO-4165 | The v0.1.10 release notes | GitHub release `v0.1.10` |
+
+A thirty-eighth set was signed 2026-12-27 at 15:44:46 UTC, for version 0.1.11: two new commands, `check proposals` and `check mint`, and `check program` reads Serum multisigs and more governance programs.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3814 | The sentence on the test that `npm test` skips | `README.md` |
+| TO-3815 | The Serum multisig in the `check program` row | `README.md` |
+| TO-3818 and TO-3819 | The number of accounts and the governance program sentences in the `check program` limits | `README.md` |
+| TO-3824 | The threshold and ` members=N` on the `FOUND` line in `replay window` | `src/commands/drift.ts` |
+| TO-3825 to TO-3827 | The `CONTROL` reasons when another DAO can change the governance program | `src/commands/program.ts` |
+| TO-3828 | The `PATH role=governance-program` line | `src/commands/program.ts` |
+| TO-4176 to TO-4230 | The `check proposals` lines: what each step changes, what was not read, and the last line | `src/commands/proposals.ts` |
+| TO-4231 to TO-4249 | What a key can do, in `check mint` | `src/mint.ts` |
+| TO-4250 to TO-4269 | Who controls a key, and the other `check mint` lines | `src/commands/mint.ts` |
+| TO-4270 | The help text of the two commands and of `check program`, and three errors on the command line | `src/cli.ts` |
+| TO-4271 to TO-4284 | The README rows, examples and limits for version 0.1.11 | `README.md` |
+| TO-4285 | The sentence on the public program sources | `README.md` |
+| TO-4286 | The v0.1.11 release notes | GitHub release `v0.1.11` |
