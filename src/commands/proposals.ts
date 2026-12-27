@@ -32,6 +32,9 @@ export const V3_STEPS_MAX = 5000;
 /** A waiting time shorter than an hour counts as none here unless --wait-floor says otherwise: a second gives no one time to step in. */
 export const WAIT_FLOOR_DEFAULT = 3600;
 
+/** How often the reading starts again because the multisig itself changed meanwhile. */
+const STARTS_AGAIN_MAX = 2;
+
 type Account = { readonly owner: string; readonly bytes: Buffer } | null;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -69,13 +72,13 @@ async function readAll(node: Node, addresses: readonly string[]): Promise<Map<st
 /** Something is stored at this address. SOL sent to an address that holds no account of its own leaves an empty system account. */
 const isThere = (a: Account): boolean => a !== null && !(a.owner === PROGRAMS.system && a.bytes.length === 0);
 
-/** How many of each one's parts are read when all of them together may be `most`: those that can still run first, then in order. */
-function share(sizes: readonly number[], first: readonly boolean[], most: number): number[] {
+/** How many of each one's parts are read when all of them together may be `most`: by turn (0 first), then in order. */
+function share(sizes: readonly number[], turns: readonly number[], most: number): number[] {
   const out = sizes.map(() => 0);
   let room = most;
-  for (const turn of [true, false])
+  for (const turn of [0, 1, 2, 3])
     sizes.forEach((n, i) => {
-      if (first[i] !== turn) return;
+      if (turns[i] !== turn) return;
       out[i] = Math.min(n, room);
       room -= out[i]!;
     });
@@ -154,6 +157,15 @@ function isOpen(status: RowStatus, index: bigint, stale: bigint, isConfig: boole
   return status === 'not-opened' ? index > stale : canStillRun(status, index, stale, isConfig);
 }
 
+/**
+ * Whose parts are read first when there are more than one run reads: what is approved, then what is being voted on, then what
+ * only waits to be opened, then what cannot run. One member can make any number of drafts, and they never push out the rest.
+ */
+function turnOf(status: RowStatus, open: boolean): number {
+  if (!open) return 3;
+  return status === 'draft' || status === 'not-opened' ? 2 : status === 'active' ? 1 : 0;
+}
+
 async function heldV4(node: Node, multisig: string, indexes: readonly bigint[], stale: bigint): Promise<{ held: Held[]; closed: number }> {
   const at = indexes.map((index) => ({ index, proposal: v4Proposal(multisig, index), transaction: v4Transaction(multisig, index) }));
   const accounts = await readAll(node, at.flatMap((a) => [a.proposal, a.transaction]));
@@ -173,7 +185,7 @@ async function heldV4(node: Node, multisig: string, indexes: readonly bigint[], 
     return [{ ...a, p: pOk ? p : null, t: tOk ? t : null, badProposal, status }];
   });
   const sizes = found.map((f) => (f.t?.kind === 'batch' ? f.t.size : 0));
-  const reads = share(sizes, found.map((f) => isOpen(f.status, f.index, stale, false)), BATCH_ITEMS_MAX);
+  const reads = share(sizes, found.map((f) => turnOf(f.status, isOpen(f.status, f.index, stale, false))), BATCH_ITEMS_MAX);
   const items = found.map((f, i) => Array.from({ length: reads[i]! }, (_, n) => v4BatchItem(multisig, f.index, n + 1)));
   const itemAccounts = await readAll(node, items.flat());
   const held = found.map((f, i): Held => {
@@ -209,7 +221,7 @@ async function heldV3(node: Node, multisig: string, indexes: readonly bigint[], 
     const ok = t !== null && t.multisig === multisig && t.index === a.index;
     return [{ ...a, t: ok ? t : null, status: ok ? t.status : ('not-read' as const) }];
   });
-  const reads = share(found.map((f) => f.t?.instructions ?? 0), found.map((f) => isOpen(f.status, f.index, stale, false)), V3_STEPS_MAX);
+  const reads = share(found.map((f) => f.t?.instructions ?? 0), found.map((f) => turnOf(f.status, isOpen(f.status, f.index, stale, false))), V3_STEPS_MAX);
   const steps = found.map((f, i) => Array.from({ length: reads[i]! }, (_, n) => v3Instruction(f.transaction, n + 1)));
   const stepAccounts = await readAll(node, steps.flat());
   const held = found.map((f, i): Held => {
@@ -248,14 +260,50 @@ export async function readProposals(rpc: Rpc, address: string, o: { last?: numbe
     if (state === null) throw new RpcError(`the multisig ${multisig} did not read`);
   }
   const last = BigInt(o.last ?? LAST_DEFAULT);
+  for (let again = 0; ; again += 1) {
+    const read = await readNewest(node, multisig, state, last, asked);
+    // The multisig once more, now that everything else is read. The first answer can come from a node that was behind, and then
+    // a newer proposal was never looked for. When it changed, the reading starts again from it.
+    const now: Account = (await readAll(node, [multisig])).get(multisig) ?? null;
+    if (now !== null && now.owner === acct!.owner && now.bytes.equals(acct!.bytes)) return answer(rpc, node, { address, multisig, asked, state, acct: now, waitFloor }, read);
+    if (again === STARTS_AGAIN_MAX) throw new RpcError(`the multisig ${multisig} changed each time it was read, so its proposals were not read together`);
+    acct = now;
+    state = now === null ? null : parseMultisigState(now.owner, now.bytes);
+    if (state === null) throw new RpcError(`the multisig ${multisig} did not read`);
+  }
+}
+
+interface Newest {
+  readonly held: readonly Held[];
+  /** The instructions of each one, with the accounts its lookup tables name. */
+  readonly parts: readonly (readonly RawInstruction[])[];
+  readonly closed: number;
+  readonly older: bigint;
+}
+
+/** The newest `last` transactions, and the one that was asked for. */
+async function readNewest(node: Node, multisig: string, state: MultisigState, last: bigint, asked: bigint | null): Promise<Newest> {
   const first = state.newest > last ? state.newest - last + 1n : 1n;
   const indexes: bigint[] = [];
   for (let i = state.newest; i >= first; i -= 1n) indexes.push(i);
   if (asked !== null && asked >= 1n && asked < first) indexes.push(asked);
   const { held, closed } = await (state.squads === 'v4' ? heldV4 : heldV3)(node, multisig, indexes, state.stale);
+  return { held, parts: await named(node, held.map((h) => h.parts)), closed, older: first - 1n };
+}
+
+interface About {
+  readonly address: string;
+  readonly multisig: string;
+  readonly asked: bigint | null;
+  readonly state: MultisigState;
+  readonly acct: NonNullable<Account>;
+  readonly waitFloor: number;
+}
+
+/** What was read, judged. */
+async function answer(rpc: Rpc, node: Node, { address, multisig, asked, state, acct, waitFloor }: About, { held, parts, closed, older }: Newest): Promise<ProposalsAnswer> {
   // The one that was asked for is judged or it is an error, never left out: the node can be behind, or it was closed meanwhile.
   if (asked !== null && !held.some((h) => h.proposal === address || h.transaction === address)) throw new RpcError(`${address} is transaction ${asked}, and the node did not give it again with its multisig, whose newest is ${state.newest}`);
-  const parts = await named(node, held.map((h) => h.parts));
   const now = state;
   const judged = held.map((h, i) => {
     const actions = h.isConfig ? h.actions : ownSettings(parts[i]!, multisig);
@@ -273,8 +321,8 @@ export async function readProposals(rpc: Rpc, address: string, o: { last?: numbe
     const all = n < 0 ? changes : together[n]!;
     return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: worst(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
   });
-  const settings = await readMultisig(rpc, multisig, acct!, waitFloor).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
-  return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older: first - 1n, slot: node.slot };
+  const settings = await readMultisig(rpc, multisig, acct, waitFloor).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older, slot: node.slot };
 }
 
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */

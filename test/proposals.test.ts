@@ -488,8 +488,42 @@ describe('it fails closed', () => {
     expect(older.code).toBe(2);
     expect(older.text).toContain('the node answered from slot 900, older than the 1000 it answered from before');
     expect((await at((p) => ({ value: none(p) }))).code).toBe(2);
-    expect((await at((p) => ({ context: { slot: 1000 }, value: none(p) }))).code).toBe(0);
+    // The proposals are gone and the multisig is not: closed. The multisig gone as well: it did not read.
+    const closed = async (p: readonly unknown[]) => ({ context: { slot: 1000 }, value: (p[0] as string[])[0] === MS ? ((await base('getMultipleAccounts', p)) as { value: unknown[] }).value : none(p) });
+    expect((await at(closed)).code).toBe(0);
+    expect((await at((p) => ({ context: { slot: 1000 }, value: none(p) }))).text).toBe(`NOT-CHECKED ${MS} the multisig ${MS} did not read`);
     expect(new Set(asked)).toEqual(new Set([1000]));
+  });
+  it('a first answer from a node that is behind: the multisig is read again at the end, and a newer proposal is found', async () => {
+    const until = (n: number, waits: boolean): Accounts =>
+      chain(multisig({ newest: n }), Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, [proposal(i + 1, waits && i + 1 === n ? 'approved' : 'executed', 3), vaultTx(i + 1, [waits && i + 1 === n ? bad : sol(key('payee'))])]])));
+    const at = async (which: (n: number) => Accounts) => {
+      let n = 0;
+      const rpc = (async (m: string, p: readonly unknown[]) => {
+        if (m === 'getMultipleAccounts') n += 1;
+        return { ...((await rpcOf(which(n))(m, p)) as object), context: { slot: 100 + n } };
+      }) as Rpc;
+      const out: string[] = [];
+      return { code: await checkProposals(MS, { rpc, say: (l) => out.push(l) }), out, text: out.join('\n') };
+    };
+    const found = await at((n) => (n === 1 ? until(1, false) : until(2, true)));
+    expect(found.code).not.toBe(0);
+    expect(found.text).toContain('PROPOSAL index=2 status=approved can-run=yes');
+    expect(found.text).toContain('what=program-upgrade');
+    expect(found.text).toContain('transactions=2');
+    // One that is new at every look: nothing is said about proposals that were not read together.
+    const never = await at((n) => until(n, false));
+    expect(never.code).toBe(2);
+    expect(never.out).toEqual([`NOT-CHECKED ${MS} the multisig ${MS} changed each time it was read, so its proposals were not read together`]);
+  });
+  it('drafts of one member never push out the parts of an approved one', async () => {
+    const extra: Accounts = { [v4BatchItem(MS, 1n, 1)]: [SQUADS_V4, batchItem([bad])], [v4BatchItem(MS, 2n, 1)]: [SQUADS_V4, batchItem([unknownIx])] };
+    const list = { 1: [proposal(1, 'approved', 3), batchTx(1, 1)], 2: [proposal(2, 'active', 1), batchTx(2, 1)], 3: [proposal(3, 'draft', 0), batchTx(3, BATCH_ITEMS_MAX)] } as const;
+    const a = (await readProposals(rpcOf(chain(multisig({ newest: 3 }), list, extra)), MS))!;
+    const row = (n: bigint) => a.rows.find((r) => r.index === n)!;
+    expect(row(1n).changes.map((c) => c.code)).toEqual(['program-upgrade']);
+    expect(row(2n).unread).toBe(0);
+    expect(row(3n).changes.at(-1)!.detail).toMatchObject({ part: 'batch', read: BATCH_ITEMS_MAX - 2, size: BATCH_ITEMS_MAX });
   });
   it('a proposal that was asked for is judged or it is an error: a multisig that does not know it yet, one that is closed meanwhile', async () => {
     const ahead = chain(multisig({ newest: 1 }), { 2: [proposal(2, 'approved', 3), vaultTx(2, [bad])] });
