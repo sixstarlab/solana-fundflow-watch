@@ -378,3 +378,18 @@ A thirty-sixth set was signed 2026-12-24 at 02:23:16 UTC: the track record says 
 | TO-3861 | The Drift sentence, replacing that part of TO-3617 | `docs/TRACK_RECORD.md` |
 | TO-3862 | The nonce account sentences in the `window-drift.txt` entry, added to TO-3615 | `docs/results/README.md` |
 | TO-3864 | The first line, on what can be re-run | `docs/TRACK_RECORD.md` |
+
+A thirty-seventh set was signed 2026-12-27 at 09:01:50 UTC, for version 0.1.10: a multisig voter that is a program address is not a proven key, and the Action's `fail-on-weak` takes only true or false.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-3823 | `unproven=yes` on `PATH` and `CONTROL` lines when another program's address is in control | `src/commands/program.ts` |
+| TO-3830 | The `CONTROL` reason when several voters are program addresses | `src/commands/program.ts` |
+| TO-3831 | The same reason for one voter | `src/commands/program.ts` |
+| TO-3832 | The `check multisig` row and the `weak=program-voters` word, replacing that part of TO-3634 | `README.md` |
+| TO-3833 | The sentence at the end of the `check program` row | `README.md` |
+| TO-3834 | The Limits sentence on keys and people | `README.md` |
+| TO-4162 | The error for a `fail-on-weak` that is not true or false | `scripts/action-check.sh` |
+| TO-4163 | The `fail-on-weak` description | `action.yml` |
+| TO-4164 | The `weak` output description | `action.yml` |
+| TO-4165 | The v0.1.10 release notes | GitHub release `v0.1.10` |
