@@ -120,6 +120,8 @@ function parseMultisigState(owner, b) {
 }
 exports.STATUSES = ['draft', 'active', 'rejected', 'approved', 'executing', 'executed', 'cancelled'];
 const V3_STATUSES = ['draft', 'active', 'approved', 'executed', 'rejected', 'cancelled'];
+/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds). */
+const LAST_SECOND = 8.64e12;
 /** The approvals a proposal holds, each voter once. */
 const distinct = (keys) => new Set(keys).size;
 function parseProposal(b) {
@@ -130,6 +132,9 @@ function parseProposal(b) {
         if (status === undefined)
             return null;
         const since = status === 'executing' ? null : Number(r.i64());
+        // A number no clock can show was never written by Squads, so these bytes are not a proposal.
+        if (since !== null && Math.abs(since) > LAST_SECOND)
+            return null;
         r.u8();
         const approvals = distinct(r.list(32, () => r.key()));
         r.list(32, () => r.key());

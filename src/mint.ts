@@ -141,6 +141,14 @@ export function parseMint(owner: string, bytes: Uint8Array): Mint | null {
 const MULTISIG_BYTES = 355;
 const MULTISIG_MAX = 11;
 
+/**
+ * Whether the token program of a mint reads this account as a multisig and asks for its signers, not for the address itself
+ * (`validate_owner`): exactly 355 bytes, owned by the program that runs the mint. Token-2022 takes one of the original
+ * program too.
+ */
+export const isTokenMultisigFor = (mintProgram: string, owner: string, bytes: Uint8Array): boolean =>
+  bytes.length === MULTISIG_BYTES && (owner === mintProgram || (mintProgram === PROGRAMS.token2022 && owner === PROGRAMS.splToken));
+
 /** A token program's own multisig: u8 m, u8 n, u8 initialized, then 11 key places. It has no waiting time and its keys never change. */
 export function parseTokenMultisig(owner: string, bytes: Uint8Array): { readonly m: number; readonly signers: readonly string[] } | null {
   const b = Buffer.from(bytes);

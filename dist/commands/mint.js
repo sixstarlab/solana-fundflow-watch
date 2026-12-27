@@ -12,13 +12,15 @@ const program_1 = require("./program");
 const isPlainKey = (a) => (0, keySafety_1.classifyAuthorityAddress)(a).kind === 'one_key';
 async function holderOf(rpc, address, role, mintProgram) {
     const plain = (0, keySafety_1.classifyAuthorityAddress)(address);
-    const acct = await (0, rpc_1.accountBytes)(rpc, address);
+    const acct = await (0, program_1.readAccount)(rpc, address);
     // A key needs no account of its own to sign.
     if (acct === null && plain.kind === 'one_key')
         return { path: plain, via: 'key' };
     // A token multisig works for the powers the token program itself checks; metadata, group and hook programs check a plain signature.
-    const ms = acct !== null && acct.owner === mintProgram && !['metadata', 'group', 'transfer-hook-program'].includes(role) ? (0, mint_1.parseTokenMultisig)(acct.owner, acct.bytes) : null;
-    if (ms !== null) {
+    if (acct !== null && !['metadata', 'group', 'transfer-hook-program'].includes(role) && (0, mint_1.isTokenMultisigFor)(mintProgram, acct.owner, acct.bytes)) {
+        const ms = (0, mint_1.parseTokenMultisig)(acct.owner, acct.bytes);
+        if (ms === null)
+            return { path: { kind: 'unknown' }, via: 'token-multisig', words: 'The token program reads this address as a token multisig, and it is not set up, so this check cannot tell who can use the power.' };
         const real = [...new Set(ms.signers.filter((s) => s !== keySafety_1.ZERO_KEY))];
         const keys = (0, mint_1.fewestKeys)(ms, isPlainKey);
         if (keys === null)
@@ -26,6 +28,10 @@ async function holderOf(rpc, address, role, mintProgram) {
         const voters = real.filter(isPlainKey).length;
         return { path: { kind: 'multisig', threshold: keys, voters, timeLockSeconds: 0, configAuthority: null, programVoters: keys > 1 ? real.length - voters : 0 }, via: 'token-multisig' };
     }
+    // Any other address with a private key signs for itself, whatever is stored there: a signature is checked against the address
+    // alone. A wallet that handed its own account to another program still holds the power.
+    if (acct !== null && !acct.executable && plain.kind === 'one_key' && role !== 'transfer-hook-program')
+        return { path: plain, via: 'key' };
     const r = await (0, program_1.readControl)(rpc, address);
     if (r === null)
         return { path: { kind: 'unknown' }, via: 'unknown', words: 'Nothing is stored at this address and it has no private key, so this check cannot tell who controls it.' };
@@ -96,7 +102,10 @@ async function checkMints(mints, io) {
                         seen.set(id, holderOf(io.rpc, address, role, mintProgram));
                     const h = await seen.get(id);
                     const g = (0, keySafety_1.gradeOf)(h.path);
-                    io.say(`KEY power=${role} address=${address} via=${h.via} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven || g.grade === 'pda_other' ? 'yes' : 'no'} says=${JSON.stringify(`${mint_1.ROLE_WORDS[role]}. ${holderWords(h)}`)}`);
+                    // A holder nobody could name is a key that was not checked.
+                    if (h.path.kind === 'unknown')
+                        notRead += 1;
+                    io.say(`KEY power=${role} address=${address} via=${h.via} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven || g.grade === 'pda_other' || h.path.kind === 'unknown' ? 'yes' : 'no'} says=${JSON.stringify(`${mint_1.ROLE_WORDS[role]}. ${holderWords(h)}`)}`);
                 }
                 catch (e) {
                     notRead += 1;

@@ -94,6 +94,12 @@ const limited = (e: RpcError, retryAfter: string | null | undefined): RpcError =
 export const scrub = (line: string): string => String(line).replace(/https?:\/\/\S+/g, '[url]');
 
 /**
+ * A line as it is printed: URLs out, and every control character, line break and mark that turns the reading direction
+ * becomes a space. Words that come from the node or the chain can then never make a line of their own, or hide one.
+ */
+export const printed = (line: string): string => scrub(line).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
+
+/**
  * `scrub`, and also every part of the node's own URL that could carry a key: its host, each path part and each query
  * value of 6 or more characters, wherever they appear without the scheme (grant bug hunt L7, 2026-12-18).
  */

@@ -92,13 +92,14 @@ Commands:
   check proposals    What each proposal of a Squads v4 or v3 multisig would change, read from the chain: every step
                      that this tool decodes, in plain words, with a risk. Give the multisig, or one of its
                      proposals. Changes of members, approvals and waiting time are judged by the council they
-                     leave behind, also together with other proposals that wait. For an upgrade it prints the
+                     leave behind, also together with other proposals that wait, and are high risk when that
+                     council is weak or its new voters alone can approve. For an upgrade it prints the
                      SHA-256 of the new code and who can still rewrite it. Shows the ones that can still run.
                      Exit code 1 when one of those is high risk or holds a step this tool does not decode,
                      2 when a part could not be read.
   check mint         Every key with power over a token: who can make more, freeze it, take it from holders or change
-                     its rules, and who controls each key. SPL Token and Token-2022. Exit code 2 when a token or
-                     one of its keys could not be checked.
+                     its rules, and who controls each key. SPL Token and Token-2022. Exit code 2 when a token
+                     could not be read or this tool cannot tell who controls one of its keys.
   check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
                      its transaction versions, and says what a reader that asks for an older version would miss.
                      Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
@@ -136,7 +137,8 @@ Options:
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
   --wait-floor <s>   check multisig, check proposals and check program: treat a waiting time shorter than s
                      seconds as no waiting time when judging weak control (default 0: only no waiting time at
-                     all counts). We suggest 3600, one hour: a wait of a few seconds gives no one time to step in.
+                     all counts; for check proposals the default is 3600). We suggest 3600, one hour: a wait of a
+                     few seconds gives no one time to step in.
   --help             This text.
   --version          The version.
 `;
@@ -266,7 +268,7 @@ function fileState(file) {
 }
 /** The whole CLI. Returns the exit code; never throws. */
 async function run(argv, io) {
-    const say = (l) => io.say((0, rpc_1.scrub)(l));
+    const say = (l) => io.say((0, rpc_1.printed)(l));
     try {
         const { words, opts } = parseArgs(argv);
         for (const k of opts.keys())
@@ -342,7 +344,7 @@ async function run(argv, io) {
         const f = rec ? rec.fetch : io.fetch;
         const rpc = io.makeRpc ? io.makeRpc(url, f) : (0, rpc_1.readOnlyRpc)(url, f, undefined, undefined, undefined, say);
         const printed = [];
-        const sayRun = rec ? (l) => { const c = (0, rpc_1.scrub)(l); printed.push(c); io.say(c); } : say;
+        const sayRun = rec ? (l) => { const c = (0, rpc_1.printed)(l); printed.push(c); io.say(c); } : say;
         if (cmd === 'replay cctp') {
             if (rest.length > 0)
                 throw new UsageError('replay cctp takes no address');
@@ -419,7 +421,7 @@ async function run(argv, io) {
             requireKeys('check proposals', rest);
             if (opts.has('all') && opts.get('all') !== true)
                 throw new UsageError('--all takes no value');
-            return await (0, proposals_1.checkProposals)(rest[0], { rpc, say, last: num(opts, 'last', proposals_1.LAST_DEFAULT, proposals_1.LAST_MAX, 1), all: opts.has('all'), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
+            return await (0, proposals_1.checkProposals)(rest[0], { rpc, say, last: num(opts, 'last', proposals_1.LAST_DEFAULT, proposals_1.LAST_MAX, 1), all: opts.has('all'), waitFloor: num(opts, 'wait-floor', proposals_1.WAIT_FLOOR_DEFAULT, WAIT_FLOOR_MAX) });
         }
         if (cmd === 'check mint') {
             if (rest.length === 0 || rest.length > 20)

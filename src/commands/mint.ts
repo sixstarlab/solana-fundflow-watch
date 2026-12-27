@@ -2,9 +2,9 @@
 // Copyright 2026 SixStar Lab
 import { PROGRAMS } from '../decode';
 import { type ControlPath, ZERO_KEY, classifyAuthorityAddress, gradeOf } from '../keySafety';
-import { type MintRole, ROLE_WORDS, fewestKeys, parseMint, parseTokenMultisig } from '../mint';
+import { type MintRole, ROLE_WORDS, fewestKeys, isTokenMultisigFor, parseMint, parseTokenMultisig } from '../mint';
 import { type Rpc, accountBytes } from '../rpc';
-import { durationWords, readControl } from './program';
+import { durationWords, readAccount, readControl } from './program';
 
 /**
  * `check mint <address>`: every key a token's mint names, what it can do, and who controls it, followed on the chain the same
@@ -27,18 +27,22 @@ const isPlainKey = (a: string): boolean => classifyAuthorityAddress(a).kind === 
 
 async function holderOf(rpc: Rpc, address: string, role: MintRole, mintProgram: string): Promise<Holder> {
   const plain = classifyAuthorityAddress(address);
-  const acct = await accountBytes(rpc, address);
+  const acct = await readAccount(rpc, address);
   // A key needs no account of its own to sign.
   if (acct === null && plain.kind === 'one_key') return { path: plain, via: 'key' };
   // A token multisig works for the powers the token program itself checks; metadata, group and hook programs check a plain signature.
-  const ms = acct !== null && acct.owner === mintProgram && !['metadata', 'group', 'transfer-hook-program'].includes(role) ? parseTokenMultisig(acct.owner, acct.bytes) : null;
-  if (ms !== null) {
+  if (acct !== null && !['metadata', 'group', 'transfer-hook-program'].includes(role) && isTokenMultisigFor(mintProgram, acct.owner, acct.bytes)) {
+    const ms = parseTokenMultisig(acct.owner, acct.bytes);
+    if (ms === null) return { path: { kind: 'unknown' }, via: 'token-multisig', words: 'The token program reads this address as a token multisig, and it is not set up, so this check cannot tell who can use the power.' };
     const real = [...new Set(ms.signers.filter((s) => s !== ZERO_KEY))];
     const keys = fewestKeys(ms, isPlainKey);
     if (keys === null) return { path: { kind: 'unknown' }, via: 'token-multisig', words: `A ${ms.m} of ${ms.signers.length} token multisig. Programs hold too many of its places to say how many keys can act.` };
     const voters = real.filter(isPlainKey).length;
     return { path: { kind: 'multisig', threshold: keys, voters, timeLockSeconds: 0, configAuthority: null, programVoters: keys > 1 ? real.length - voters : 0 }, via: 'token-multisig' };
   }
+  // Any other address with a private key signs for itself, whatever is stored there: a signature is checked against the address
+  // alone. A wallet that handed its own account to another program still holds the power.
+  if (acct !== null && !acct.executable && plain.kind === 'one_key' && role !== 'transfer-hook-program') return { path: plain, via: 'key' };
   const r = await readControl(rpc, address);
   if (r === null) return { path: { kind: 'unknown' }, via: 'unknown', words: 'Nothing is stored at this address and it has no private key, so this check cannot tell who controls it.' };
   if (role === 'transfer-hook-program') {
@@ -105,7 +109,9 @@ export async function checkMints(mints: readonly string[], io: { rpc: Rpc; say: 
           if (!seen.has(id)) seen.set(id, holderOf(io.rpc, address, role, mintProgram));
           const h = await seen.get(id)!;
           const g = gradeOf(h.path);
-          io.say(`KEY power=${role} address=${address} via=${h.via} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven || g.grade === 'pda_other' ? 'yes' : 'no'} says=${JSON.stringify(`${ROLE_WORDS[role]}. ${holderWords(h)}`)}`);
+          // A holder nobody could name is a key that was not checked.
+          if (h.path.kind === 'unknown') notRead += 1;
+          io.say(`KEY power=${role} address=${address} via=${h.via} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven || g.grade === 'pda_other' || h.path.kind === 'unknown' ? 'yes' : 'no'} says=${JSON.stringify(`${ROLE_WORDS[role]}. ${holderWords(h)}`)}`);
         } catch (e) {
           notRead += 1;
           io.say(`KEY power=${role} address=${address} NOT-READ (${e instanceof Error ? e.message : String(e)}) says=${JSON.stringify(`${ROLE_WORDS[role]}.`)}`);

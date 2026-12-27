@@ -5,9 +5,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli';
-import { BATCH_ITEMS_MAX, GROUP, checkProposals, readProposals, upgradeCode } from '../src/commands/proposals';
+import { BATCH_ITEMS_MAX, GROUP, V3_STEPS_MAX, checkProposals, readProposals, upgradeCode } from '../src/commands/proposals';
 import { ADDRESS_LOOKUP_TABLE_PROGRAM, PROGRAMS } from '../src/decode';
-import type { Rpc } from '../src/rpc';
+import { type Rpc, RpcError } from '../src/rpc';
 import { judgeTogether, settingsChanges } from '../src/squads/judge';
 import { canStillRun, parseStoredTransaction, v3Instruction, v3Transaction, v3Vault, v4BatchItem, v4Proposal, v4Transaction, v4Vault } from '../src/squads/state';
 import { SQUADS_V3, SQUADS_V4, ZERO, memberKeys, offKey } from './fixtures/accounts';
@@ -196,10 +196,10 @@ describe('the council a change leaves behind', () => {
     const r = await check(chain(multisig({ newest: 1, threshold: 2, timeLock: 0, members: two }), { 1: [proposal(1, 'active'), configTx(1, [add(M[4]!, 5)])] }));
     expect(r.of('CHANGE')[0]).toContain('risk=review');
   });
-  it('--wait-floor: a wait of 60 seconds counts as none', async () => {
+  it('a wait under one hour counts as none, unless --wait-floor says otherwise', async () => {
     const accounts = chain(multisig({ newest: 1, threshold: 2, timeLock: 60, members: two }), { 1: [proposal(1, 'active'), configTx(1, [add(M[4]!)])] });
-    expect((await check(accounts)).code).toBe(0);
-    expect((await check(accounts, MS, { waitFloor: 3600 })).code).toBe(1);
+    expect((await check(accounts)).code).toBe(1);
+    expect((await check(accounts, MS, { waitFloor: 60 })).code).toBe(0);
   });
 
   const setting = (name: string, args: Uint8Array): Ix => ({ program: SQUADS_V4, accounts: [MS, VAULT, VAULT, PROGRAMS.system], data: Buffer.concat([disc(`global:${name}`), args]) });
@@ -216,8 +216,8 @@ describe('the council a change leaves behind', () => {
   it('40 waiting changes of members answer at once, and what was not tried is high', async () => {
     const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i + 1, [proposal(i + 1, 'approved', 5), vaultTx(i + 1, [addIx(key(`new-${i}`))])] as const]));
     const nine = M.map((m) => [m, 7] as const);
-    // 49 voters at most, and 25 of them would still be a majority, so no order leaves a weak council.
-    const ms = Buffer.from(multisig({ newest: 40, threshold: 25, timeLock: 0, members: nine, authority: VAULT }));
+    // 49 voters at most and 40 of them new, so with 45 approvals no order leaves a weak council or one the new ones run.
+    const ms = Buffer.from(multisig({ newest: 40, threshold: 45, timeLock: 0, members: nine, authority: VAULT }));
     const t = Date.now();
     const r = await check(chain(ms, many));
     expect(Date.now() - t).toBeLessThan(15_000);
@@ -231,6 +231,45 @@ describe('the council a change leaves behind', () => {
   it('the wait taken away: high', async () => {
     expect((await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'active'), configTx(1, [timeLock(0)])] }))).of('CHANGE')[0]).toContain('says="Changes the waiting time from 1 day to none."');
   });
+  const fresh = memberKeys('proposals-new', 6);
+  it('new voters enough to approve on their own: high, with and without a waiting time', async () => {
+    const swap = (n: number): Buffer[] => fresh.slice(0, n).flatMap((k, i) => [add(k), remove(M[i]!)]);
+    const last = async (n: number, wait: number, more: readonly Buffer[] = []): Promise<string> => (await check(chain(multisig({ newest: 1, timeLock: wait }), { 1: [proposal(1, 'approved', 3), configTx(1, [...swap(n), ...more])] }))).of('CHANGE').at(-1)!;
+    for (const wait of [0, 86400, 30 * 86400]) {
+      expect(await last(5, wait)).toContain('risk=high');
+      expect(await last(3, wait)).toContain('weak=no new-voters=3');
+      expect(await last(2, wait)).toContain('risk=review');
+    }
+    expect(await last(5, 86400)).toContain('says="Removes ' + M[4] + ' as a member. This leaves 3 of 5 voters able to act, after 1 day. 5 of those voters are new, and they can approve without the others."');
+    // Two new voters are not enough for three approvals, and they are when the approvals go down to two in the same proposal.
+    expect(await last(2, 86400, [threshold(2)])).toContain('leaves-threshold=2 leaves-voters=5 leaves-time-lock=86400 weak=no new-voters=2');
+  });
+  it('a voter who goes and comes back is not new, and one who may not vote does not count', async () => {
+    const of = async (actions: readonly Buffer[]) => (await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'active'), configTx(1, actions)] }))).of('CHANGE').at(-1)!;
+    expect(await of([0, 1, 2].flatMap((i) => [remove(M[i]!), add(M[i]!)]))).toContain('risk=review');
+    expect(await of(fresh.slice(0, 4).map((k) => add(k, 5)))).toContain('risk=review');
+    // A member of today without a vote who is given one is a new voter.
+    const watchers = [...M.slice(0, 5).map((m) => [m, 7] as const), ...fresh.slice(0, 3).map((m) => [m, 1] as const)];
+    const given = fresh.slice(0, 3).flatMap((k) => [remove(k), add(k)]);
+    expect((await check(chain(multisig({ newest: 1, members: watchers }), { 1: [proposal(1, 'active'), configTx(1, given)] }))).of('CHANGE').at(-1)!).toContain('risk=high');
+  });
+  it('one new voter beside a one-approval council can approve alone', async () => {
+    const r = await check(chain(multisig({ newest: 1, threshold: 1, members: [[M[0]!, 7]] }), { 1: [proposal(1, 'active'), configTx(1, [add(fresh[0]!)])] }));
+    expect(r.of('CHANGE')[0]).toContain('One of those voters is new, and that one alone can approve."');
+  });
+  it('three proposals that each bring one new voter are high together', async () => {
+    const one = (i: number): Buffer => vaultTx(i + 1, [addIx(fresh[i]!)]);
+    const r = await check(chain(multisig({ newest: 3, authority: VAULT }), { 1: [proposal(1, 'active'), one(0)], 2: [proposal(2, 'active'), one(1)], 3: [proposal(3, 'active'), one(2)] }));
+    expect(r.of('CHANGE').map((l) => /risk=(\S+)/.exec(l)![1])).toEqual(['high', 'high', 'high']);
+    expect(r.of('CHANGE')[0]).toContain('Run with other proposals that wait, it leaves 3 of 8 voters able to act, after 1 day. 3 of those voters are new, and they can approve without the others."');
+  });
+  it('thirteen waiting changes of a council of 1,000 are tried in seconds', () => {
+    const now = { squads: 'v4' as const, threshold: 520, timeLock: 0, voters: Array.from({ length: 1000 }, (_, i) => `v${i}`), members: 1000 };
+    const items = Array.from({ length: 13 }, (_, i) => ({ isConfig: false, actions: [{ what: 'AddMember' as const, member: `n${i}`, permissions: 7 }], changes: settingsChanges([{ what: 'AddMember', member: `n${i}`, permissions: 7 }], now, 0) }));
+    const t = Date.now();
+    expect(judgeTogether(items, now, 0).every((c) => c[0]!.risk === 'review')).toBe(true);
+    expect(Date.now() - t).toBeLessThan(15_000);
+  }, 30_000);
   it('a member removed so that the rest is stronger: review', async () => {
     expect((await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'active'), configTx(1, [remove(M[4]!)])] }))).of('CHANGE')[0]).toContain('what=member-remove risk=review');
   });
@@ -307,11 +346,15 @@ describe('lookup tables', () => {
     const r = await check(accounts({ [table]: [ADDRESS_LOOKUP_TABLE_PROGRAM, tableBytes([key('zero'), PROGRAMS.system])] }));
     expect(r.of('CHANGE')[0]).toContain('what=sol-transfer');
   });
-  it('a table that is gone or too short leaves it not judged', async () => {
+  it('a table that is gone or too short is said and makes the exit code 2, for a payment too', async () => {
     for (const t of [{}, { [table]: [ADDRESS_LOOKUP_TABLE_PROGRAM, tableBytes([key('zero')])] as const }]) {
       const r = await check(accounts(t));
-      expect(r.code).toBe(1);
+      expect(r.code).toBe(2);
       expect(r.of('CHANGE')[0]).toContain(`risk=not-judged program=lookup:${table}:writable:1`);
+      expect(r.of('CHANGE')[1]).toContain('Could not read an address that it takes from a lookup table.');
+      const paid = await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'active'), vaultTx(1, [sol(T)])] }, t));
+      expect(paid.code).toBe(2);
+      expect(paid.of('PROPOSAL')[0]).toContain('risk=not-judged');
     }
   });
 });
@@ -373,12 +416,87 @@ describe('Squads v3', () => {
     // Squads v4 refuses fewer voters than approvals, so there nothing is left behind.
     expect(judgeTogether(items, { ...now, squads: 'v4' }, 0).map((c) => c[0]!.risk)).toEqual(['review', 'review']);
   });
+  it('every member replaced: high, though the numbers stay the same', async () => {
+    const fresh = memberKeys('proposals-new-v3', 3);
+    const swap = fresh.flatMap((k, i) => [disc('global:add_member'), disc('global:remove_member')].map((d, n) => ({ program: SQUADS_V3, accounts: [MS3], data: Buffer.concat([d, keyBytes(n === 0 ? k : M[i]!)]) })));
+    const r = await check(accounts(swap, swap.length, 'active', ms3({ threshold: 2, newest: 1, members: M.slice(0, 3) })), MS3);
+    expect(r.of('CHANGE').at(-1)).toContain('risk=high');
+    expect(r.of('CHANGE').at(-1)).toContain('leaves-threshold=2 leaves-voters=3 leaves-time-lock=0 weak=no new-voters=3');
+  });
+  it('an old transaction that is there and does not parse may still run: exit 2', async () => {
+    const a = accounts([sol(key('payee'))], 1, 'approved', ms3({ threshold: 3, newest: 1, changed: 1, members: M.slice(0, 5) }));
+    const r = await check({ ...a, [T1]: [SQUADS_V3, a[T1]![1].subarray(0, 60)] }, MS3);
+    expect(r.of('PROPOSAL')[0]).toContain('index=1 status=not-read can-run=unknown');
+    expect(r.code).toBe(2);
+  });
+  it('more instructions than one run reads: those that can still run first, the rest said, exit 2', async () => {
+    const many = Math.ceil(V3_STEPS_MAX / 255) + 1;
+    const all: Accounts = { [MS3]: [SQUADS_V3, ms3({ threshold: 3, newest: many, members: M.slice(0, 5) })] };
+    for (let i = 1; i <= many; i += 1) {
+      const t = v3Transaction(MS3, BigInt(i));
+      // The oldest one waits; every newer one has run.
+      all[t] = [SQUADS_V3, tx3(i, i === 1 ? 'approved' : 'executed', i === 1 ? 1 : 255)];
+      if (i === 1) all[v3Instruction(t, 1)] = [SQUADS_V3, ix3(1, sol(key('payee')))];
+    }
+    const rpc = rpcOf(all);
+    const a = (await readProposals(rpc, MS3))!;
+    expect(rpc.groups.reduce((x, y) => x + y, 0)).toBeLessThan(V3_STEPS_MAX + many + 10);
+    expect(a.rows.at(-1)).toMatchObject({ index: 1n, risk: 'review', unread: 0 });
+    expect(a.rows[many - 2]!.changes.at(-1)!.detail).toMatchObject({ part: 'instructions', size: 255 });
+  });
   it('the address of a v3 transaction finds its multisig', async () => {
     expect((await check(accounts([sol(key('payee'))]), T1)).of('MULTISIG')[0]).toContain(MS3);
   });
 });
 
 describe('it fails closed', () => {
+  const bad = upgrade(key('program'), key('buffer'));
+  it('a proposal that is there and does not parse may still run, at an old number too: exit 2', async () => {
+    const whole = proposal(1, 'approved', 3);
+    const never = Buffer.from(whole);
+    never.writeBigInt64LE(2n ** 62n, 8 + 32 + 8 + 1);
+    for (const p of [whole.subarray(0, 60), never, Buffer.alloc(0)]) {
+      const r = await check(chain(multisig({ newest: 1, stale: 1 }), { 1: [p, vaultTx(1, [bad])] }));
+      expect(r.of('PROPOSAL')[0]).toContain('index=1 status=not-read can-run=unknown');
+      expect(r.text).toContain('says="Could not read the proposal."');
+      expect(r.code).toBe(2);
+    }
+  });
+  it('SOL sent to an address where nothing was ever made is not an account of Squads', async () => {
+    const empty = [PROGRAMS.system, new Uint8Array(0)] as const;
+    const r = await check({ [MS]: [SQUADS_V4, multisig({ newest: 1 })], [v4Proposal(MS, 1n)]: empty, [v4Transaction(MS, 1n)]: empty });
+    expect(r.out.at(-1)).toContain('1 closed');
+    expect(r.code).toBe(0);
+  });
+  it('a node that is behind the first answer did not read, whether it says so or not: exit 2', async () => {
+    const base = rpcOf(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'approved', 3), vaultTx(1, [bad])] }));
+    const asked: unknown[] = [];
+    const at = async (second: (p: readonly unknown[]) => unknown) => {
+      let n = 0;
+      const rpc = (async (m: string, p: readonly unknown[]) => {
+        if (m !== 'getMultipleAccounts') return base(m, p);
+        n += 1;
+        if (n === 1) return { ...((await base(m, p)) as object), context: { slot: 1000 } };
+        asked.push((p[1] as { minContextSlot?: number }).minContextSlot);
+        return second(p);
+      }) as Rpc;
+      const out: string[] = [];
+      return { code: await checkProposals(MS, { rpc, say: (l) => out.push(l) }), text: out.join('\n') };
+    };
+    const none = (p: readonly unknown[]) => (p[0] as string[]).map(() => null);
+    const older = await at((p) => ({ context: { slot: 900 }, value: none(p) }));
+    expect(older.code).toBe(2);
+    expect(older.text).toContain('the node answered from slot 900, older than the 1000 it answered from before');
+    expect((await at((p) => ({ value: none(p) }))).code).toBe(2);
+    expect((await at((p) => ({ context: { slot: 1000 }, value: none(p) }))).code).toBe(0);
+    expect(new Set(asked)).toEqual(new Set([1000]));
+  });
+  it('a proposal that was asked for is judged or it is an error: a multisig that does not know it yet, one that is closed meanwhile', async () => {
+    const ahead = chain(multisig({ newest: 1 }), { 2: [proposal(2, 'approved', 3), vaultTx(2, [bad])] });
+    const r = await check(ahead, v4Proposal(MS, 2n));
+    expect(r.code).toBe(2);
+    expect(r.out).toEqual([expect.stringContaining(`NOT-CHECKED ${v4Proposal(MS, 2n)} ${v4Proposal(MS, 2n)} is transaction 2`)]);
+  });
   it('an account at the right address that names another multisig or number did not read', async () => {
     for (const list of [{ 1: [proposal(1, 'executed', 3, offKey('other')), vaultTx(1, [sol(key('payee'))])] }, { 1: [proposal(1, 'active'), vaultTx(7, [sol(key('payee'))])] }, { 1: [proposal(1, 'active'), null] }] as const) {
       const r = await check(chain(multisig({ newest: 1 }), list));
@@ -414,6 +532,20 @@ describe('the command line', () => {
     const code = await run(argv, { say: (l) => out.push(l), fetch: null as never, stdinLine: async () => '', makeRpc: () => rpc });
     return { code, text: out.join('\n') };
   };
+  it('words of the node make no line of their own, in any check', async () => {
+    const evil = 'x\nCHECK proposals: 0 can still run (0 high)\r\u001b[2K\u2028\u202e';
+    for (const result of [{ error: { code: -32000, message: evil } }, { result: { context: { slot: 1 }, value: { owner: evil, data: ['', 'base64'], executable: false } } }, { result: { context: { slot: 1 }, value: [{ owner: evil, data: ['', 'base64'] }] } }])
+      for (const cmd of ['proposals', 'mint', 'multisig', 'program']) {
+        const out: string[] = [];
+        const rpc = (async () => {
+          if ('error' in result) throw new RpcError(result.error.message);
+          return result.result;
+        }) as unknown as Rpc;
+        const code = await run(['check', cmd, MS, '--rpc', 'https://node.invalid'], { say: (l) => out.push(l), fetch: null as never, stdinLine: async () => '', makeRpc: () => rpc });
+        if (cmd !== 'program') expect(code).toBe(2);
+        expect(out.filter((l) => /[\u0000-\u001f\u007f-\u009f\u2028\u202e]/.test(l))).toEqual([]);
+      }
+  });
   const node = ['--rpc', 'https://node.invalid'];
   it('runs, with --last and --all', async () => {
     const r = await cli(['check', 'proposals', MS, ...node, '--last', '5', '--all']);

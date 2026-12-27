@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.iso = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionHandedLine = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
+exports.iso = exports.printed = exports.scrub = exports.PROGRESS_EVERY = exports.txVersionHandedLine = exports.txVersionLine = exports.TX_VERSION_REFUSED_CODE = exports.MAX_TX_VERSION = exports.RATE_LIMIT_TRIES = exports.RATE_LIMIT_MAX_WAIT_MS = exports.RpcError = exports.READ_METHODS = void 0;
 exports.refusedTxVersion = refusedTxVersion;
 exports.unreadableTxVersion = unreadableTxVersion;
 exports.scrubFor = scrubFor;
@@ -98,6 +98,12 @@ const limited = (e, retryAfter) => {
 /** Every URL in a line replaced with [url], so a node address (which may carry a key) is never printed. */
 const scrub = (line) => String(line).replace(/https?:\/\/\S+/g, '[url]');
 exports.scrub = scrub;
+/**
+ * A line as it is printed: URLs out, and every control character, line break and mark that turns the reading direction
+ * becomes a space. Words that come from the node or the chain can then never make a line of their own, or hide one.
+ */
+const printed = (line) => (0, exports.scrub)(line).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
+exports.printed = printed;
 /**
  * `scrub`, and also every part of the node's own URL that could carry a key: its host, each path part and each query
  * value of 6 or more characters, wherever they appear without the scheme (grant bug hunt L7, 2026-12-18).

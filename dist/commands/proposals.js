@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.BATCH_ITEMS_MAX = exports.GROUP = exports.LAST_MAX = exports.LAST_DEFAULT = void 0;
+exports.WAIT_FLOOR_DEFAULT = exports.V3_STEPS_MAX = exports.BATCH_ITEMS_MAX = exports.GROUP = exports.LAST_MAX = exports.LAST_DEFAULT = void 0;
 exports.readProposals = readProposals;
 exports.upgradeCode = upgradeCode;
 exports.changeWords = changeWords;
@@ -32,16 +32,26 @@ exports.LAST_MAX = 1000;
 exports.GROUP = 100;
 /** The most transactions of batches read in one run. What is past it is said, and the batch is not judged as fine. */
 exports.BATCH_ITEMS_MAX = 500;
+/** The most instruction accounts of v3 transactions read in one run. One v3 transaction can hold 255. What is past it is said. */
+exports.V3_STEPS_MAX = 5000;
+/** A waiting time shorter than an hour counts as none here unless --wait-floor says otherwise: a second gives no one time to step in. */
+exports.WAIT_FLOOR_DEFAULT = 3600;
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Accounts by address, in groups. An answer that is not in the shape throws: it did not read, and is never taken as "no account". */
-async function readAll(rpc, addresses) {
+async function readAll(node, addresses) {
     const out = new Map();
     const wanted = [...new Set(addresses)];
     for (let at = 0; at < wanted.length; at += exports.GROUP) {
         const group = wanted.slice(at, at + exports.GROUP);
-        const r = await rpc('getMultipleAccounts', [group, { encoding: 'base64', commitment: 'confirmed' }]);
+        const r = await node.rpc('getMultipleAccounts', [group, { encoding: 'base64', commitment: 'confirmed', ...(node.slot > 0 ? { minContextSlot: node.slot } : {}) }]);
         if (!isRecord(r) || !Array.isArray(r.value) || r.value.length !== group.length)
             throw new rpc_1.RpcError('getMultipleAccounts answered no list of the asked length');
+        const slot = isRecord(r.context) ? r.context.slot : null;
+        if (typeof slot !== 'number' || !Number.isSafeInteger(slot))
+            throw new rpc_1.RpcError('getMultipleAccounts did not say which slot it answered from');
+        if (slot < node.slot)
+            throw new rpc_1.RpcError(`the node answered from slot ${slot}, older than the ${node.slot} it answered from before`);
+        node.slot = slot;
         r.value.forEach((v, i) => {
             if (v === null)
                 out.set(group[i], null);
@@ -53,16 +63,31 @@ async function readAll(rpc, addresses) {
     }
     return out;
 }
+/** Something is stored at this address. SOL sent to an address that holds no account of its own leaves an empty system account. */
+const isThere = (a) => a !== null && !(a.owner === decode_1.PROGRAMS.system && a.bytes.length === 0);
+/** How many of each one's parts are read when all of them together may be `most`: those that can still run first, then in order. */
+function share(sizes, first, most) {
+    const out = sizes.map(() => 0);
+    let room = most;
+    for (const turn of [true, false])
+        sizes.forEach((n, i) => {
+            if (first[i] !== turn)
+                return;
+            out[i] = Math.min(n, room);
+            room -= out[i];
+        });
+    return out;
+}
 const LOOKUP = /^lookup:([1-9A-HJ-NP-Za-km-z]{32,44}):(?:writable|readonly):(\d{1,3})$/;
 const unread = (detail) => ({ code: 'not-read', risk: 'not-judged', detail });
 /** The instructions with every account a lookup table names, where the table reads. A name that stays `lookup:...` was not found. */
-async function named(rpc, lists) {
+async function named(node, lists) {
     const tables = new Set();
     for (const ix of lists.flat())
         for (const k of [ix.programId, ...ix.accounts])
             if (LOOKUP.test(k))
                 tables.add(LOOKUP.exec(k)[1]);
-    const read = await readAll(rpc, [...tables]);
+    const read = await readAll(node, [...tables]);
     const names = new Map([...read].map(([t, a]) => [t, a === null ? null : (0, decode_1.lookupTableAddresses)(a.owner, Uint8Array.from(a.bytes))]));
     const name = (k) => {
         const m = LOOKUP.exec(k);
@@ -70,33 +95,38 @@ async function named(rpc, lists) {
     };
     return lists.map((ixs) => ixs.map((ix) => ({ programId: name(ix.programId), accounts: ix.accounts.map(name), data: ix.data })));
 }
-async function heldV4(rpc, multisig, indexes) {
+/** Whether a row can still run. One whose status did not read is counted with those that can, so it is never passed over. */
+function isOpen(status, index, stale, isConfig) {
+    if (status === 'not-read')
+        return true;
+    // A transaction whose proposal was never opened can still be opened and voted on, unless the settings changed after it.
+    return status === 'not-opened' ? index > stale : (0, state_1.canStillRun)(status, index, stale, isConfig);
+}
+async function heldV4(node, multisig, indexes, stale) {
     const at = indexes.map((index) => ({ index, proposal: (0, state_1.v4Proposal)(multisig, index), transaction: (0, state_1.v4Transaction)(multisig, index) }));
-    const accounts = await readAll(rpc, at.flatMap((a) => [a.proposal, a.transaction]));
+    const accounts = await readAll(node, at.flatMap((a) => [a.proposal, a.transaction]));
     const mine = (a) => (a !== null && a.owner === decode_1.PROGRAMS.squadsV4 ? a : null);
     const found = at.flatMap((a) => {
-        const pAccount = mine(accounts.get(a.proposal) ?? null);
-        const tAccount = mine(accounts.get(a.transaction) ?? null);
-        if (pAccount === null && tAccount === null)
+        const pAccount = accounts.get(a.proposal) ?? null;
+        const tAccount = accounts.get(a.transaction) ?? null;
+        if (!isThere(pAccount) && !isThere(tAccount))
             return [];
-        const p = pAccount === null ? null : (0, state_1.parseProposal)(pAccount.bytes);
-        const t = tAccount === null ? null : (0, state_1.parseStoredTransaction)(tAccount.bytes);
+        const p = mine(pAccount) === null ? null : (0, state_1.parseProposal)(pAccount.bytes);
+        const t = mine(tAccount) === null ? null : (0, state_1.parseStoredTransaction)(tAccount.bytes);
         // An account at the right address that does not parse, or names another multisig or number, did not read.
         const pOk = p !== null && p.multisig === multisig && p.index === a.index;
         const tOk = t !== null && t.multisig === multisig && t.index === a.index;
-        return [{ ...a, p: pOk ? p : null, t: tOk ? t : null, badProposal: pAccount !== null && !pOk }];
+        const badProposal = isThere(pAccount) && !pOk;
+        // Without a status that read, nobody knows whether it can still run. That holds at any number, old ones too.
+        const status = badProposal || (!isThere(pAccount) && !tOk) ? 'not-read' : pOk ? p.status : 'not-opened';
+        return [{ ...a, p: pOk ? p : null, t: tOk ? t : null, badProposal, status }];
     });
-    let room = exports.BATCH_ITEMS_MAX;
-    const items = found.map((f) => {
-        if (f.t?.kind !== 'batch')
-            return [];
-        const n = Math.min(f.t.size, room);
-        room -= n;
-        return Array.from({ length: n }, (_, i) => (0, state_1.v4BatchItem)(multisig, f.index, i + 1));
-    });
-    const itemAccounts = await readAll(rpc, items.flat());
+    const sizes = found.map((f) => (f.t?.kind === 'batch' ? f.t.size : 0));
+    const reads = share(sizes, found.map((f) => isOpen(f.status, f.index, stale, false)), exports.BATCH_ITEMS_MAX);
+    const items = found.map((f, i) => Array.from({ length: reads[i] }, (_, n) => (0, state_1.v4BatchItem)(multisig, f.index, n + 1)));
+    const itemAccounts = await readAll(node, items.flat());
     const held = found.map((f, i) => {
-        const base = { index: f.index, proposal: f.proposal, transaction: f.transaction, status: f.p?.status ?? 'not-opened', since: f.p?.since ?? null, approvals: f.p?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, vault: null, actions: [], parts: [] };
+        const base = { index: f.index, proposal: f.proposal, transaction: f.transaction, status: f.status, since: f.p?.since ?? null, approvals: f.p?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, vault: null, actions: [], parts: [] };
         const notes = f.badProposal ? [unread({ part: 'proposal' })] : [];
         if (f.t === null)
             return { ...base, notes: [...notes, unread({ part: 'transaction' })] };
@@ -125,20 +155,22 @@ async function heldV4(rpc, multisig, indexes) {
     });
     return { held, closed: indexes.length - found.length };
 }
-async function heldV3(rpc, multisig, indexes) {
+async function heldV3(node, multisig, indexes, stale) {
     const at = indexes.map((index) => ({ index, transaction: (0, state_1.v3Transaction)(multisig, index) }));
-    const accounts = await readAll(rpc, at.map((a) => a.transaction));
+    const accounts = await readAll(node, at.map((a) => a.transaction));
     const found = at.flatMap((a) => {
         const acct = accounts.get(a.transaction) ?? null;
-        if (acct === null || acct.owner !== state_1.SQUADS_V3)
+        if (!isThere(acct))
             return [];
-        const t = (0, state_1.parseV3Transaction)(acct.bytes);
-        return [{ ...a, t: t !== null && t.multisig === multisig && t.index === a.index ? t : null }];
+        const t = acct.owner === state_1.SQUADS_V3 ? (0, state_1.parseV3Transaction)(acct.bytes) : null;
+        const ok = t !== null && t.multisig === multisig && t.index === a.index;
+        return [{ ...a, t: ok ? t : null, status: ok ? t.status : 'not-read' }];
     });
-    const steps = found.map((f) => (f.t === null ? [] : Array.from({ length: f.t.instructions }, (_, i) => (0, state_1.v3Instruction)(f.transaction, i + 1))));
-    const stepAccounts = await readAll(rpc, steps.flat());
+    const reads = share(found.map((f) => f.t?.instructions ?? 0), found.map((f) => isOpen(f.status, f.index, stale, false)), exports.V3_STEPS_MAX);
+    const steps = found.map((f, i) => Array.from({ length: reads[i] }, (_, n) => (0, state_1.v3Instruction)(f.transaction, n + 1)));
+    const stepAccounts = await readAll(node, steps.flat());
     const held = found.map((f, i) => {
-        const base = { index: f.index, proposal: f.transaction, transaction: f.transaction, status: f.t?.status ?? 'not-opened', since: null, approvals: f.t?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, actions: [] };
+        const base = { index: f.index, proposal: f.transaction, transaction: f.transaction, status: f.status, since: null, approvals: f.t?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, actions: [] };
         if (f.t === null)
             return { ...base, vault: null, parts: [], notes: [unread({ part: 'transaction' })] };
         const parts = [];
@@ -151,6 +183,8 @@ async function heldV3(rpc, multisig, indexes) {
             else
                 notes.push(unread({ part: 'instruction', step: n + 1 }));
         });
+        if (steps[i].length < f.t.instructions)
+            notes.push(unread({ part: 'instructions', read: steps[i].length, size: f.t.instructions }));
         if (f.t.instructions === 0)
             notes.push({ code: 'no-instructions', risk: 'not-judged', detail: {} });
         return { ...base, vault: (0, state_1.v3Vault)(multisig, f.t.authorityIndex), parts, notes };
@@ -159,8 +193,9 @@ async function heldV3(rpc, multisig, indexes) {
 }
 /** Everything `check proposals` knows about one address. Null when it is not a Squads multisig, proposal or transaction. */
 async function readProposals(rpc, address, o = {}) {
-    const waitFloor = o.waitFloor ?? 0;
-    let acct = (await readAll(rpc, [address])).get(address) ?? null;
+    const waitFloor = o.waitFloor ?? exports.WAIT_FLOOR_DEFAULT;
+    const node = { rpc, slot: 0 };
+    let acct = (await readAll(node, [address])).get(address) ?? null;
     if (acct === null)
         return null;
     let multisig = address;
@@ -171,7 +206,7 @@ async function readProposals(rpc, address, o = {}) {
         if (of === null)
             return null;
         ({ multisig, index: asked } = of);
-        acct = (await readAll(rpc, [multisig])).get(multisig) ?? null;
+        acct = (await readAll(node, [multisig])).get(multisig) ?? null;
         state = acct === null ? null : (0, state_1.parseMultisigState)(acct.owner, acct.bytes);
         if (state === null)
             throw new rpc_1.RpcError(`the multisig ${multisig} did not read`);
@@ -183,15 +218,19 @@ async function readProposals(rpc, address, o = {}) {
         indexes.push(i);
     if (asked !== null && asked >= 1n && asked < first)
         indexes.push(asked);
-    const { held, closed } = state.squads === 'v4' ? await heldV4(rpc, multisig, indexes) : await heldV3(rpc, multisig, indexes);
-    const parts = await named(rpc, held.map((h) => h.parts));
+    const { held, closed } = await (state.squads === 'v4' ? heldV4 : heldV3)(node, multisig, indexes, state.stale);
+    // The one that was asked for is judged or it is an error, never left out: the node can be behind, or it was closed meanwhile.
+    if (asked !== null && !held.some((h) => h.proposal === address || h.transaction === address))
+        throw new rpc_1.RpcError(`${address} is transaction ${asked}, and the node did not give it again with its multisig, whose newest is ${state.newest}`);
+    const parts = await named(node, held.map((h) => h.parts));
     const now = state;
     const judged = held.map((h, i) => {
         const actions = h.isConfig ? h.actions : (0, judge_1.ownSettings)(parts[i], multisig);
         const changes = [...(h.isConfig ? (0, judge_1.settingsChanges)(h.actions, now, waitFloor) : (0, judge_1.judgeInstructions)(parts[i], multisig, now, waitFloor)), ...h.notes];
-        // A transaction whose proposal was never opened can still be opened and voted on, unless the settings changed after it.
-        const open = h.status === 'not-opened' ? h.index > now.stale : (0, state_1.canStillRun)(h.status, h.index, now.stale, h.isConfig);
-        return { h, actions, changes, open };
+        // An account whose name did not read can be anyone's, so the step that names it was not read in full.
+        if (parts[i].some((ix) => [ix.programId, ...ix.accounts].some((k) => LOOKUP.test(k))))
+            changes.push(unread({ part: 'lookup' }));
+        return { h, actions, changes, open: isOpen(h.status, h.index, now.stale, h.isConfig) };
     });
     const waiting = judged.filter((j) => j.open);
     // Oldest first, so the answer does not depend on the order they were read in.
@@ -203,7 +242,7 @@ async function readProposals(rpc, address, o = {}) {
         return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: (0, judge_1.worst)(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
     });
     const settings = await (0, check_1.readMultisig)(rpc, multisig, acct, waitFloor).catch((e) => (e instanceof Error ? e.message : String(e)));
-    return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older: first - 1n };
+    return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older: first - 1n, slot: node.slot };
 }
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
 const CODE_AT = 37;
@@ -288,7 +327,7 @@ function changeWords(c) {
             case 'no-instructions':
                 return 'It holds no instructions.';
             case 'not-read':
-                return `Could not read ${d.part === 'batch' ? `more than ${d.read} of the ${d.size} transactions of this batch` : d.part === 'batch-step' ? `transaction ${d.step} of this batch` : d.part === 'instruction' ? `instruction ${d.step}` : `the ${d.part}`}.`;
+                return `Could not read ${d.part === 'batch' ? `more than ${d.read} of the ${d.size} transactions of this batch` : d.part === 'instructions' ? `more than ${d.read} of its ${d.size} instructions` : d.part === 'lookup' ? 'an address that it takes from a lookup table' : d.part === 'batch-step' ? `transaction ${d.step} of this batch` : d.part === 'instruction' ? `instruction ${d.step}` : `the ${d.part}`}.`;
             default:
                 return `This tool does not decode this instruction of program ${d.program}, so it cannot say what it does.`;
         }
@@ -296,17 +335,19 @@ function changeWords(c) {
     if (!('leaves-threshold' in d))
         return d.together === 'not-every-order-tried' ? `${say} More changes of settings wait than this tool can try in every order, so check them together.` : say;
     const left = `${d['leaves-threshold']} of ${d['leaves-voters']} voters able to act, ${Number(d['leaves-time-lock']) > 0 ? `after ${wait(Number(d['leaves-time-lock']))}` : 'with no waiting time'}`;
-    return `${say} ${d.together === 'yes' ? 'Run with other proposals that wait, it leaves' : 'This leaves'} ${left}, which counts as weak.`;
+    const fresh = Number(d['new-voters'] ?? 0);
+    const who = fresh === 0 ? '' : fresh === 1 ? ' One of those voters is new, and that one alone can approve.' : ` ${fresh} of those voters are new, and they can approve without the others.`;
+    return `${say} ${d.together === 'yes' ? 'Run with other proposals that wait, it leaves' : 'This leaves'} ${left}${d.weak === 'yes' ? ', which counts as weak' : ''}.${who}`;
 }
 const detailWords = (d) => Object.entries(d)
     .map(([k, v]) => ` ${k}=${v === null ? 'none' : v}`)
     .join('');
 function proposalLine(a, r) {
     const at = r.status === 'approved' && r.since !== null ? ` can-run-from=${(0, rpc_1.iso)(r.since + a.state.timeLock)}` : '';
-    return `PROPOSAL index=${r.index} status=${r.status} can-run=${r.open ? 'yes' : 'no'} approvals=${r.approvals} of ${a.state.threshold} risk=${r.risk} since=${(0, rpc_1.iso)(r.since)}${at} creator=${r.creator ?? 'none'} vault=${r.vault ?? 'none'} proposal=${r.proposal} transaction=${r.transaction}`;
+    return `PROPOSAL index=${r.index} status=${r.status} can-run=${r.status === 'not-read' ? 'unknown' : r.open ? 'yes' : 'no'} approvals=${r.approvals} of ${a.state.threshold} risk=${r.risk} since=${(0, rpc_1.iso)(r.since)}${at} creator=${r.creator ?? 'none'} vault=${r.vault ?? 'none'} proposal=${r.proposal} transaction=${r.transaction}`;
 }
 /** The code behind an upgrade that waits: its fingerprint, and whether anyone but the vault can still rewrite it. */
-async function codeLines(rpc, r, say) {
+async function codeLines(node, r, say) {
     let notRead = 0;
     for (const c of r.changes.filter((x) => x.code === 'program-upgrade')) {
         const buffer = String(c.detail.buffer);
@@ -314,7 +355,7 @@ async function codeLines(rpc, r, say) {
         try {
             if (LOOKUP.test(buffer))
                 throw new Error('its address is in a lookup table that did not read');
-            const a = (await readAll(rpc, [buffer])).get(buffer) ?? null;
+            const a = (await readAll(node, [buffer])).get(buffer) ?? null;
             const code = a === null ? null : upgradeCode(a.owner, a.bytes);
             if (code === null)
                 throw new Error(a === null ? 'no account' : 'not a program buffer');
@@ -360,7 +401,7 @@ async function checkProposals(address, io) {
         io.say(proposalLine(a, r));
         r.changes.forEach((c, i) => io.say(`CHANGE index=${r.index} step=${i + 1} what=${c.code} risk=${c.risk}${detailWords(c.detail)} says=${JSON.stringify(changeWords(c))}`));
         if (r.open)
-            notRead += r.unread + (await codeLines(io.rpc, r, io.say));
+            notRead += r.unread + (await codeLines({ rpc: io.rpc, slot: a.slot }, r, io.say));
     }
     const open = a.rows.filter((r) => r.open);
     const count = (risk) => open.filter((r) => r.risk === risk).length;

@@ -117,7 +117,7 @@ interface AccountRead {
   readonly bytes: Buffer;
 }
 
-async function readAccount(rpc: Rpc, address: string): Promise<AccountRead | null> {
+export async function readAccount(rpc: Rpc, address: string): Promise<AccountRead | null> {
   const r = await rpc('getAccountInfo', [address, { encoding: 'base64', commitment: 'confirmed' }]);
   if (!isRecord(r) || !('value' in r)) throw new ReadFailed(`account ${address} answered no value`);
   const v = r.value;

@@ -116,10 +116,39 @@ describe('who controls a key', () => {
     expect(r.key('mint')).toContain('grade=unknown');
     expect(r.key('mint')).toContain('Programs hold too many of its places');
   });
-  it('a multisig of the OTHER token program, or an unfinished one, is not a token multisig', async () => {
-    const ms = offKey('token-ms');
-    for (const acct of [[T22, tokenMultisig(1, [A])], [TOKEN, tokenMultisig(1, [A], 0)]] as const) expect((await check({ [MINT]: [TOKEN, mint({ mint: ms })], [ms]: acct })).key('mint')).not.toContain('via=token-multisig');
+  it('the original program does not read a Token-2022 multisig; Token-2022 reads one of the original program', async () => {
+    const other = await check({ [MINT]: [TOKEN, mint({ mint: A })], [A]: [T22, tokenMultisig(3, [B, C, D])] });
+    expect(other.key('mint')).toContain('via=key grade=one_key');
+    const own = await check({ [MINT]: [T22, mint22(mint({ mint: A }))], [A]: [TOKEN, tokenMultisig(2, [B, C, D])] });
+    expect(own.key('mint')).toContain('via=token-multisig');
+    expect(own.key('mint')).toContain('keys-to-take=2');
+  });
+  it('a multisig that is not set up: nobody is named, and the token is not checked in full', async () => {
+    for (const ms of [offKey('token-ms'), A]) {
+      const r = await check({ [MINT]: [TOKEN, mint({ mint: ms })], [ms]: [TOKEN, tokenMultisig(1, [B], 0)] });
+      expect(r.key('mint')).toContain('grade=unknown keys-to-take=none window=none unproven=yes');
+      expect(r.code).toBe(2);
+    }
     expect(parseTokenMultisig(TOKEN, tokenMultisig(3, [A, B]))).toBe(null);
+  });
+  it('a wallet still signs when something else is stored at its address', async () => {
+    for (const owner of [PROGRAMS.system, TOKEN, T22, key('any-program')])
+      for (const size of [0, 80, 165, 355])
+        for (const role of ['mint', 'metadata'] as const) {
+          if (role === 'mint' && size === 355 && owner !== key('any-program') && owner !== PROGRAMS.system) continue;
+          const m = role === 'mint' ? mint22(mint({ mint: A })) : mint22(mint({}), ext(19, Buffer.concat([keyBytes(A), Buffer.alloc(60)])));
+          const r = await check({ [MINT]: [T22, m], [A]: [owner, Buffer.alloc(size, 1)] });
+          expect(r.key(role), `${owner} ${size}`).toContain('via=key grade=one_key');
+          expect(r.code).toBe(0);
+        }
+  });
+  it('a holder nobody could name makes the exit code 2', async () => {
+    for (const accounts of [{ [MINT]: [TOKEN, mint({ mint: offKey('nothing') })] }, { [MINT]: [T22, mint22(mint({}), ext(14, Buffer.concat([NONE, keyBytes(D)])))], [D]: [key('any-program'), Buffer.alloc(80, 3)] }] as Accounts[]) {
+      const r = await check(accounts);
+      expect(r.text).toContain('grade=unknown keys-to-take=none window=none unproven=yes');
+      expect(r.text).toContain('0 checked, 1 not checked in full');
+      expect(r.code).toBe(2);
+    }
   });
   it('a token multisig cannot sign for the metadata: it is not shown as one there', async () => {
     const ms = offKey('token-ms');
@@ -127,6 +156,9 @@ describe('who controls a key', () => {
     expect(r.key('mint')).toContain('via=token-multisig');
     expect(r.key('metadata')).not.toContain('via=token-multisig');
     expect(r.key('metadata')).toContain('keys-to-take=none');
+    const signs = await check({ [MINT]: [T22, mint22(mint({ mint: A }), ext(19, keyBytes(A)))], [A]: [T22, tokenMultisig(3, [B, C, D])] });
+    expect(signs.key('mint')).toContain('keys-to-take=3');
+    expect(signs.key('metadata')).toContain('keys-to-take=1');
   });
   it('the vault of a Squads multisig is judged by the multisig', async () => {
     const squad = offKey('squad');

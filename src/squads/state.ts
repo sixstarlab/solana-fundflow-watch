@@ -128,6 +128,9 @@ export const STATUSES = ['draft', 'active', 'rejected', 'approved', 'executing',
 export type Status = (typeof STATUSES)[number];
 const V3_STATUSES: readonly Status[] = ['draft', 'active', 'approved', 'executed', 'rejected', 'cancelled'];
 
+/** The last second a date can hold (ECMAScript time values, 8.64e15 milliseconds). */
+const LAST_SECOND = 8.64e12;
+
 export interface ProposalState {
   readonly multisig: string;
   readonly index: bigint;
@@ -147,6 +150,8 @@ export function parseProposal(b: Uint8Array): ProposalState | null {
     const status = STATUSES[r.u8()];
     if (status === undefined) return null;
     const since = status === 'executing' ? null : Number(r.i64());
+    // A number no clock can show was never written by Squads, so these bytes are not a proposal.
+    if (since !== null && Math.abs(since) > LAST_SECOND) return null;
     r.u8();
     const approvals = distinct(r.list(32, () => r.key()));
     r.list(32, () => r.key());

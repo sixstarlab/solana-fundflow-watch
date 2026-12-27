@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ORDERS_MAX = exports.ownSettings = exports.weakCouncil = exports.worst = void 0;
+exports.ORDERS_MAX = exports.ownSettings = exports.handedOver = exports.weakCouncil = exports.worst = void 0;
 exports.settingsChange = settingsChange;
+exports.newVoters = newVoters;
 exports.settingsChanges = settingsChanges;
 exports.settingsOf = settingsOf;
 exports.judgeInstruction = judgeInstruction;
@@ -67,10 +68,28 @@ function after(a, c) {
 /** Weak by the rule `check multisig` calls `few`: no real wait, and one approval or fewer than half of the voters can act. */
 const weakCouncil = (c, waitFloor) => (0, rules_1.weakCouncilReasons)({ threshold: c.threshold, timeLock: c.timeLock, voters: c.voters.length, members: c.members, configAuthority: null }, waitFloor).includes('few');
 exports.weakCouncil = weakCouncil;
+/** How many of the voters a change leaves are not voters today. */
+function newVoters(end, now) {
+    const today = new Set(now.voters);
+    return new Set(end.voters.filter((v) => !today.has(v))).size;
+}
+/**
+ * The new voters are enough to approve on their own, so the multisig changes hands however strong its numbers stay. A waiting
+ * time does not help: the council that could step in during it is the new one.
+ */
+const handedOver = (end, now) => end.threshold >= 1 && newVoters(end, now) >= end.threshold;
+exports.handedOver = handedOver;
 const isCouncilChange = (a) => a.what === 'ChangeThreshold' || a.what === 'SetTimeLock' || a.what === 'AddMember' || a.what === 'RemoveMember';
 const COUNCIL_CODES = ['threshold', 'time-lock', 'member-add', 'member-remove'];
-const markWeak = (c, end, extra = {}) => ({ ...c, risk: 'high', detail: { ...c.detail, 'leaves-threshold': end.threshold, 'leaves-voters': end.voters.length, 'leaves-time-lock': end.timeLock, ...extra } });
-/** The changes of settings of one proposal, in order. When they leave a weak council, the last one that touches it says so. */
+/** A council a change must not leave without a high mark. */
+const badEnd = (end, now, waitFloor) => (0, exports.weakCouncil)(end, waitFloor) || (0, exports.handedOver)(end, now);
+/** The last council step of a change that ends badly: high, with the council it leaves and why (`weak`, `new-voters`). */
+const markEnd = (c, end, now, waitFloor, extra = {}) => ({
+    ...c,
+    risk: 'high',
+    detail: { ...c.detail, 'leaves-threshold': end.threshold, 'leaves-voters': end.voters.length, 'leaves-time-lock': end.timeLock, weak: (0, exports.weakCouncil)(end, waitFloor) ? 'yes' : 'no', ...((0, exports.handedOver)(end, now) ? { 'new-voters': newVoters(end, now) } : {}), ...extra },
+});
+/** The changes of settings of one proposal, in order. When they end badly, the last one that touches the council says so. */
 function settingsChanges(actions, now, waitFloor) {
     let c = now;
     const out = actions.map((a) => {
@@ -79,8 +98,8 @@ function settingsChanges(actions, now, waitFloor) {
         return one;
     });
     const last = actions.map(isCouncilChange).lastIndexOf(true);
-    if (last >= 0 && (0, exports.weakCouncil)(c, waitFloor))
-        out[last] = markWeak(out[last], c);
+    if (last >= 0 && badEnd(c, now, waitFloor))
+        out[last] = markEnd(out[last], c, now, waitFloor);
     return out;
 }
 const sha = (name) => (0, node_crypto_1.createHash)('sha256').update(`global:${name}`).digest().subarray(0, 8).toString('hex');
@@ -259,54 +278,63 @@ function judgeInstructions(ixs, multisig, now, waitFloor) {
         return own.slice(n - s.actions.length, n);
     });
 }
-/** How many councils are looked at for one proposal before the answer is "not every order was tried". */
+/** How many councils are looked at before the answer is "not every order was tried". */
 exports.ORDERS_MAX = 20_000;
 /**
- * Whether this proposal, run together with any of the others that wait, in any order, can leave a weak council: that council,
- * null when none does, or 'too-many' when there are more orders than ORDERS_MAX.
+ * For each proposal, whether it can end badly (`badEnd`) when it runs together with any of the others that wait, in any order:
+ * the council that leaves, null when none does, or 'too-many' when there are more orders than ORDERS_MAX. One search answers
+ * for all of them: a bad council counts against every proposal that ran before it.
  */
-function weakTogether(items, i, now, waitFloor) {
-    const it = items[i];
-    const touches = (w) => w.actions.some(isCouncilChange);
-    const vaults = items.map((_, j) => j).filter((j) => j !== i && !items[j].isConfig && touches(items[j]));
-    const configs = it.isConfig ? [] : items.filter((w) => w.isConfig && touches(w));
-    const run = (w, c) => w.actions.reduce((x, a) => after(a, x), c);
-    const starts = [now, ...configs.map((w) => run(w, now))].map((c) => (it.isConfig ? run(it, c) : c));
+function badTogether(items, now, waitFloor) {
+    const out = items.map(() => null);
+    const touching = items.map((_, j) => j).filter((j) => items[j].actions.some(isCouncilChange));
+    const vaults = touching.filter((j) => !items[j].isConfig);
+    const run = (j, c) => items[j].actions.reduce((x, a) => after(a, x), c);
+    // Only a voter that some change names can come or go, so a council is told from another by those alone.
+    const named = [...new Set(items.flatMap((w) => w.actions.flatMap((a) => (a.what === 'AddMember' || a.what === 'RemoveMember' ? [a.member] : []))))];
+    const voting = (c) => {
+        const has = new Set(c.voters);
+        return named.map((k) => (has.has(k) ? '1' : '0')).join('');
+    };
     const seen = new Set();
     // Depth first, over which proposals have run and the council they left. The same two give the same rest, so each is met once.
-    const stack = starts.map((council) => ({ council, left: vaults, done: it.isConfig }));
+    const stack = [
+        { first: -1, council: now, left: vaults },
+        ...touching.filter((j) => items[j].isConfig).map((j) => ({ first: j, council: run(j, now), left: vaults })),
+    ];
     while (stack.length > 0) {
         const s = stack.pop();
-        const id = `${s.left.join(',')}|${s.done}|${s.council.threshold}|${s.council.timeLock}|${[...s.council.voters].sort().join(',')}`;
+        const id = `${s.first}|${s.left.join(',')}|${s.council.threshold}|${s.council.timeLock}|${voting(s.council)}`;
         if (seen.has(id))
             continue;
         seen.add(id);
-        if (s.done && (0, exports.weakCouncil)(s.council, waitFloor))
-            return s.council;
+        if (badEnd(s.council, now, waitFloor)) {
+            for (const j of touching)
+                if (out[j] === null && (j === s.first || (!items[j].isConfig && !s.left.includes(j))))
+                    out[j] = s.council;
+            if (touching.every((j) => out[j] !== null))
+                return out;
+        }
         if (seen.size > exports.ORDERS_MAX)
-            return 'too-many';
+            return out.map((o, j) => (o === null && touching.includes(j) ? 'too-many' : o));
         for (const j of s.left)
-            stack.push({ council: run(items[j], s.council), left: s.left.filter((x) => x !== j), done: s.done });
-        if (!s.done)
-            stack.push({ council: run(it, s.council), left: s.left, done: true });
+            stack.push({ first: s.first, council: run(j, s.council), left: s.left.filter((x) => x !== j) });
     }
-    return null;
+    return out;
 }
 /** The waiting proposals' changes again, with a high mark on each one that only becomes dangerous together with others that wait. */
 function judgeTogether(items, now, waitFloor) {
-    let tooMany = false;
+    const ends = items.filter((w) => w.actions.some(isCouncilChange)).length < 2 ? items.map(() => null) : badTogether(items, now, waitFloor);
     return items.map((it, i) => {
         const out = [...it.changes];
         const last = out.map((c) => COUNCIL_CODES.includes(c.code)).lastIndexOf(true);
-        if (last < 0 || 'leaves-threshold' in out[last].detail || items.filter((w) => w.actions.some(isCouncilChange)).length < 2)
+        const end = ends[i];
+        if (last < 0 || end === null || 'leaves-threshold' in out[last].detail)
             return out;
-        // Once the orders are too many for one proposal they are for the next, so the rest get the same answer without the search.
-        const end = tooMany ? 'too-many' : weakTogether(items, i, now, waitFloor);
-        tooMany ||= end === 'too-many';
         if (end === 'too-many')
             out[last] = { ...out[last], risk: 'high', detail: { ...out[last].detail, together: 'not-every-order-tried' } };
-        else if (end !== null)
-            out[last] = markWeak(out[last], end, { together: 'yes' });
+        else
+            out[last] = markEnd(out[last], end, now, waitFloor, { together: 'yes' });
         return out;
     });
 }

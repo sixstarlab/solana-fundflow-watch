@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WORST_CASE_READS = exports.LIMITS = exports.GOVERNANCE_CONTROLLERS = exports.GOVERNANCE_PROGRAMS = exports.GOVERNANCE_AUTHORITIES = exports.SERUM_MULTISIG_PROGRAM = exports.SQUADS_V3_PROGRAM = void 0;
+exports.readAccount = readAccount;
 exports.programDataAddress = programDataAddress;
 exports.squadsV4VaultIndex = squadsV4VaultIndex;
 exports.squadsV3AuthorityIndex = squadsV3AuthorityIndex;

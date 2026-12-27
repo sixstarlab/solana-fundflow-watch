@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ROLE_WORDS = void 0;
+exports.isTokenMultisigFor = exports.ROLE_WORDS = void 0;
 exports.parseMint = parseMint;
 exports.parseTokenMultisig = parseTokenMultisig;
 exports.fewestKeys = fewestKeys;
@@ -113,6 +113,13 @@ function parseMint(owner, bytes) {
 }
 const MULTISIG_BYTES = 355;
 const MULTISIG_MAX = 11;
+/**
+ * Whether the token program of a mint reads this account as a multisig and asks for its signers, not for the address itself
+ * (`validate_owner`): exactly 355 bytes, owned by the program that runs the mint. Token-2022 takes one of the original
+ * program too.
+ */
+const isTokenMultisigFor = (mintProgram, owner, bytes) => bytes.length === MULTISIG_BYTES && (owner === mintProgram || (mintProgram === decode_1.PROGRAMS.token2022 && owner === decode_1.PROGRAMS.splToken));
+exports.isTokenMultisigFor = isTokenMultisigFor;
 /** A token program's own multisig: u8 m, u8 n, u8 initialized, then 11 key places. It has no waiting time and its keys never change. */
 function parseTokenMultisig(owner, bytes) {
     const b = Buffer.from(bytes);

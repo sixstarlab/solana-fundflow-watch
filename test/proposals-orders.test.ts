@@ -42,6 +42,8 @@ function step(c: Council, a: SquadsAction): Council {
   return { ...c, voters: [...voters], threshold, timeLock: a.what === 'SetTimeLock' ? a.timeLock : c.timeLock };
 }
 const weak = (c: Council, floor: number): boolean => (c.timeLock === 0 || c.timeLock < floor) && (c.threshold === 1 || c.threshold * 2 < c.voters.length);
+/** The voters who are not voters today can approve without the others. */
+const taken = (c: Council, now: Council): boolean => c.voters.filter((v) => !now.voters.includes(v)).length >= c.threshold;
 const orders = (list: readonly number[]): number[][] => (list.length < 2 ? [[...list]] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])));
 
 describe('waiting proposals, against every order tried one by one', () => {
@@ -66,7 +68,10 @@ describe('waiting proposals, against every order tried one by one', () => {
         let want = false;
         for (let mask = 0; mask < 1 << others.length && !want; mask += 1) {
           const chosen = others.filter((_, k) => ((mask >> k) & 1) === 1);
-          for (const order of orders(it.isConfig ? chosen : [...chosen, i])) for (const first of firsts) want ||= weak([...first, ...order].flatMap((j) => items[j]!.actions).reduce(step, now), floor);
+          for (const order of orders(it.isConfig ? chosen : [...chosen, i])) for (const first of firsts) {
+            const end = [...first, ...order].flatMap((j) => items[j]!.actions).reduce(step, now);
+            want ||= weak(end, floor) || taken(end, now);
+          }
         }
         const has = got[i]!.some((c) => 'leaves-threshold' in c.detail);
         expect(has, JSON.stringify({ now, floor, items, i })).toBe(want);
