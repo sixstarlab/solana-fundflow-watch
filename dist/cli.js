@@ -84,10 +84,10 @@ Commands:
                      Exit code 1 when one is flagged, 2 when one could not be read.
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
                      a Serum multisig (an older kind, which has no time lock), or a DAO on an allow-listed
-                     governance program. Prints each step of that path, then a grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
-                     could not be checked. A DAO's voters are not read, so a DAO with no wait after the
-                     vote, or a wait that did not read, counts as weak; with --wait-floor, so does a DAO
-                     whose wait is shorter than the floor. A council where fewer than half of the voters can
+                     governance program. Prints each step of that path, then a grade and a reason. Also takes a
+                     multisig or wallet address. Exit code 2 when one could not be checked. A DAO's voters are
+                     not read, so a DAO with no wait after the vote, or a wait that did not read, counts as
+                     weak; with --wait-floor, so does a DAO whose wait is shorter than the floor. A council where fewer than half of the voters can
                      act, with no wait, counts as weak too. A member that cannot vote is marked voter=no.
   check proposals    What each proposal of a Squads v4 or v3 multisig would change, read from the chain: every step
                      that this tool decodes, in plain words, with a risk. Give the multisig, or one of its
@@ -134,9 +134,9 @@ Options:
                      (default ${proposals_1.LAST_DEFAULT}). Older ones are counted, not read.
   --all              check proposals: print the proposals that cannot run any more too.
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
-  --wait-floor <s>   check multisig, check proposals and check program: treat a waiting time shorter than s seconds as no waiting
-                     time when judging weak control (default 0: only no waiting time at all counts). We suggest
-                     3600, one hour: a wait of a few seconds gives no one time to step in.
+  --wait-floor <s>   check multisig, check proposals and check program: treat a waiting time shorter than s
+                     seconds as no waiting time when judging weak control (default 0: only no waiting time at
+                     all counts). We suggest 3600, one hour: a wait of a few seconds gives no one time to step in.
   --help             This text.
   --version          The version.
 `;

@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { base58Encode } from '../base58';
 import { PROGRAMS, type RawInstruction, lookupTableAddresses } from '../decode';
 import { type Rpc, RpcError, iso } from '../rpc';
-import { type Change, type Detail, type Risk, type Waiting, judgeInstructions, judgeTogether, ownSettings, settingsChanges, weakCouncil, worst } from '../squads/judge';
+import { type Change, type Detail, type Risk, type Waiting, judgeInstructions, judgeTogether, ownSettings, settingsChanges, worst } from '../squads/judge';
 import { type MultisigState, SQUADS_V3, type Status, belongsTo, canStillRun, parseBatchItem, parseMultisigState, parseProposal, parseStoredTransaction, parseV3Instruction, parseV3Transaction, v3Instruction, v3Transaction, v3Vault, v4BatchItem, v4Proposal, v4Transaction, v4Vault } from '../squads/state';
+import { type MultisigRead, multisigLine, readMultisig } from './check';
 import { durationWords } from './program';
 
 /**
@@ -67,6 +68,8 @@ export interface ProposalRow {
 export interface ProposalsAnswer {
   readonly multisig: string;
   readonly state: MultisigState;
+  /** The settings judged as `check multisig` judges them. An error text when a part of that did not read. */
+  readonly settings: MultisigRead | string;
   readonly rows: readonly ProposalRow[];
   /** Numbers with no account left at either address: Squads lets a finished proposal be closed. */
   readonly closed: number;
@@ -219,7 +222,8 @@ export async function readProposals(rpc: Rpc, address: string, o: { last?: numbe
     const all = n < 0 ? changes : together[n]!;
     return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: worst(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
   });
-  return { multisig, state, rows, closed, older: first - 1n };
+  const settings = await readMultisig(rpc, multisig, acct!, waitFloor).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older: first - 1n };
 }
 
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
@@ -371,8 +375,11 @@ export async function checkProposals(address: string, io: { rpc: Rpc; say: (l: s
     return 2;
   }
   const s = a.state;
-  io.say(`MULTISIG ${a.multisig} squads=${s.squads} threshold=${s.threshold} voters=${s.voters.length} members=${s.members} time-lock=${s.timeLock}s config-authority=${s.configAuthority ?? 'none'} few=${weakCouncil(s, io.waitFloor ?? 0) ? 'yes' : 'no'} transactions=${s.newest}`);
   let notRead = 0;
+  if (typeof a.settings === 'string') {
+    notRead += 1;
+    io.say(`MULTISIG ${a.multisig} NOT-READ (${a.settings})`);
+  } else io.say(`${multisigLine(a.multisig, a.settings)} transactions=${a.state.newest}`);
   for (const r of a.rows) {
     const asked = r.proposal === address || r.transaction === address;
     if (!r.open && !asked && io.all !== true) continue;

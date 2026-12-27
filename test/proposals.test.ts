@@ -74,10 +74,13 @@ const chain = (ms: Buffer, list: Readonly<Record<number, readonly [Buffer | null
 const rpcOf = (accounts: Accounts): Rpc & { groups: number[] } => {
   const groups: number[] = [];
   const rpc = (async (method: string, params: readonly unknown[]) => {
+    const one = (a: string) => (accounts[a] === undefined ? null : { owner: accounts[a]![0], data: [Buffer.from(accounts[a]![1]).toString('base64'), 'base64'], lamports: 1, executable: false });
+    if (method === 'getAccountInfo') return { context: { slot: 1 }, value: one(params[0] as string) };
+    if (method === 'getSignaturesForAddress') return [];
     if (method !== 'getMultipleAccounts') throw new Error(`unexpected RPC method ${method}`);
     const asked = params[0] as string[];
     groups.push(asked.length);
-    return { context: { slot: 1 }, value: asked.map((a) => (accounts[a] === undefined ? null : { owner: accounts[a]![0], data: [Buffer.from(accounts[a]![1]).toString('base64'), 'base64'], lamports: 1, executable: false })) };
+    return { context: { slot: 1 }, value: asked.map(one) };
   }) as Rpc & { groups: number[] };
   rpc.groups = groups;
   return rpc;
@@ -92,10 +95,27 @@ describe('one proposal, from the accounts', () => {
   it('a payment: the vault, the approvals, when it can run, and the amount in plain words', async () => {
     const r = await check(chain(multisig({ newest: 1 }), { 1: [proposal(1, 'approved', 3), vaultTx(1, [sol(key('payee'))])] }));
     expect(r.code).toBe(0);
-    expect(r.of('MULTISIG')[0]).toContain('squads=v4 threshold=3 voters=5 members=5 time-lock=86400s config-authority=none few=no transactions=1');
+    expect(r.of('MULTISIG')[0]).toContain('threshold=3 voters=5 members=5 time-lock=86400s config-authority=none weak=no transactions=1');
     expect(r.of('PROPOSAL')[0]).toContain(`index=1 status=approved can-run=yes approvals=3 of 3 risk=review since=2026-12-01T00:00:00Z can-run-from=2026-12-02T00:00:00Z creator=${M[0]} vault=${VAULT}`);
     expect(r.of('CHANGE')).toEqual([`CHANGE index=1 step=1 what=sol-transfer risk=review to=${key('payee')} lamports=5000000 says="Sends 0.005 SOL to ${key('payee')}."`]);
     expect(r.out.at(-1)).toBe('CHECK proposals: 1 can still run (0 high, 0 not judged, 1 review, 0 low), 0 finished or refused, 0 closed, 0 older not looked at, 0 part(s) not read');
+  });
+
+  it('the settings are judged as check multisig judges them, and a part of that which did not read is said: exit 2', async () => {
+    const authority = offKey('config-authority');
+    const accounts = chain(multisig({ newest: 1, authority }), { 1: [proposal(1, 'active'), vaultTx(1, [sol(key('payee'))])] });
+    const base = rpcOf(accounts);
+    const at = async (rpc: Rpc) => {
+      const out: string[] = [];
+      return { code: await checkProposals(MS, { rpc, say: (l) => out.push(l) }), out };
+    };
+    const missing = await at((async (m: string, p: readonly unknown[]) => { if (m === 'getAccountInfo') throw new Error('node said no'); return base(m, p); }) as Rpc);
+    expect(missing.code).toBe(2);
+    expect(missing.out[0]).toContain(`MULTISIG ${MS} NOT-READ (node said no)`);
+    expect(missing.out.some((l) => l.startsWith('PROPOSAL index=1 '))).toBe(true);
+    const read = await at(base);
+    expect(read.out[0]).toContain(`config-authority=${authority} weak=authority transactions=1`);
+    expect(read.code).toBe(0);
   });
 
   it('an instruction it does not decode is never shown as fine: not judged, exit 1', async () => {
@@ -309,7 +329,7 @@ describe('Squads v3', () => {
   });
   it('reads the proposal, its vault and every instruction', async () => {
     const r = await check(accounts([sol(key('payee')), unknownIx]), MS3);
-    expect(r.of('MULTISIG')[0]).toContain('squads=v3 threshold=3 voters=5 members=5 time-lock=0s');
+    expect(r.of('MULTISIG')[0]).toContain('threshold=3 voters=5 members=5 time-lock=0s config-authority=none weak=few squads=v3 transactions=1');
     expect(r.of('PROPOSAL')[0]).toContain(`status=active can-run=yes approvals=2 of 3 risk=not-judged since=none creator=${M[0]} vault=${v3Vault(MS3, 1)}`);
     expect(r.of('CHANGE')).toHaveLength(2);
   });

@@ -1,5 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.multisigLine = void 0;
+exports.readMultisig = readMultisig;
 exports.checkMultisigs = checkMultisigs;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
@@ -33,6 +35,29 @@ function programVotersOf(bytes, v3) {
     const ms = (0, drift_1.parseMultisig)(bytes);
     return ms === null ? 0 : (0, keySafety_1.countProgramVoters)(ms.members.filter((_, i) => ms.votes[i] === true));
 }
+/** One multisig account's settings and why they are weak, [] when they are not; null when the account is not a Squads multisig. */
+async function readMultisig(rpc, address, acct, waitFloor) {
+    const bytes = Buffer.from(acct.bytes);
+    const v4 = (0, decode_1.squadsMultisigConfig)(acct.owner, Uint8Array.from(bytes));
+    const c = v4 ?? squadsV3Config(acct.owner, Uint8Array.from(bytes));
+    if (c === null)
+        return null;
+    const weak = (0, rules_1.weakCouncilReasons)(c, waitFloor);
+    // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
+    // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
+    // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
+    if (!weak.includes('few') && (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), waitFloor))
+        weak.unshift('few');
+    if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(rpc, address, waitFloor)))
+        weak.push('authority');
+    // A voter that is a program address is not a separate key, so the count is not proven, as `check program` says (S4-1).
+    if (programVotersOf(bytes, v4 === null) > 0)
+        weak.push('program-voters');
+    return { config: c, v3: v4 === null, weak };
+}
+/** The settings of one multisig as both commands print them. */
+const multisigLine = (address, m) => `MULTISIG ${address} threshold=${m.config.threshold} voters=${m.config.voters} members=${m.config.members} time-lock=${m.config.timeLock}s config-authority=${m.config.configAuthority ?? 'none'} weak=${m.weak.length > 0 ? m.weak.join(',') : 'no'}${m.v3 ? ' squads=v3' : ''}`;
+exports.multisigLine = multisigLine;
 /**
  * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
  * (rules.ts `weakCouncilReasons`) and by the grade `check program` gives the same settings (keySafety.ts `isWeakControl`). Result: 0 when every multisig read and none is weak, 1 when one is weak, 2 when one
@@ -44,28 +69,15 @@ async function checkMultisigs(addresses, io) {
     for (const a of addresses) {
         try {
             const acct = await (0, rpc_1.accountBytes)(io.rpc, a);
-            const v4 = acct ? (0, decode_1.squadsMultisigConfig)(acct.owner, Uint8Array.from(acct.bytes)) : null;
-            const v3 = acct && !v4 ? squadsV3Config(acct.owner, Uint8Array.from(acct.bytes)) : null;
-            const c = v4 ?? v3;
-            if (!c) {
+            const m = acct ? await readMultisig(io.rpc, a, acct, io.waitFloor ?? 0) : null;
+            if (m === null) {
                 unread += 1;
                 io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
                 continue;
             }
-            const reasons = (0, rules_1.weakCouncilReasons)(c, io.waitFloor ?? 0);
-            // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
-            // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
-            // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
-            if (!reasons.includes('few') && (0, keySafety_1.isWeakControl)((0, keySafety_1.gradeOf)({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), io.waitFloor ?? 0))
-                reasons.unshift('few');
-            if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0)))
-                reasons.push('authority');
-            // A voter that is a program address is not a separate key, so the count is not proven, as `check program` says (S4-1).
-            if (acct && programVotersOf(Buffer.from(acct.bytes), v3 !== null) > 0)
-                reasons.push('program-voters');
-            if (reasons.length > 0)
+            if (m.weak.length > 0)
                 weak += 1;
-            io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
+            io.say((0, exports.multisigLine)(a, m));
         }
         catch (e) {
             unread += 1;

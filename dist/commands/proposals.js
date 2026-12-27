@@ -13,6 +13,7 @@ const decode_1 = require("../decode");
 const rpc_1 = require("../rpc");
 const judge_1 = require("../squads/judge");
 const state_1 = require("../squads/state");
+const check_1 = require("./check");
 const program_1 = require("./program");
 /**
  * `check proposals <address>`: what each proposal of a Squads multisig (v4 or v3) would change, read from the accounts Squads
@@ -201,7 +202,8 @@ async function readProposals(rpc, address, o = {}) {
         const all = n < 0 ? changes : together[n];
         return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: (0, judge_1.worst)(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
     });
-    return { multisig, state, rows, closed, older: first - 1n };
+    const settings = await (0, check_1.readMultisig)(rpc, multisig, acct, waitFloor).catch((e) => (e instanceof Error ? e.message : String(e)));
+    return { multisig, state, settings: settings ?? 'not a Squads multisig', rows, closed, older: first - 1n };
 }
 /** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
 const CODE_AT = 37;
@@ -344,8 +346,13 @@ async function checkProposals(address, io) {
         return 2;
     }
     const s = a.state;
-    io.say(`MULTISIG ${a.multisig} squads=${s.squads} threshold=${s.threshold} voters=${s.voters.length} members=${s.members} time-lock=${s.timeLock}s config-authority=${s.configAuthority ?? 'none'} few=${(0, judge_1.weakCouncil)(s, io.waitFloor ?? 0) ? 'yes' : 'no'} transactions=${s.newest}`);
     let notRead = 0;
+    if (typeof a.settings === 'string') {
+        notRead += 1;
+        io.say(`MULTISIG ${a.multisig} NOT-READ (${a.settings})`);
+    }
+    else
+        io.say(`${(0, check_1.multisigLine)(a.multisig, a.settings)} transactions=${a.state.newest}`);
     for (const r of a.rows) {
         const asked = r.proposal === address || r.transaction === address;
         if (!r.open && !asked && io.all !== true)
