@@ -18,7 +18,7 @@ import { PROGRAMS, decodeInstruction } from '../src/decode';
 import { movesOf } from '../src/realms/moves';
 import { readTransaction } from '../src/tx';
 import { stakeAuthorityChangesOf } from '../src/wallet';
-import { SQUADS_V4, offKey, squadsV4Multisig } from './fixtures/accounts';
+import { SQUADS_V4, memberKeys, offKey, squadsV4Multisig } from './fixtures/accounts';
 import { accountInfo, fakeRpc, i64, key, keyBytes, u32, u64 } from './helpers';
 
 const WALLET = key('own wallet');
@@ -94,7 +94,7 @@ describe('Realms proposal reader, same stake reading as the wallet rules', () =>
 
 describe('check multisig judges a program-address config authority as check program does', () => {
   const MS = key('own v4 multisig');
-  const members = Array.from({ length: 7 }, (_, i) => [key(`own member ${i}`), 7] as const);
+  const members = memberKeys('own member', 7).map((m) => [m, 7] as const);
   const run = async (cfg: string, cfgAccount: unknown) => {
     const out: string[] = [];
     const rpc = fakeRpc({

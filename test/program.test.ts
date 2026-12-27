@@ -226,7 +226,7 @@ describe('check program', () => {
     const cfg = v4Vault(key('unrelated'), 3);
     const { out } = await run({ ...prog(ms), [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 3600, configAuthority: cfg, members: Array.from({ length: 6 }, (_, i) => member(i)) })], [cfg]: [ZERO, Buffer.alloc(0)] });
     expect(control(out)).toMatch(/grade=council_with_window keys-to-take=4 window=3600s unproven=yes/);
-    expect(out).toContain(`PATH role=config-authority address=${cfg} kind=pda_other keys-to-take=none window=none grade=pda_other unproven=no`);
+    expect(out).toContain(`PATH role=config-authority address=${cfg} kind=pda_other keys-to-take=none window=none grade=pda_other unproven=yes`);
   });
 
   it('takes the weaker path when one key is the config authority', async () => {

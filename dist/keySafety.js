@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FEW_KEYS_MAX = exports.ZERO_KEY = void 0;
 exports.classifyAuthorityAddress = classifyAuthorityAddress;
+exports.countProgramVoters = countProgramVoters;
 exports.gradeOf = gradeOf;
 exports.isMinorityCouncil = isMinorityCouncil;
 exports.isWeakControl = isWeakControl;
@@ -50,6 +51,14 @@ function classifyAuthorityAddress(address, opts) {
     if (opts?.daoProven)
         return { kind: 'dao_pda', address, ...(opts.holdUpSeconds !== undefined ? { holdUpSeconds: opts.holdUpSeconds } : {}) };
     return { kind: 'pda_other', address };
+}
+/**
+ * How many of these voters are not plain keys. Only a program can sign for an address off the curve, and one program (or one
+ * key behind it) can hold several such seats, so each seat is not a separate key: a 4 of 6 with four of them can be one key.
+ * Who controls such a seat is not read, so the key count of the multisig is not proven (break pass round 4, S4-1, 2026-12-23).
+ */
+function countProgramVoters(voters) {
+    return voters.filter((v) => (0, curve_1.isOnCurve)(v) !== true).length;
 }
 function gradeForKeys(keys, windowSeconds) {
     const hasWindow = windowSeconds > 0;
@@ -105,13 +114,14 @@ function evalPath(path, depth) {
             if (path.threshold > path.voters)
                 return none('unknown');
             const win = typeof path.timeLockSeconds === 'number' && Number.isFinite(path.timeLockSeconds) && path.timeLockSeconds >= 0 ? path.timeLockSeconds : 0;
+            const seats = path.programVoters ?? 0;
             const paths = [{ keys: Math.min(path.threshold, path.voters), windowSeconds: win, voters: path.voters }];
-            let unproven = false;
+            let settingsUnproven = false;
             const daoHoldUps = [];
             if (path.configAuthority && path.configAuthority.kind !== 'immutable') {
                 const sub = evalPath(path.configAuthority, depth + 1);
                 if (sub.grade === 'pda_other' || sub.grade === 'unknown' || sub.unproven)
-                    unproven = true;
+                    settingsUnproven = true;
                 // A10, A11: a DAO config authority carries its hold-up up, so isWeakControl can judge it.
                 if (sub.grade === 'dao_pda')
                     daoHoldUps.push(sub.windowSeconds);
@@ -126,7 +136,7 @@ function evalPath(path, depth) {
             // minority council with no wait is not hidden behind a stronger 2 of 3 with a day's wait.
             const weakWay = (p) => WEAK_GRADES.has(gradeForKeys(p.keys, p.windowSeconds)) || isMinorityCouncil(p);
             const worst = paths.reduce((w, p) => (weakWay(p) !== weakWay(w) ? (weakWay(p) ? p : w) : weaker(p, w) ? p : w));
-            return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven, paths, ...(daoHoldUps.length > 0 ? { daoHoldUps } : {}) };
+            return { keysToTake: worst.keys, windowSeconds: worst.windowSeconds, grade: gradeForKeys(worst.keys, worst.windowSeconds), unproven: settingsUnproven || seats > 0, paths, ...(daoHoldUps.length > 0 ? { daoHoldUps } : {}), ...(seats > 0 ? { programVoters: seats, settingsUnproven } : {}) };
         }
     }
 }

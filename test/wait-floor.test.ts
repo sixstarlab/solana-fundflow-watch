@@ -15,11 +15,11 @@ import { run } from '../src/cli';
 import { checkMultisigs } from '../src/commands/check';
 import { isWeakControl } from '../src/keySafety';
 import { weakCouncilReasons } from '../src/rules';
-import { SQUADS_V4, squadsV4Multisig } from './fixtures/accounts';
+import { SQUADS_V4, memberKeys, squadsV4Multisig } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key } from './helpers';
 
 const MS = key('wait floor multisig');
-const voters = (n: number) => Array.from({ length: n }, (_, i) => [key(`wait-floor-member-${i}`), 7] as const);
+const voters = (n: number) => memberKeys('wait-floor-member', n).map((m) => [m, 7] as const);
 const cfg = (threshold: number, voterCount: number, timeLock: number) => ({ threshold, voters: voterCount, members: voterCount, timeLock, configAuthority: null });
 
 const check = async (timeLock: number, waitFloor?: number) => {

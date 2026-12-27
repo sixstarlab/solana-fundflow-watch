@@ -7,11 +7,11 @@
 // authority: its settings change only through its own approved transactions.
 import { describe, expect, it } from 'vitest';
 import { checkMultisigs } from '../src/commands/check';
-import { SQUADS_V3, squadsV3Ms } from './fixtures/accounts';
+import { SQUADS_V3, memberKeys, squadsV3Ms } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key } from './helpers';
 
 const MS = 'CoEsykatDegLB7pcMJia79JSriDdi71nPnjgeSfw623k';
-const members = (n: number) => Array.from({ length: n }, (_, i) => key(`check-v3-member-${i}`));
+const members = (n: number) => memberKeys('check-v3-member', n);
 
 const go = async (owner: string, bytes: Buffer) => {
   const out: string[] = [];

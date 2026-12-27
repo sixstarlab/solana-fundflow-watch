@@ -12,6 +12,7 @@ exports.controllerIn = controllerIn;
 exports.readControl = readControl;
 exports.durationWords = durationWords;
 exports.reasonOf = reasonOf;
+exports.programVotersWords = programVotersWords;
 exports.checkPrograms = checkPrograms;
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SixStar Lab
@@ -260,7 +261,7 @@ async function resolvePda(rpc, target, rows, followConfig, searches) {
         const v3 = ms && ms.owner === exports.SQUADS_V3_PROGRAM ? parseSquadsV3Ms(ms.bytes) : null;
         if (v3 === null)
             return { kind: 'pda_other', address: target };
-        const path = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
+        const path = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null, programVoters: (0, keySafety_1.countProgramVoters)(v3.members) };
         rows.push({ role: 'multisig', address: found.multisig, path });
         for (const m of v3.members)
             rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: true });
@@ -287,14 +288,14 @@ async function resolveMultisig(rpc, address, acct, rows, followConfig, searches)
             if (inner && innerMs) {
                 const innerMsCfg = (0, decode_1.squadsMultisigConfig)(inner.owner, Uint8Array.from(inner.bytes));
                 const innerCfg = innerMsCfg?.configAuthority ?? null;
-                cfgPath = { kind: 'multisig', threshold: innerMs.threshold, voters: innerMsCfg?.voters ?? innerMs.members.length, timeLockSeconds: innerMs.timeLock, configAuthority: innerCfg === null ? null : (0, keySafety_1.classifyAuthorityAddress)(innerCfg) };
+                cfgPath = { kind: 'multisig', threshold: innerMs.threshold, voters: innerMsCfg?.voters ?? innerMs.members.length, timeLockSeconds: innerMs.timeLock, configAuthority: innerCfg === null ? null : (0, keySafety_1.classifyAuthorityAddress)(innerCfg), programVoters: (0, keySafety_1.countProgramVoters)(innerMs.members.filter((_, i) => innerMs.votes[i] === true)) };
             }
             else
                 cfgPath = await resolvePda(rpc, cfg, rows, false, searches);
         }
         rows.push({ role: 'config-authority', address: cfg, path: cfgPath });
     }
-    const path = { kind: 'multisig', threshold: ms.threshold, voters: msCfg?.voters ?? ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath };
+    const path = { kind: 'multisig', threshold: ms.threshold, voters: msCfg?.voters ?? ms.members.length, timeLockSeconds: ms.timeLock, configAuthority: cfgPath, programVoters: (0, keySafety_1.countProgramVoters)(ms.members.filter((_, i) => ms.votes[i] === true)) };
     rows.push({ role: 'multisig', address, path });
     ms.members.forEach((m, i) => rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: ms.votes[i] === true }));
     return path;
@@ -363,7 +364,7 @@ async function readControl(rpc, address) {
         // its threshold of all members, no time lock and no config authority (v3 has neither).
         const v3 = parseSquadsV3Ms(acct.bytes);
         if (v3 !== null) {
-            const root = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null };
+            const root = { kind: 'multisig', threshold: v3.threshold, voters: v3.members.length, timeLockSeconds: 0, configAuthority: null, programVoters: (0, keySafety_1.countProgramVoters)(v3.members) };
             rows.push({ role: 'multisig', address, path: root });
             for (const m of v3.members)
                 rows.push({ role: 'member', address: m, path: (0, keySafety_1.classifyAuthorityAddress)(m), voter: true });
@@ -418,6 +419,14 @@ function reasonOf(grade, keys, windowSeconds, unproven, note) {
     };
     return unproven ? `${base[grade]} Its settings can be changed by an address this check could not prove, so it may take fewer keys.` : base[grade];
 }
+/** The sentence for voters that are program addresses, empty when there are none. */
+function programVotersWords(n) {
+    if (n <= 0)
+        return '';
+    return ` ${n === 1 ? '1 of its voters is a program address, not a key' : `${n} of its voters are program addresses, not keys`}. Who controls ${n === 1 ? 'it' : 'them'} was not read, so it may take fewer keys.`;
+}
+/** `unproven=`: yes when an address on the path could not be proven, which is all that the grade pda_other means. */
+const unprovenWord = (g) => (g.unproven || g.grade === 'pda_other' ? 'yes' : 'no');
 function rowLine(r) {
     const g = (0, keySafety_1.gradeOf)(r.path);
     const kind = r.path.kind === 'one_key' && r.address !== null && (0, curve_1.isOnCurve)(r.address) === false ? 'pda_other' : r.path.kind;
@@ -426,7 +435,7 @@ function rowLine(r) {
         : r.path.kind === 'dao_pda' && typeof r.path.votingSeconds === 'number'
             ? ` voting=${r.path.votingSeconds}s`
             : '';
-    return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${g.unproven ? 'yes' : 'no'}${extra}${r.role === 'member' && r.voter !== undefined ? ` voter=${r.voter ? 'yes' : 'no'}` : ''}`;
+    return `PATH role=${r.role} address=${r.address ?? 'none'} kind=${kind} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} grade=${g.grade} unproven=${unprovenWord(g)}${extra}${r.role === 'member' && r.voter !== undefined ? ` voter=${r.voter ? 'yes' : 'no'}` : ''}`;
 }
 /** `check program <address...>`: exit 0 when every address was checked, 1 when --fail-on-weak flags a weak control, 2 when one did not read or does not exist. */
 async function checkPrograms(addresses, io) {
@@ -448,7 +457,7 @@ async function checkPrograms(addresses, io) {
             const g = (0, keySafety_1.gradeOf)(r.root);
             if ((0, keySafety_1.isWeakControl)(g, io.waitFloor ?? 0))
                 weak += 1;
-            io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${g.unproven ? 'yes' : 'no'} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.unproven, r.note) + ((g.paths ?? []).some((p) => (0, keySafety_1.isMinorityCouncil)(p, io.waitFloor ?? 0)) ? ' Fewer than half of its voters can approve, so it counts as weak.' : ''))}`);
+            io.say(`CONTROL ${a} grade=${g.grade} keys-to-take=${g.keysToTake ?? 'none'} window=${g.windowSeconds === null ? 'none' : `${g.windowSeconds}s`} unproven=${unprovenWord(g)} reason=${JSON.stringify(reasonOf(g.grade, g.keysToTake, g.windowSeconds, g.settingsUnproven ?? g.unproven, r.note) + programVotersWords(g.programVoters ?? 0) + ((g.paths ?? []).some((p) => (0, keySafety_1.isMinorityCouncil)(p, io.waitFloor ?? 0)) ? ' Fewer than half of its voters can approve, so it counts as weak.' : ''))}`);
         }
         catch (e) {
             unread += 1;

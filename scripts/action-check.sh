@@ -32,33 +32,47 @@ if ! printf '%s' "$wait_floor" | grep -Eq '^[0-9]{1,7}$'; then
   exit 2
 fi
 
+# Only true and false are known words, in any case. Any other word stops the job, so a typing mistake never turns the check off.
+case "${FAIL_ON_WEAK:-true}" in
+  [Tt][Rr][Uu][Ee]) fail_on_weak=true ;;
+  [Ff][Aa][Ll][Ss][Ee]) fail_on_weak=false ;;
+  *)
+    echo "error: fail-on-weak must be true or false" >&2
+    exit 2
+    ;;
+esac
+
 failed=0
 weak=false
+unread=false
+printed="$(mktemp)" || exit 2
+trap 'rm -f "$printed"' EXIT
+
+# Judges one check by its exit code: 0 clean, 1 weak, anything else a check that did not read, which always fails the job.
+# A check that did not read can still have found a weak address, so its count line is read for the weak output.
+judge() {
+  if [ "$1" -eq 1 ] || grep -Eq '^CHECK (multisig|program): .*, [1-9][0-9]* weak, ' "$printed"; then
+    weak=true
+    if [ "$fail_on_weak" = "true" ]; then failed=1; fi
+  fi
+  if [ "$1" -ne 0 ] && [ "$1" -ne 1 ]; then
+    unread=true
+    failed=1
+  fi
+}
 
 mapfile -t ms < <(addresses "${MULTISIGS:-}")
 if [ "${#ms[@]}" -gt 0 ]; then
   valid "${ms[@]}" || exit 2
-  printf '%s\n' "$RPC_URL" | node "$CLI" check multisig "${ms[@]}" --rpc - --wait-floor "$wait_floor"
-  code=$?
-  if [ "$code" -eq 1 ]; then
-    weak=true
-    if [ "${FAIL_ON_WEAK:-true}" = "true" ]; then failed=1; fi
-  elif [ "$code" -ne 0 ]; then
-    failed=1
-  fi
+  printf '%s\n' "$RPC_URL" | node "$CLI" check multisig "${ms[@]}" --rpc - --wait-floor "$wait_floor" | tee "$printed"
+  judge "${PIPESTATUS[1]}"
 fi
 
 mapfile -t ps < <(addresses "${PROGRAMS:-}")
 if [ "${#ps[@]}" -gt 0 ]; then
   valid "${ps[@]}" || exit 2
-  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc - --fail-on-weak --wait-floor "$wait_floor"
-  code=$?
-  if [ "$code" -eq 1 ]; then
-    weak=true
-    if [ "${FAIL_ON_WEAK:-true}" = "true" ]; then failed=1; fi
-  elif [ "$code" -ne 0 ]; then
-    failed=1
-  fi
+  printf '%s\n' "$RPC_URL" | node "$CLI" check program "${ps[@]}" --rpc - --fail-on-weak --wait-floor "$wait_floor" | tee "$printed"
+  judge "${PIPESTATUS[1]}"
 fi
 
 if [ "${#ms[@]}" -eq 0 ] && [ "${#ps[@]}" -eq 0 ]; then
@@ -66,6 +80,7 @@ if [ "${#ms[@]}" -eq 0 ] && [ "${#ps[@]}" -eq 0 ]; then
   exit 2
 fi
 
+if [ "$weak" = "false" ] && [ "$unread" = "true" ]; then weak=unknown; fi
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "weak=$weak" >> "$GITHUB_OUTPUT"
 fi

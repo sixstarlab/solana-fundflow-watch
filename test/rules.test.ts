@@ -5,7 +5,7 @@ import { checkMultisigs } from '../src/commands/check';
 import { RULES_AS_BUILT, RULES_BASE, type SolWatched, evaluateSolana, weakCouncilReasons } from '../src/rules';
 import { readTransaction } from '../src/tx';
 import { outflowsOf, unitsWords, walletEvents } from '../src/wallet';
-import { LOADER, SQUADS_V4, ZERO, offKey, squadsV4Multisig } from './fixtures/accounts';
+import { LOADER, SQUADS_V4, ZERO, memberKeys, offKey, squadsV4Multisig } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key, keyBytes, sig, txJson, u32, u64 } from './helpers';
 
 const ON_CURVE = '21VbD6sGvLyuvkwLZMTXnuYJmPiAWUBDkdeH68q2sPyT';
@@ -114,7 +114,7 @@ describe('check multisig', () => {
     const code = await checkMultisigs([ms], { rpc: fakeRpc({ getAccountInfo: () => (bytes ? accountInfo(owner, bytes) : { context: { slot: 1 }, value: null }) }), say: (l) => out.push(l) });
     return { code, out };
   };
-  const members = (n: number) => Array.from({ length: n }, (_, i) => [key(`m${i}`), 7] as const);
+  const members = (n: number) => memberKeys('m', n).map((m) => [m, 7] as const);
   it('exits 1 and names the reason for a weak council', async () => {
     const { code, out } = await go(squadsV4Multisig({ threshold: 2, timeLock: 0, members: members(5) }));
     expect(code).toBe(1);

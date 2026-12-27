@@ -2,9 +2,10 @@
 // Copyright 2026 SixStar Lab
 import { isOnCurve } from '../curve';
 import { type SquadsMultisigConfig, squadsMultisigConfig } from '../decode';
-import { gradeOf, isWeakControl } from '../keySafety';
+import { countProgramVoters, gradeOf, isWeakControl } from '../keySafety';
 import { type Rpc, accountBytes } from '../rpc';
 import { weakCouncilReasons } from '../rules';
+import { parseMultisig } from './drift';
 import { SQUADS_V3_PROGRAM, parseSquadsV3Ms, readControl } from './program';
 
 /**
@@ -22,6 +23,13 @@ function squadsV3Config(owner: unknown, bytes: Uint8Array): SquadsMultisigConfig
   if (owner !== SQUADS_V3_PROGRAM) return null;
   const v3 = parseSquadsV3Ms(bytes);
   return v3 ? { threshold: v3.threshold, voters: v3.members.length, members: v3.members.length, timeLock: 0, configAuthority: null } : null;
+}
+
+/** How many voters of a v4 or v3 multisig are program addresses (keySafety.ts `countProgramVoters`). */
+function programVotersOf(bytes: Buffer, v3: boolean): number {
+  if (v3) return countProgramVoters(parseSquadsV3Ms(bytes)?.members ?? []);
+  const ms = parseMultisig(bytes);
+  return ms === null ? 0 : countProgramVoters(ms.members.filter((_, i) => ms.votes[i] === true));
 }
 
 /**
@@ -43,12 +51,14 @@ export async function checkMultisigs(addresses: readonly string[], io: { rpc: Rp
         io.say(`MULTISIG ${a} NOT-READ (${acct ? `owner ${acct.owner}, not a Squads v4 or v3 multisig` : 'no account'})`);
         continue;
       }
-      const reasons = weakCouncilReasons(c, io.waitFloor ?? 0);
+      const reasons: ('few' | 'authority' | 'program-voters')[] = weakCouncilReasons(c, io.waitFloor ?? 0);
       // One rule with `check program` (AG CC439, 2026-12-20): the settings are also weak when check program would grade
       // them weak, so one key behind a time lock, two or three keys with no wait (or a wait under the floor), and a council
       // where fewer than half of the voters can act are flagged by both commands. The weak council rule alone missed the first two.
       if (!reasons.includes('few') && isWeakControl(gradeOf({ kind: 'multisig', threshold: c.threshold, voters: c.voters, timeLockSeconds: c.timeLock, configAuthority: null }), io.waitFloor ?? 0)) reasons.unshift('few');
       if (v4 && c.configAuthority !== null && isOnCurve(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0))) reasons.push('authority');
+      // A voter that is a program address is not a separate key, so the count is not proven, as `check program` says (S4-1).
+      if (acct && programVotersOf(Buffer.from(acct.bytes), v3 !== null) > 0) reasons.push('program-voters');
       if (reasons.length > 0) weak += 1;
       io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
     } catch (e) {

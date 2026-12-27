@@ -3,7 +3,7 @@
 //
 // Made-up account bytes in the real layouts. Every address here is made up (see helpers.key) unless it is a program id.
 import { createHash } from 'node:crypto';
-import { findProgramAddress } from '../../src/curve';
+import { findProgramAddress, isOnCurve } from '../../src/curve';
 import { disc, i64, key, keyBytes, u16, u32, u64 } from '../helpers';
 
 export const SQUADS_V4 = 'SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf';
@@ -48,5 +48,12 @@ export const v3Authority = (multisig: string, index: number): string => findProg
 
 /** A made-up address OFF the curve, as a real multisig or treasury address is. */
 export const offKey = (label: string): string => findProgramAddress([Buffer.from(label)], SQUADS_V4).address;
+
+/** `n` made-up keys that a person could hold (on the curve). About half of all hashes are not, and those are program addresses. */
+export const memberKeys = (label: string, n: number): string[] => {
+  const out: string[] = [];
+  for (let i = 0; out.length < n; i += 1) if (isOnCurve(key(`${label}-${i}`)) === true) out.push(key(`${label}-${i}`));
+  return out;
+};
 
 export { i64 };

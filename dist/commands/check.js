@@ -8,6 +8,7 @@ const decode_1 = require("../decode");
 const keySafety_1 = require("../keySafety");
 const rpc_1 = require("../rpc");
 const rules_1 = require("../rules");
+const drift_1 = require("./drift");
 const program_1 = require("./program");
 /**
  * A v4 config authority that is a program address is followed the way `check program` follows it (readControl): to another
@@ -24,6 +25,13 @@ function squadsV3Config(owner, bytes) {
         return null;
     const v3 = (0, program_1.parseSquadsV3Ms)(bytes);
     return v3 ? { threshold: v3.threshold, voters: v3.members.length, members: v3.members.length, timeLock: 0, configAuthority: null } : null;
+}
+/** How many voters of a v4 or v3 multisig are program addresses (keySafety.ts `countProgramVoters`). */
+function programVotersOf(bytes, v3) {
+    if (v3)
+        return (0, keySafety_1.countProgramVoters)((0, program_1.parseSquadsV3Ms)(bytes)?.members ?? []);
+    const ms = (0, drift_1.parseMultisig)(bytes);
+    return ms === null ? 0 : (0, keySafety_1.countProgramVoters)(ms.members.filter((_, i) => ms.votes[i] === true));
 }
 /**
  * `check multisig <address...>`: each Squads multisig's settings as they are NOW (v4, or v3 marked `squads=v3`), judged by the weak council rule
@@ -52,6 +60,9 @@ async function checkMultisigs(addresses, io) {
                 reasons.unshift('few');
             if (v4 && c.configAuthority !== null && (0, curve_1.isOnCurve)(c.configAuthority) === false && (await programAddressAuthorityWeak(io.rpc, a, io.waitFloor ?? 0)))
                 reasons.push('authority');
+            // A voter that is a program address is not a separate key, so the count is not proven, as `check program` says (S4-1).
+            if (acct && programVotersOf(Buffer.from(acct.bytes), v3 !== null) > 0)
+                reasons.push('program-voters');
             if (reasons.length > 0)
                 weak += 1;
             io.say(`MULTISIG ${a} threshold=${c.threshold} voters=${c.voters} members=${c.members} time-lock=${c.timeLock}s config-authority=${c.configAuthority ?? 'none'} weak=${reasons.length > 0 ? reasons.join(',') : 'no'}${v3 ? ' squads=v3' : ''}`);
