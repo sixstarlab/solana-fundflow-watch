@@ -1,0 +1,362 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.BATCH_ITEMS_MAX = exports.GROUP = exports.LAST_MAX = exports.LAST_DEFAULT = void 0;
+exports.readProposals = readProposals;
+exports.upgradeCode = upgradeCode;
+exports.changeWords = changeWords;
+exports.checkProposals = checkProposals;
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+const node_crypto_1 = require("node:crypto");
+const base58_1 = require("../base58");
+const decode_1 = require("../decode");
+const rpc_1 = require("../rpc");
+const judge_1 = require("../squads/judge");
+const state_1 = require("../squads/state");
+const program_1 = require("./program");
+/**
+ * `check proposals <address>`: what each proposal of a Squads multisig (v4 or v3) would change, read from the accounts Squads
+ * keeps on the chain, never from a web page or a description. Give the multisig, one of its proposals or a transaction.
+ *
+ * HOW IT READS. Squads numbers every transaction and derives its address from the number, so the newest `--last` numbers are
+ * read directly, in groups of 100 accounts. No history is searched. Older numbers are not read, and the last line says so.
+ *
+ * WHAT IT SAYS. A proposal that can still run is printed with every change it would make. One that cannot run any more is
+ * counted, and printed with --all. Whatever did not read or is not decoded is said, never left out, and never shown as fine.
+ *
+ * Lines: MULTISIG, PROPOSAL, CHANGE (one for each step), CODE (the new code behind an upgrade), then CHECK.
+ */
+exports.LAST_DEFAULT = 100;
+exports.LAST_MAX = 1000;
+exports.GROUP = 100;
+/** The most transactions of batches read in one run. What is past it is said, and the batch is not judged as fine. */
+exports.BATCH_ITEMS_MAX = 500;
+const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Accounts by address, in groups. An answer that is not in the shape throws: it did not read, and is never taken as "no account". */
+async function readAll(rpc, addresses) {
+    const out = new Map();
+    const wanted = [...new Set(addresses)];
+    for (let at = 0; at < wanted.length; at += exports.GROUP) {
+        const group = wanted.slice(at, at + exports.GROUP);
+        const r = await rpc('getMultipleAccounts', [group, { encoding: 'base64', commitment: 'confirmed' }]);
+        if (!isRecord(r) || !Array.isArray(r.value) || r.value.length !== group.length)
+            throw new rpc_1.RpcError('getMultipleAccounts answered no list of the asked length');
+        r.value.forEach((v, i) => {
+            if (v === null)
+                out.set(group[i], null);
+            else if (isRecord(v) && typeof v.owner === 'string' && Array.isArray(v.data) && typeof v.data[0] === 'string')
+                out.set(group[i], { owner: v.owner, bytes: Buffer.from(v.data[0], 'base64') });
+            else
+                throw new rpc_1.RpcError(`getMultipleAccounts for ${group[i]} is not in the expected shape`);
+        });
+    }
+    return out;
+}
+const LOOKUP = /^lookup:([1-9A-HJ-NP-Za-km-z]{32,44}):(?:writable|readonly):(\d{1,3})$/;
+const unread = (detail) => ({ code: 'not-read', risk: 'not-judged', detail });
+/** The instructions with every account a lookup table names, where the table reads. A name that stays `lookup:...` was not found. */
+async function named(rpc, lists) {
+    const tables = new Set();
+    for (const ix of lists.flat())
+        for (const k of [ix.programId, ...ix.accounts])
+            if (LOOKUP.test(k))
+                tables.add(LOOKUP.exec(k)[1]);
+    const read = await readAll(rpc, [...tables]);
+    const names = new Map([...read].map(([t, a]) => [t, a === null ? null : (0, decode_1.lookupTableAddresses)(a.owner, Uint8Array.from(a.bytes))]));
+    const name = (k) => {
+        const m = LOOKUP.exec(k);
+        return m === null ? k : (names.get(m[1])?.[Number(m[2])] ?? k);
+    };
+    return lists.map((ixs) => ixs.map((ix) => ({ programId: name(ix.programId), accounts: ix.accounts.map(name), data: ix.data })));
+}
+async function heldV4(rpc, multisig, indexes) {
+    const at = indexes.map((index) => ({ index, proposal: (0, state_1.v4Proposal)(multisig, index), transaction: (0, state_1.v4Transaction)(multisig, index) }));
+    const accounts = await readAll(rpc, at.flatMap((a) => [a.proposal, a.transaction]));
+    const mine = (a) => (a !== null && a.owner === decode_1.PROGRAMS.squadsV4 ? a : null);
+    const found = at.flatMap((a) => {
+        const pAccount = mine(accounts.get(a.proposal) ?? null);
+        const tAccount = mine(accounts.get(a.transaction) ?? null);
+        if (pAccount === null && tAccount === null)
+            return [];
+        const p = pAccount === null ? null : (0, state_1.parseProposal)(pAccount.bytes);
+        const t = tAccount === null ? null : (0, state_1.parseStoredTransaction)(tAccount.bytes);
+        // An account at the right address that does not parse, or names another multisig or number, did not read.
+        const pOk = p !== null && p.multisig === multisig && p.index === a.index;
+        const tOk = t !== null && t.multisig === multisig && t.index === a.index;
+        return [{ ...a, p: pOk ? p : null, t: tOk ? t : null, badProposal: pAccount !== null && !pOk }];
+    });
+    let room = exports.BATCH_ITEMS_MAX;
+    const items = found.map((f) => {
+        if (f.t?.kind !== 'batch')
+            return [];
+        const n = Math.min(f.t.size, room);
+        room -= n;
+        return Array.from({ length: n }, (_, i) => (0, state_1.v4BatchItem)(multisig, f.index, i + 1));
+    });
+    const itemAccounts = await readAll(rpc, items.flat());
+    const held = found.map((f, i) => {
+        const base = { index: f.index, proposal: f.proposal, transaction: f.transaction, status: f.p?.status ?? 'not-opened', since: f.p?.since ?? null, approvals: f.p?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, vault: null, actions: [], parts: [] };
+        const notes = f.badProposal ? [unread({ part: 'proposal' })] : [];
+        if (f.t === null)
+            return { ...base, notes: [...notes, unread({ part: 'transaction' })] };
+        if (f.t.kind === 'config')
+            return { ...base, isConfig: true, actions: f.t.actions, notes };
+        const vault = (0, state_1.v4Vault)(multisig, f.t.vaultIndex);
+        if (f.t.kind === 'vault')
+            return { ...base, vault, parts: f.t.instructions, notes };
+        const parts = [];
+        items[i].forEach((address, n) => {
+            const a = mine(itemAccounts.get(address) ?? null);
+            const ixs = a === null ? null : (0, state_1.parseBatchItem)(a.bytes);
+            if (ixs !== null)
+                parts.push(...ixs);
+            // A step that already ran can be closed; one that has yet to run did not read.
+            else
+                notes.push(n < f.t.executed ? { code: 'batch-step-closed', risk: 'low', detail: { step: n + 1 } } : unread({ part: 'batch-step', step: n + 1 }));
+        });
+        if (f.t.size === 0)
+            notes.push({ code: 'batch-empty', risk: 'not-judged', detail: {} });
+        if (items[i].length < f.t.size)
+            notes.push(unread({ part: 'batch', read: items[i].length, size: f.t.size }));
+        if (f.t.executed > 0)
+            notes.push({ code: 'batch-partly-run', risk: 'low', detail: { executed: f.t.executed, size: f.t.size } });
+        return { ...base, vault, parts, notes };
+    });
+    return { held, closed: indexes.length - found.length };
+}
+async function heldV3(rpc, multisig, indexes) {
+    const at = indexes.map((index) => ({ index, transaction: (0, state_1.v3Transaction)(multisig, index) }));
+    const accounts = await readAll(rpc, at.map((a) => a.transaction));
+    const found = at.flatMap((a) => {
+        const acct = accounts.get(a.transaction) ?? null;
+        if (acct === null || acct.owner !== state_1.SQUADS_V3)
+            return [];
+        const t = (0, state_1.parseV3Transaction)(acct.bytes);
+        return [{ ...a, t: t !== null && t.multisig === multisig && t.index === a.index ? t : null }];
+    });
+    const steps = found.map((f) => (f.t === null ? [] : Array.from({ length: f.t.instructions }, (_, i) => (0, state_1.v3Instruction)(f.transaction, i + 1))));
+    const stepAccounts = await readAll(rpc, steps.flat());
+    const held = found.map((f, i) => {
+        const base = { index: f.index, proposal: f.transaction, transaction: f.transaction, status: f.t?.status ?? 'not-opened', since: null, approvals: f.t?.approvals ?? 0, creator: f.t?.creator ?? null, isConfig: false, actions: [] };
+        if (f.t === null)
+            return { ...base, vault: null, parts: [], notes: [unread({ part: 'transaction' })] };
+        const parts = [];
+        const notes = [];
+        steps[i].forEach((address, n) => {
+            const a = stepAccounts.get(address) ?? null;
+            const ix = a !== null && a.owner === state_1.SQUADS_V3 ? (0, state_1.parseV3Instruction)(a.bytes) : null;
+            if (ix !== null && ix.n === n + 1)
+                parts.push(ix.instruction);
+            else
+                notes.push(unread({ part: 'instruction', step: n + 1 }));
+        });
+        if (f.t.instructions === 0)
+            notes.push({ code: 'no-instructions', risk: 'not-judged', detail: {} });
+        return { ...base, vault: (0, state_1.v3Vault)(multisig, f.t.authorityIndex), parts, notes };
+    });
+    return { held, closed: indexes.length - found.length };
+}
+/** Everything `check proposals` knows about one address. Null when it is not a Squads multisig, proposal or transaction. */
+async function readProposals(rpc, address, o = {}) {
+    const waitFloor = o.waitFloor ?? 0;
+    let acct = (await readAll(rpc, [address])).get(address) ?? null;
+    if (acct === null)
+        return null;
+    let multisig = address;
+    let asked = null;
+    let state = (0, state_1.parseMultisigState)(acct.owner, acct.bytes);
+    if (state === null) {
+        const of = (0, state_1.belongsTo)(acct.owner, acct.bytes);
+        if (of === null)
+            return null;
+        ({ multisig, index: asked } = of);
+        acct = (await readAll(rpc, [multisig])).get(multisig) ?? null;
+        state = acct === null ? null : (0, state_1.parseMultisigState)(acct.owner, acct.bytes);
+        if (state === null)
+            throw new rpc_1.RpcError(`the multisig ${multisig} did not read`);
+    }
+    const last = BigInt(o.last ?? exports.LAST_DEFAULT);
+    const first = state.newest > last ? state.newest - last + 1n : 1n;
+    const indexes = [];
+    for (let i = state.newest; i >= first; i -= 1n)
+        indexes.push(i);
+    if (asked !== null && asked >= 1n && asked < first)
+        indexes.push(asked);
+    const { held, closed } = state.squads === 'v4' ? await heldV4(rpc, multisig, indexes) : await heldV3(rpc, multisig, indexes);
+    const parts = await named(rpc, held.map((h) => h.parts));
+    const now = state;
+    const judged = held.map((h, i) => {
+        const actions = h.isConfig ? h.actions : (0, judge_1.ownSettings)(parts[i], multisig);
+        const changes = [...(h.isConfig ? (0, judge_1.settingsChanges)(h.actions, now, waitFloor) : (0, judge_1.judgeInstructions)(parts[i], multisig, now, waitFloor)), ...h.notes];
+        // A transaction whose proposal was never opened can still be opened and voted on, unless the settings changed after it.
+        const open = h.status === 'not-opened' ? h.index > now.stale : (0, state_1.canStillRun)(h.status, h.index, now.stale, h.isConfig);
+        return { h, actions, changes, open };
+    });
+    const waiting = judged.filter((j) => j.open);
+    // Oldest first, so the answer does not depend on the order they were read in.
+    const inOrder = [...waiting].sort((a, b) => (a.h.index < b.h.index ? -1 : 1));
+    const together = (0, judge_1.judgeTogether)(inOrder.map((j) => ({ changes: j.changes, actions: j.actions, isConfig: j.h.isConfig })), now, waitFloor);
+    const rows = judged.map(({ h, changes, open }) => {
+        const n = inOrder.findIndex((j) => j.h === h);
+        const all = n < 0 ? changes : together[n];
+        return { index: h.index, proposal: h.proposal, transaction: h.transaction, status: h.status, since: h.since, approvals: h.approvals, creator: h.creator, vault: h.vault, open, risk: (0, judge_1.worst)(all.map((c) => c.risk)), changes: all, unread: all.filter((c) => c.code === 'not-read').length };
+    });
+    return { multisig, state, rows, closed, older: first - 1n };
+}
+/** loader-v3 buffer: u32 1, Option<Pubkey> authority, then the code from byte 37. */
+const CODE_AT = 37;
+function upgradeCode(owner, b) {
+    const buf = Buffer.from(b);
+    if (owner !== decode_1.PROGRAMS.loaderV3 || buf.length <= CODE_AT || buf.readUInt32LE(0) !== 1 || buf[4] > 1)
+        return null;
+    let end = buf.length;
+    while (end > CODE_AT && buf[end - 1] === 0)
+        end -= 1;
+    return { hash: (0, node_crypto_1.createHash)('sha256').update(buf.subarray(CODE_AT, end)).digest('hex'), writer: buf[4] === 1 ? (0, base58_1.base58Encode)(Uint8Array.from(buf.subarray(5, 37))) : null };
+}
+const units = (n, decimals) => {
+    const s = n.padStart(decimals + 1, '0');
+    const frac = decimals === 0 ? '' : s.slice(-decimals).replace(/0+$/, '');
+    return `${decimals === 0 ? s : s.slice(0, -decimals)}${frac === '' ? '' : `.${frac}`}`;
+};
+const wait = (s) => (s === 0 ? 'none' : (0, program_1.durationWords)(s));
+/** One change in a plain sentence. */
+function changeWords(c) {
+    const d = c.detail;
+    const say = (() => {
+        switch (c.code) {
+            case 'threshold':
+                return `Changes the approvals needed from ${d.from} to ${d.to}.`;
+            case 'time-lock':
+                return `Changes the waiting time from ${wait(Number(d.from))} to ${wait(Number(d.to))}.`;
+            case 'member-add':
+                return `Adds ${d.member} as a member.`;
+            case 'member-remove':
+                return `Removes ${d.member} as a member.`;
+            case 'config-authority':
+                return `Gives ${d.to} the power to change this multisig's settings without a vote.`;
+            case 'config-authority-removed':
+                return `Removes the address that could change this multisig's settings without a vote.`;
+            case 'rent-collector':
+                return d.to === null ? 'Removes the address that gets the account deposits back.' : `Sends the deposits of closed accounts to ${d.to}.`;
+            case 'spending-limit-add':
+                return `Lets ${d.members} member(s) spend up to ${d.amount} base units of ${d.mint === decode_1.PROGRAMS.system ? 'SOL' : `token ${d.mint}`} ${d.period === 'OneTime' ? 'once' : `every ${String(d.period).toLowerCase()}`} without a vote${d.destinations === 0 ? ', to any address' : ''}.`;
+            case 'spending-limit-remove':
+                return 'Removes a spending limit.';
+            case 'program-upgrade':
+                return `Replaces the code of program ${d.program}.`;
+            case 'upgrade-authority':
+                return d.to === null ? `Makes ${d.target} final: nobody can change its code any more.` : `Gives ${d.to} the power to change the code of ${d.target}.`;
+            case 'token-authority':
+                return d.to === null ? `Removes a control (${d.type}) of ${d.account}, a token or a token account, for good.` : `Gives ${d.to} a control (${d.type}) of ${d.account}, a token or a token account.`;
+            case 'token-approve':
+                return `Lets ${d.delegate} move up to ${d.amount} base units out of a token account.`;
+            case 'token-revoke':
+                return `Takes back an approval to spend from ${d.source}.`;
+            case 'nonce-authority':
+                return `Sets who controls a durable nonce, a way to sign now and send later: ${d.to}.`;
+            case 'nonce-advance':
+                return `Uses the durable nonce ${d.nonce}.`;
+            case 'account-owner':
+                return `Hands account ${d.account} to program ${d.to}.`;
+            case 'stake-authority':
+                return `Gives ${d.to} control (${d.role}) of stake account ${d.stake}.`;
+            case 'stake-lockup':
+                return `Changes the lockup of stake account ${d.stake}.`;
+            case 'stake-withdraw':
+                return `Takes ${units(String(d.lamports), 9)} SOL out of stake account ${d.stake}, to ${d.to}.`;
+            case 'sol-transfer':
+                return `Sends ${units(String(d.lamports), 9)} SOL to ${d.to}.`;
+            case 'token-transfer':
+                return typeof d.mint === 'string' && typeof d.decimals === 'number' ? `Sends ${units(String(d.amount), d.decimals)} of token ${d.mint} to token account ${d.to}.` : `Sends ${d.amount} base units of a token to token account ${d.to}.`;
+            case 'token-account-open':
+                return `Opens a token account for ${d.owner} for token ${d.mint}.`;
+            case 'verified-build-record':
+                return "Changes the public record of where a program's source code is published. It does not change any code.";
+            case 'compute-budget':
+                return 'Sets fee and size limits for the transaction. It changes nothing.';
+            case 'other-multisig':
+                return `Changes the settings (${d.change}) of another multisig, ${d.multisig}.`;
+            case 'batch-empty':
+                return 'This batch is empty. Transactions can be added while it is a draft.';
+            case 'batch-partly-run':
+                return `${d.executed} of the ${d.size} transactions in this batch have already run.`;
+            case 'batch-step-closed':
+                return `Transaction ${d.step} of this batch has run and its account is closed.`;
+            case 'no-instructions':
+                return 'It holds no instructions.';
+            case 'not-read':
+                return `Could not read ${d.part === 'batch' ? `more than ${d.read} of the ${d.size} transactions of this batch` : d.part === 'batch-step' ? `transaction ${d.step} of this batch` : d.part === 'instruction' ? `instruction ${d.step}` : `the ${d.part}`}.`;
+            default:
+                return `This tool does not decode this instruction of program ${d.program}, so it cannot say what it does.`;
+        }
+    })();
+    if (!('leaves-threshold' in d))
+        return d.together === 'not-every-order-tried' ? `${say} More changes of settings wait than this tool can try in every order, so check them together.` : say;
+    const left = `${d['leaves-threshold']} of ${d['leaves-voters']} voters able to act, ${Number(d['leaves-time-lock']) > 0 ? `after ${wait(Number(d['leaves-time-lock']))}` : 'with no waiting time'}`;
+    return `${say} ${d.together === 'yes' ? 'Run with other proposals that wait, it leaves' : 'This leaves'} ${left}, which counts as weak.`;
+}
+const detailWords = (d) => Object.entries(d)
+    .map(([k, v]) => ` ${k}=${v === null ? 'none' : v}`)
+    .join('');
+function proposalLine(a, r) {
+    const at = r.status === 'approved' && r.since !== null ? ` can-run-from=${(0, rpc_1.iso)(r.since + a.state.timeLock)}` : '';
+    return `PROPOSAL index=${r.index} status=${r.status} can-run=${r.open ? 'yes' : 'no'} approvals=${r.approvals} of ${a.state.threshold} risk=${r.risk} since=${(0, rpc_1.iso)(r.since)}${at} creator=${r.creator ?? 'none'} vault=${r.vault ?? 'none'} proposal=${r.proposal} transaction=${r.transaction}`;
+}
+/** The code behind an upgrade that waits: its fingerprint, and whether anyone but the vault can still rewrite it. */
+async function codeLines(rpc, r, say) {
+    let notRead = 0;
+    for (const c of r.changes.filter((x) => x.code === 'program-upgrade')) {
+        const buffer = String(c.detail.buffer);
+        const head = `CODE index=${r.index} program=${c.detail.program} buffer=${buffer}`;
+        try {
+            if (LOOKUP.test(buffer))
+                throw new Error('its address is in a lookup table that did not read');
+            const a = (await readAll(rpc, [buffer])).get(buffer) ?? null;
+            const code = a === null ? null : upgradeCode(a.owner, a.bytes);
+            if (code === null)
+                throw new Error(a === null ? 'no account' : 'not a program buffer');
+            const words = code.writer !== null && code.writer !== r.vault ? ` says=${JSON.stringify(`${code.writer} can still rewrite this code, so the fingerprint can change before the upgrade runs.`)}` : '';
+            say(`${head} sha256=${code.hash} can-rewrite=${code.writer === null ? 'nobody' : code.writer === r.vault ? 'this vault' : code.writer}${words}`);
+        }
+        catch (e) {
+            notRead += 1;
+            say(`${head} NOT-READ (${e instanceof Error ? e.message : String(e)})`);
+        }
+    }
+    return notRead;
+}
+/**
+ * Exit code 0 when every proposal that can still run was read and none is high risk or undecoded, 1 when one is, 2 when
+ * something did not read. Not read wins, as in the other checks.
+ */
+async function checkProposals(address, io) {
+    let a;
+    try {
+        a = await readProposals(io.rpc, address, { ...(io.last === undefined ? {} : { last: io.last }), ...(io.waitFloor === undefined ? {} : { waitFloor: io.waitFloor }) });
+    }
+    catch (e) {
+        io.say(`NOT-CHECKED ${address} ${e instanceof Error ? e.message : String(e)}`);
+        return 2;
+    }
+    if (a === null) {
+        io.say(`NOT-CHECKED ${address} not a Squads v4 or v3 multisig, proposal or transaction`);
+        return 2;
+    }
+    const s = a.state;
+    io.say(`MULTISIG ${a.multisig} squads=${s.squads} threshold=${s.threshold} voters=${s.voters.length} members=${s.members} time-lock=${s.timeLock}s config-authority=${s.configAuthority ?? 'none'} few=${(0, judge_1.weakCouncil)(s, io.waitFloor ?? 0) ? 'yes' : 'no'} transactions=${s.newest}`);
+    let notRead = 0;
+    for (const r of a.rows) {
+        const asked = r.proposal === address || r.transaction === address;
+        if (!r.open && !asked && io.all !== true)
+            continue;
+        io.say(proposalLine(a, r));
+        r.changes.forEach((c, i) => io.say(`CHANGE index=${r.index} step=${i + 1} what=${c.code} risk=${c.risk}${detailWords(c.detail)} says=${JSON.stringify(changeWords(c))}`));
+        if (r.open)
+            notRead += r.unread + (await codeLines(io.rpc, r, io.say));
+    }
+    const open = a.rows.filter((r) => r.open);
+    const count = (risk) => open.filter((r) => r.risk === risk).length;
+    io.say(`CHECK proposals: ${open.length} can still run (${count('high')} high, ${count('not-judged')} not judged, ${count('review')} review, ${count('low')} low), ${a.rows.length - open.length} finished or refused, ${a.closed} closed, ${a.older} older not looked at, ${notRead} part(s) not read`);
+    return notRead > 0 ? 2 : count('high') + count('not-judged') > 0 ? 1 : 0;
+}

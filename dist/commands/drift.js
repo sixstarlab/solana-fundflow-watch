@@ -267,7 +267,10 @@ async function replayDrift(cfg, io) {
             found.push(c);
             for (const m of ms.members)
                 council.add(m);
-            say(`FOUND multisig=${c} threshold-NOW=${ms.threshold} of ${ms.members.length} time-lock-NOW=${ms.timeLock}s`);
+            // Every member's key is watched, a member that cannot vote too: it can still propose or execute. The count beside the
+            // threshold is the voters alone, as `check multisig` and `check program` count them.
+            const voters = ms.votes.filter((v) => v).length;
+            say(`FOUND multisig=${c} threshold-NOW=${ms.threshold} of ${voters} time-lock-NOW=${ms.timeLock}s${voters === ms.members.length ? '' : ` members=${ms.members.length}`}`);
         }
         if (round > 1)
             say(`DISCOVERY round=${round} new-multisigs=${found.length}`);

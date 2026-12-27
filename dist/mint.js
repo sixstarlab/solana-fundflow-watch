@@ -1,0 +1,145 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ROLE_WORDS = void 0;
+exports.parseMint = parseMint;
+exports.parseTokenMultisig = parseTokenMultisig;
+exports.fewestKeys = fewestKeys;
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 SixStar Lab
+const base58_1 = require("./base58");
+const decode_1 = require("./decode");
+const keySafety_1 = require("./keySafety");
+/** What each role lets its holder do. */
+exports.ROLE_WORDS = {
+    mint: 'Can make more tokens',
+    freeze: "Can freeze any holder's tokens",
+    'permanent-delegate': 'Can move or burn tokens from any holder',
+    pause: 'Can pause all transfers',
+    'transfer-hook': 'Can change the program that runs on every transfer',
+    'transfer-hook-program': 'The program that runs on every transfer',
+    'transfer-fee': 'Can change the transfer fee',
+    'withheld-fees': 'Can collect fees held back from transfers',
+    'close-mint': 'Can close the token',
+    'interest-rate': 'Can change the interest rate',
+    'scaled-amount': 'Can change how balances are shown',
+    'permissioned-burn': 'Has a say over burning',
+    'confidential-transfer': 'Can change private transfer settings',
+    'confidential-transfer-fee': 'Can change private transfer fee settings',
+    metadata: "Can change the token's name, symbol and details",
+    'metadata-pointer': "Can change where the token's name and details are read from",
+    group: "Can change the token's group record",
+    'group-pointer': "Can change the token's group record",
+    'group-member-pointer': "Can change the token's group record",
+};
+/** Extensions of a mint that hold keys: number, name, and each key's place in the value. */
+const WITH_KEYS = {
+    1: { name: 'transfer-fee-config', keys: [['transfer-fee', 0], ['withheld-fees', 32]] },
+    3: { name: 'mint-close-authority', keys: [['close-mint', 0]] },
+    4: { name: 'confidential-transfer-mint', keys: [['confidential-transfer', 0]] },
+    10: { name: 'interest-bearing-config', keys: [['interest-rate', 0]] },
+    12: { name: 'permanent-delegate', keys: [['permanent-delegate', 0]] },
+    14: { name: 'transfer-hook', keys: [['transfer-hook', 0], ['transfer-hook-program', 32]] },
+    16: { name: 'confidential-transfer-fee-config', keys: [['confidential-transfer-fee', 0]] },
+    18: { name: 'metadata-pointer', keys: [['metadata-pointer', 0]] },
+    19: { name: 'token-metadata', keys: [['metadata', 0]] },
+    20: { name: 'group-pointer', keys: [['group-pointer', 0]] },
+    21: { name: 'token-group', keys: [['group', 0]] },
+    22: { name: 'group-member-pointer', keys: [['group-member-pointer', 0]] },
+    25: { name: 'scaled-ui-amount', keys: [['scaled-amount', 0]] },
+    26: { name: 'pausable', keys: [['pause', 0]] },
+    28: { name: 'permissioned-burn', keys: [['permissioned-burn', 0]] },
+};
+/** Extensions of a mint that hold no key that can act. */
+const WITHOUT_KEYS = { 6: 'default-account-state', 9: 'non-transferable', 23: 'token-group-member', 24: 'confidential-mint-burn' };
+const programOf = (owner) => (owner === decode_1.PROGRAMS.splToken ? 'token' : owner === decode_1.PROGRAMS.token2022 ? 'token-2022' : null);
+const zero = (b) => b.every((x) => x === 0);
+const keyAt = (b, at) => (0, base58_1.base58Encode)(Uint8Array.from(b.subarray(at, at + 32)));
+/** COption<Pubkey>: u32 tag then 32 bytes. Undefined for a tag the program never writes. */
+const optionAt = (b, at) => (b.readUInt32LE(at) === 0 ? null : b.readUInt32LE(at) === 1 ? keyAt(b, at + 4) : undefined);
+const MINT_BYTES = 82;
+const TYPE_AT = 165;
+function parseMint(owner, bytes) {
+    const program = programOf(owner);
+    const b = Buffer.from(bytes);
+    if (program === null || (b.length !== MINT_BYTES && (program === 'token' || b.length <= TYPE_AT)))
+        return null;
+    const mint = optionAt(b, 0);
+    const freeze = optionAt(b, 46);
+    if (mint === undefined || freeze === undefined || b[45] !== 1)
+        return null;
+    const authorities = [];
+    if (mint !== null)
+        authorities.push({ role: 'mint', address: mint });
+    if (freeze !== null)
+        authorities.push({ role: 'freeze', address: freeze });
+    const extensions = [];
+    let unknownExtensions = false;
+    if (b.length > MINT_BYTES) {
+        if (!zero(b.subarray(MINT_BYTES, TYPE_AT)) || b[TYPE_AT] !== 1)
+            return null;
+        let at = TYPE_AT + 1;
+        while (b.length - at >= 4) {
+            const type = b.readUInt16LE(at);
+            // Type 0 is the unused room at the end. Anything after it would be a key nobody was told about.
+            if (type === 0)
+                break;
+            const length = b.readUInt16LE(at + 2);
+            const value = b.subarray(at + 4, at + 4 + length);
+            if (value.length !== length)
+                return null;
+            at += 4 + length;
+            const known = WITH_KEYS[type];
+            if (known !== undefined) {
+                extensions.push(known.name);
+                for (const [role, off] of known.keys) {
+                    if (length < off + 32)
+                        return null;
+                    // Here an all-zero key means nobody (OptionalNonZeroPubkey).
+                    if (!zero(value.subarray(off, off + 32)))
+                        authorities.push({ role, address: keyAt(value, off) });
+                }
+            }
+            else if (WITHOUT_KEYS[type] !== undefined)
+                extensions.push(WITHOUT_KEYS[type]);
+            else {
+                extensions.push(`unknown-${type}`);
+                unknownExtensions = true;
+            }
+        }
+        if (!zero(b.subarray(at)))
+            return null;
+    }
+    return { program, supply: b.readBigUInt64LE(36), decimals: b[44], authorities, extensions, unknownExtensions };
+}
+const MULTISIG_BYTES = 355;
+const MULTISIG_MAX = 11;
+/** A token program's own multisig: u8 m, u8 n, u8 initialized, then 11 key places. It has no waiting time and its keys never change. */
+function parseTokenMultisig(owner, bytes) {
+    const b = Buffer.from(bytes);
+    if (programOf(owner) === null || b.length !== MULTISIG_BYTES || b[2] !== 1)
+        return null;
+    const m = b[0];
+    const n = b[1];
+    if (m < 1 || n > MULTISIG_MAX || m > n)
+        return null;
+    return { m, signers: Array.from({ length: n }, (_, i) => keyAt(b, 3 + i * 32)) };
+}
+/**
+ * The fewest different keys that fill m places. The program counts a signature once for every place its key sits in, so a key
+ * listed twice counts twice (process_token `validate_owner`). Null when the keys that `isKey` accepts cannot fill them.
+ */
+function fewestKeys(ms, isKey) {
+    const places = new Map();
+    for (const s of ms.signers)
+        if (s !== keySafety_1.ZERO_KEY && isKey(s))
+            places.set(s, (places.get(s) ?? 0) + 1);
+    let filled = 0;
+    let keys = 0;
+    for (const n of [...places.values()].sort((a, b) => b - a)) {
+        if (filled >= ms.m)
+            break;
+        filled += n;
+        keys += 1;
+    }
+    return filled >= ms.m ? keys : null;
+}

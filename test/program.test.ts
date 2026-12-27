@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { WORST_CASE_READS, checkPrograms, durationWords, parseGovernanceTimes, reasonOf, signaturesToRead } from '../src/commands/program';
 import { isOnCurve } from '../src/curve';
 import { classifyAuthorityAddress, gradeOf, isWeakControl } from '../src/keySafety';
-import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig, v3Authority, v4Vault } from './fixtures/accounts';
+import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, governanceProgram, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig, v3Authority, v4Vault } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key, sig, txJson } from './helpers';
 
 // A real one-key upgrade authority and a real program derived address, used only for the curve test (no grading of a
@@ -188,7 +188,7 @@ describe('check program', () => {
     const treasury = nativeTreasury(governance, GOV);
     const t = sig('dao-tx');
     const { out } = await run(
-      { ...prog(treasury), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [GOV, governanceAccount(86400, 345600)] },
+      { ...prog(treasury), ...governanceProgram(GOV), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [GOV, governanceAccount(86400, 345600)] },
       { [t]: txJson({ instructions: [{ program: GOV, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
       { [treasury]: [t] },
     );
@@ -201,7 +201,7 @@ describe('check program', () => {
     const treasury = nativeTreasury(governance, DRIFT_FORK);
     const t = sig('dao-tx-2');
     const { out } = await run(
-      { ...prog(treasury), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [DRIFT_FORK, governanceAccount(86400, 345600)] },
+      { ...prog(treasury), ...governanceProgram(DRIFT_FORK), [treasury]: [ZERO, Buffer.alloc(0)], [governance]: [DRIFT_FORK, governanceAccount(86400, 345600)] },
       { [t]: txJson({ instructions: [{ program: DRIFT_FORK, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
       { [treasury]: [t] },
     );
@@ -218,7 +218,7 @@ describe('check program', () => {
       { [t]: txJson({ instructions: [{ program: fake, accounts: [governance, treasury], data: Buffer.alloc(1) }] }) },
       { [treasury]: [t] },
     );
-    expect(control(out)).toMatch(/grade=pda_other .* reason="Another program controls it, and this check could not prove which one\. Treat it as unknown\."/);
+    expect(control(out)).toMatch(/grade=pda_other .* unproven=yes reason="Another program controls it, and this check could not prove which one\. Treat it as unknown\."/);
   });
 
   it('marks a multisig unproven when its config authority cannot be proven, and keeps the threshold', async () => {
@@ -279,7 +279,7 @@ describe('check program', () => {
       { [v4Vault(ms, 0)]: [sigs[0]!, sigs[1]!, sigs[3]!], [cfg]: [sigs[0]!, sigs[1]!, sigs[2]!] },
     );
     expect(calls.length).toBeLessThanOrEqual(WORST_CASE_READS);
-    expect(WORST_CASE_READS).toBe(38);
+    expect(WORST_CASE_READS).toBe(41);
   });
 });
 

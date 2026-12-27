@@ -25,12 +25,12 @@ const TXS: Record<string, Record<string, unknown>> = {
 };
 const LISTS: Record<string, string[]> = { [AUTH]: [sig('w-auth')], [MS]: [sig('w-takeover')], [ALSO]: [sig('w-swap')] };
 
-function chain() {
+function chain(members: readonly (readonly [string, number])[] = [[key('m1'), 7], [key('m2'), 7], [key('m3'), 7]]) {
   return fakeRpc({
     getAccountInfo: ([a]) => {
       if (a === PROGRAM) return accountInfo(LOADER, programAccount(PD));
       if (a === PD) return accountInfo(LOADER, programDataAccount(AUTH));
-      if (a === MS) return accountInfo(SQUADS_V4, squadsV4Multisig({ threshold: 2, timeLock: 0, members: [[key('m1'), 7], [key('m2'), 7], [key('m3'), 7]] }));
+      if (a === MS) return accountInfo(SQUADS_V4, squadsV4Multisig({ threshold: 2, timeLock: 0, members }));
       return { context: { slot: 1 }, value: null };
     },
     getSignaturesForAddress: ([a]) => (LISTS[a as string] ?? []).map((s) => ({ signature: s, slot: (TXS[s]!.slot as number), blockTime: TXS[s]!.blockTime, err: null })),
@@ -61,6 +61,15 @@ describe('replay window', () => {
     expect(out.some((l) => l.startsWith('NONCE-FIRST ') && l.includes(sig('w-swap')))).toBe(true);
     expect(out.find((l) => l.startsWith('REPLAY window: '))).toMatch(/^REPLAY window: transactions=3 failed=0 multisigs=1 /);
     expect(out.at(-1)).toBe('RUN replay window done');
+  });
+
+  it('counts the voters beside the threshold, names the members when they differ, and still watches every member key', async () => {
+    // Permissions: 7 = initiate + vote + execute, 1 = initiate only, 4 = execute only.
+    const members: [string, number][] = [[key('m1'), 7], [key('m2'), 7], [key('m3'), 7], [key('m4'), 1], [key('m5'), 4]];
+    const out: string[] = [];
+    await run(base, { say: (l) => out.push(l), fetch: async () => { throw new Error('no fetch'); }, stdinLine: async () => '', makeRpc: () => chain(members) });
+    expect(out).toContain(`FOUND multisig=${MS} threshold-NOW=2 of 3 time-lock-NOW=0s members=5`);
+    for (const [k] of members) expect(out.some((l) => l.startsWith(`NONCE-SCAN council-key=${k} `)), k).toBe(true);
   });
 
   it('without --also the swap is never read, so nothing about it is printed', async () => {

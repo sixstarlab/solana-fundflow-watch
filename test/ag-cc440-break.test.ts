@@ -11,7 +11,7 @@ import { checkPrograms } from '../src/commands/program';
 import { isOnCurve } from '../src/curve';
 import { type ControlPath, gradeOf, isWeakControl } from '../src/keySafety';
 import { weakCouncilReasons } from '../src/rules';
-import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig } from './fixtures/accounts';
+import { GOV, LOADER, SQUADS_V3, SQUADS_V4, ZERO, governanceAccount, governanceProgram, nativeTreasury, offKey, programAccount, programDataAccount, squadsV3Ms, squadsV4Multisig } from './fixtures/accounts';
 import { accountInfo, fakeRpc, key } from './helpers';
 
 const KEYS: string[] = [];
@@ -227,6 +227,7 @@ describe('CC440 Part A: DAO config authority under a council', () => {
         [pd]: [LOADER, programDataAccount(ms)],
         [ms]: [SQUADS_V4, squadsV4Multisig({ threshold: 4, timeLock: 86400, configAuthority: treasury, members: voters(6) })],
         [treasury]: [ZERO, Buffer.alloc(0)],
+        ...governanceProgram(GOV),
         [gov]: [GOV, governanceAccount(holdUp, 259200)],
       },
       { [treasury]: [{ signature: sig, err: null }] },

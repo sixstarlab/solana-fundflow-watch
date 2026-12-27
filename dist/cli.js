@@ -17,15 +17,17 @@ const node_fs_1 = require("node:fs");
 const node_path_1 = __importDefault(require("node:path"));
 const base58_1 = require("./base58");
 const check_1 = require("./commands/check");
+const mint_1 = require("./commands/mint");
 const node_1 = require("./commands/node");
 const program_1 = require("./commands/program");
 const cctp_1 = require("./commands/cctp");
 const drift_1 = require("./commands/drift");
 const incident_1 = require("./commands/incident");
+const proposals_1 = require("./commands/proposals");
 const realms_1 = require("./commands/realms");
 const pack_1 = require("./pack");
 const rpc_1 = require("./rpc");
-exports.VERSION = '0.1.10';
+exports.VERSION = '0.1.11';
 exports.HELP = `solana-fundflow-watch ${exports.VERSION}
 Read-only tools for following funds and control changes on Solana.
 It reads public chain data from a Solana node you choose. It never signs or sends a transaction.
@@ -41,6 +43,8 @@ Usage:
   solana-fundflow-watch realms proposal <address> --rpc <url>
   solana-fundflow-watch check multisig <address> [<address>...] --rpc <url> [--wait-floor <seconds>]
   solana-fundflow-watch check program <address> [<address>...] --rpc <url> [--fail-on-weak [--wait-floor <seconds>]]
+  solana-fundflow-watch check proposals <multisig> --rpc <url> [--last <n>] [--all] [--wait-floor <seconds>]
+  solana-fundflow-watch check mint <token> [<token>...] --rpc <url>
   solana-fundflow-watch check node --rpc <url>
 
 Commands:
@@ -79,12 +83,22 @@ Commands:
                      directly or through a config authority that is a program address.
                      Exit code 1 when one is flagged, 2 when one could not be read.
   check program      Who can take control of a program: one key, a Squads multisig (threshold and time lock),
-                     or a DAO on an allow-listed governance program. Prints each step of that path, then a
-                     grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
+                     a Serum multisig (an older kind, which has no time lock), or a DAO on an allow-listed
+                     governance program. Prints each step of that path, then a grade and a reason. Also takes a multisig or wallet address. Exit code 2 when one
                      could not be checked. A DAO's voters are not read, so a DAO with no wait after the
                      vote, or a wait that did not read, counts as weak; with --wait-floor, so does a DAO
                      whose wait is shorter than the floor. A council where fewer than half of the voters can
                      act, with no wait, counts as weak too. A member that cannot vote is marked voter=no.
+  check proposals    What each proposal of a Squads v4 or v3 multisig would change, read from the chain: every step
+                     that this tool decodes, in plain words, with a risk. Give the multisig, or one of its
+                     proposals. Changes of members, approvals and waiting time are judged by the council they
+                     leave behind, also together with other proposals that wait. For an upgrade it prints the
+                     SHA-256 of the new code and who can still rewrite it. Shows the ones that can still run.
+                     Exit code 1 when one of those is high risk or holds a step this tool does not decode,
+                     2 when a part could not be read.
+  check mint         Every key with power over a token: who can make more, freeze it, take it from holders or change
+                     its rules, and who controls each key. SPL Token and Token-2022. Exit code 2 when a token or
+                     one of its keys could not be checked.
   check node         Whether this tool can still read what the chain carries: it reads one recent block, counts
                      its transaction versions, and says what a reader that asks for an older version would miss.
                      Exit code 2 when the block holds a version newer than this tool reads, or could not be read.
@@ -116,8 +130,11 @@ Options:
                      transaction does not show that signature, so its stake alerts (SA-617, SA-618) count only for
                      stake accounts named here.
   --max-pages <n>    replay window: pages of 1000 signatures read per address (default 20, at most 200).
+  --last <n>         check proposals: how many of the newest transactions of the multisig to look at, 1 to ${proposals_1.LAST_MAX}
+                     (default ${proposals_1.LAST_DEFAULT}). Older ones are counted, not read.
+  --all              check proposals: print the proposals that cannot run any more too.
   --fail-on-weak     check program only: exit with code 1 when any checked address has weak or unproven control.
-  --wait-floor <s>   check multisig and check program: treat a waiting time shorter than s seconds as no waiting
+  --wait-floor <s>   check multisig, check proposals and check program: treat a waiting time shorter than s seconds as no waiting
                      time when judging weak control (default 0: only no waiting time at all counts). We suggest
                      3600, one hour: a wait of a few seconds gives no one time to step in.
   --help             This text.
@@ -150,7 +167,7 @@ function parseArgs(argv) {
 }
 /** After the count of what a control replay did not read (grant bug hunt M2, 2026-12-18). */
 const NOT_READ_PARTS = 'part(s) not read (see the MISSING, NOT-READ, COVERAGE and DISCOVERY lines)';
-const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'wait-floor', 'program', 'also', 'max-pages', 'stake', 'quiet', 'help', 'version']);
+const KNOWN = new Set(['rpc', 'from', 'to', 'min-usdc', 'max-tx', 'iris', 'sigs', 'recent', 'limit', 'state', 'pack', 'key', 'node-label', 'public-key', 'fail-on-weak', 'wait-floor', 'program', 'also', 'max-pages', 'stake', 'quiet', 'last', 'all', 'help', 'version']);
 const WINDOW_ONLY = ['program', 'also', 'max-pages'];
 /** --wait-floor's largest value: 30 days, in seconds. */
 const WAIT_FLOOR_MAX = 2_592_000;
@@ -163,6 +180,8 @@ const USES = {
     'realms proposal': ['rpc'],
     'check multisig': ['rpc', 'wait-floor'],
     'check program': ['rpc', 'fail-on-weak', 'wait-floor'],
+    'check proposals': ['rpc', 'last', 'all', 'wait-floor'],
+    'check mint': ['rpc'],
     'check node': ['rpc'],
 };
 function refuseUnused(cmd, opts) {
@@ -278,7 +297,7 @@ async function run(argv, io) {
                     say(l);
             return r.ok ? 0 : 1;
         }
-        if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program', 'check node'].includes(cmd))
+        if (!['replay cctp', 'replay incident', 'replay window', 'realms proposal', 'check multisig', 'check program', 'check proposals', 'check mint', 'check node'].includes(cmd))
             throw new UsageError(`unknown command: ${cmd}`);
         for (const k of WINDOW_ONLY)
             if (opts.has(k) && cmd !== 'replay window')
@@ -393,6 +412,20 @@ async function run(argv, io) {
             if (rest.length > 0)
                 throw new UsageError('check node takes no address');
             return await (0, node_1.checkNode)({ rpc, say });
+        }
+        if (cmd === 'check proposals') {
+            if (rest.length !== 1)
+                throw new UsageError('check proposals takes one multisig, proposal or transaction address');
+            requireKeys('check proposals', rest);
+            if (opts.has('all') && opts.get('all') !== true)
+                throw new UsageError('--all takes no value');
+            return await (0, proposals_1.checkProposals)(rest[0], { rpc, say, last: num(opts, 'last', proposals_1.LAST_DEFAULT, proposals_1.LAST_MAX, 1), all: opts.has('all'), waitFloor: num(opts, 'wait-floor', 0, WAIT_FLOOR_MAX) });
+        }
+        if (cmd === 'check mint') {
+            if (rest.length === 0 || rest.length > 20)
+                throw new UsageError('check mint takes 1 to 20 token addresses');
+            requireKeys('check mint', rest);
+            return await (0, mint_1.checkMints)(rest, { rpc, say });
         }
         if (cmd === 'check program') {
             if (rest.length === 0 || rest.length > 20)

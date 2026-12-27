@@ -21,7 +21,7 @@ import { type FetchLike, readOnlyRpc, utcSeconds, windowOf } from '../src/rpc';
 import { RULES_AS_BUILT, evaluateSolana } from '../src/rules';
 import { readTransaction } from '../src/tx';
 import { walletEvents } from '../src/wallet';
-import { GOV, LOADER } from './fixtures/accounts';
+import { GOV, LOADER, governanceProgram } from './fixtures/accounts';
 import { disc, i64, key, keyBytes, sig, str, txJson, u16, u32, u64 } from './helpers';
 
 const u8 = (n: number): Buffer => Buffer.from([n]);
@@ -266,7 +266,7 @@ describe('M4: a DAO is weak under --wait-floor when its hold-up is shorter or di
     const pd = key('dao-programdata');
     const govBytes = Buffer.concat([u8(18), keyBytes(key('realm')), keyBytes(key('seed')), u32(0), u8(0), u8(1), u64(1), u32(0), u32(1)]);
     const r = await cli(['check', 'program', prog, '--fail-on-weak', '--wait-floor', '3600'], {
-      getAccountInfo: ([a]) => (a === prog ? accountInfo(LOADER, Buffer.concat([u32(2), keyBytes(pd)]), true) : a === pd ? accountInfo(LOADER, Buffer.concat([u32(3), u64(123), u8(1), keyBytes(treasury)])) : a === governance ? accountInfo(GOV, govBytes) : none),
+      getAccountInfo: ([a]) => (a === prog ? accountInfo(LOADER, Buffer.concat([u32(2), keyBytes(pd)]), true) : a === pd ? accountInfo(LOADER, Buffer.concat([u32(3), u64(123), u8(1), keyBytes(treasury)])) : a === governance ? accountInfo(GOV, govBytes) : a in governanceProgram(GOV) ? accountInfo(...governanceProgram(GOV)[a]!) : none),
       getSignaturesForAddress: () => [{ signature: sig('create-treasury'), slot: 5, blockTime: 1, err: null }],
       getTransaction: () => txJson({ instructions: [{ program: GOV, accounts: [key('realm'), governance, treasury], data: Buffer.from([25]) }] }),
     });

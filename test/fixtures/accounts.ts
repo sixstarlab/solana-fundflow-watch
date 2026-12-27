@@ -3,6 +3,7 @@
 //
 // Made-up account bytes in the real layouts. Every address here is made up (see helpers.key) unless it is a program id.
 import { createHash } from 'node:crypto';
+import { GOVERNANCE_AUTHORITIES, GOVERNANCE_CONTROLLERS } from '../../src/commands/program';
 import { findProgramAddress, isOnCurve } from '../../src/curve';
 import { disc, i64, key, keyBytes, u16, u32, u64 } from '../helpers';
 
@@ -38,6 +39,22 @@ export function squadsV3Ms(threshold: number, members: readonly string[]): Buffe
 /** loader-v3 Program and ProgramData accounts. */
 export const programAccount = (programData: string): Buffer => Buffer.concat([u32(2), keyBytes(programData)]);
 export const programDataAccount = (authority: string | null): Buffer => Buffer.concat([u32(3), u64(123), authority === null ? Buffer.from([0]) : Buffer.concat([Buffer.from([1]), keyBytes(authority)])]);
+
+/**
+ * What `check program` reads about a listed governance program: its programdata, with the upgrade authority the list pins it
+ * to unless another (or none, null) is given, and the governance account behind that pin, with a wait of `programWait`
+ * seconds (a week, longer than any DAO in these tests, unless a test says otherwise). Spread it into a test's accounts.
+ */
+export const governanceProgram = (program: string, authority: string | null = GOVERNANCE_AUTHORITIES.get(program) ?? null, programWait = 604800): Record<string, readonly [string, Buffer]> => {
+  const pin = GOVERNANCE_AUTHORITIES.get(program);
+  const by = GOVERNANCE_CONTROLLERS.get(program) ?? { governance: pin!, program };
+  const data = (p: string): string => findProgramAddress([keyBytes(p)], LOADER).address;
+  return {
+    [data(by.program)]: [LOADER, programDataAccount(pin ?? null)],
+    [data(program)]: [LOADER, programDataAccount(authority)],
+    ...(pin === undefined ? {} : { [by.governance]: [by.program, governanceAccount(programWait, 259200)] as const }),
+  };
+};
 
 /** An SPL Governance GovernanceV2 account (type 18) with a vote threshold tag 0, hold-up and voting times. */
 export const governanceAccount = (holdUp: number, voting: number): Buffer => Buffer.concat([Buffer.from([18]), keyBytes(key('realm')), keyBytes(key('gov-seed')), u32(0), Buffer.from([0, 60]), u64(1), u32(holdUp), u32(voting), Buffer.alloc(16)]);
