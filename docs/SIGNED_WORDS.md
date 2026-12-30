@@ -411,3 +411,9 @@ A thirty-eighth set was signed 2026-12-27 at 15:44:46 UTC, for version 0.1.11: t
 | TO-4271 to TO-4284 | The README rows, examples and limits for version 0.1.11 | `README.md` |
 | TO-4285 | The sentence on the public program sources | `README.md` |
 | TO-4286 | The v0.1.11 release notes | GitHub release `v0.1.11` |
+
+A thirty-ninth set was signed 2026-12-30 at 05:38:52 UTC, after version 0.1.11: the track record names all ten commands. TO-3643 is retired.
+
+| Ids | What | Where |
+|---|---|---|
+| TO-4376 | The "Free for anyone today" sentence, replacing TO-3643 | `docs/TRACK_RECORD.md` |
